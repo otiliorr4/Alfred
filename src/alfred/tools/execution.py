@@ -2,7 +2,7 @@ import logging
 
 from alfred.tools.registry import get_tool
 from alfred.tools.validation import validar_argumentos
-
+from alfred.tools.permissions import requiere_confirmacion, solicitar_confirmacion
 
 logger = logging.getLogger(__name__)
 
@@ -22,12 +22,26 @@ def ejecutar_herramienta(nombre, argumentos_json):
 
     funcion = get_tool(nombre)
 
-    if funcion is None:
+    try:
+        necesita_confirmacion = requiere_confirmacion(nombre)
+    except ValueError:
+        logger.error("Herramienta sin política de permisos: %s", nombre)
         return {
             "ok": False,
-            "codigo": "HERRAMIENTA_NO_REGISTRADA",
-            "error": "Herramienta no registrada.",
+            "codigo": "POLITICA_NO_DEFINIDA",
+            "error": "La herramienta no tiene una política de permisos."
         }
+
+    if necesita_confirmacion:
+        descripcion = f"{nombre} con parámetros: {argumentos}"
+
+        if not solicitar_confirmacion(descripcion):
+            logger.warning("Confirmación rechazada: %s", nombre)
+            return {
+                "ok": False,
+                "codigo": "CONFIRMACION_RECHAZADA",
+                "error": "Acción cancelada: no se recibió autorización."
+            }
 
     try:
         resultado = funcion(**argumentos)
