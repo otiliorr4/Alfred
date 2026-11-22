@@ -8,9 +8,12 @@ logger = logging.getLogger(__name__)
 
 
 def ejecutar_herramienta(nombre, argumentos_json):
+    logger.info("Herramienta solicitada: %s", nombre)
+    
     try:
         argumentos = validar_argumentos(nombre, argumentos_json)
     except ValueError as error:
+        logger.warning("Solicitud rechazada: %s", nombre)
         return {
             "ok": False,
             "codigo": "VALIDACION_FALLIDA",
@@ -64,7 +67,7 @@ def ejecutar_herramienta(nombre, argumentos_json):
             "codigo": "ERROR_INTERNO",
             "error": "Ocurrió un error interno al ejecutar la herramienta.",
         }
-
+    logger.info("Herramienta ejecutada correctamente: %s", nombre)
     return {
         "ok": True,
         "resultado": resultado,

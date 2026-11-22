@@ -13,3 +13,6 @@ __pycache__/
 
 # VS Code local settings
 .vscode/
+
+# Alfred logs
+logs/
