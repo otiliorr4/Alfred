@@ -27,7 +27,7 @@ TOOL_DEFINITIONS = [
             "properties": {
                 "nombre": {
                     "type": "string",
-                    "enum": ["bloc_de_notas"],
+                    "enum": ["bloc_de_notas", "matlab"],
                     "description": "Nombre interno del programa autorizado.",
                 }
             },

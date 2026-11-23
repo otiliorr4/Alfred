@@ -18,3 +18,11 @@ def test_rechaza_programa_no_autorizado():
             "abrir_programa",
             '{"nombre": "powershell"}'
         )
+    
+def test_permite_matlab():
+    argumentos = validar_argumentos(
+        "abrir_programa",
+        '{"nombre": "matlab"}'
+    )
+
+    assert argumentos == {"nombre": "matlab"}

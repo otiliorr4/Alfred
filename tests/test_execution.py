@@ -135,3 +135,24 @@ def test_bloquea_herramienta_sin_politica():
     assert resultado["codigo"] == "POLITICA_NO_DEFINIDA"
 
     iniciar_programa.assert_not_called()
+
+
+def test_abrir_matlab_exitosamente():
+    register_default_tools()
+
+    with patch(
+        "alfred.tools.programs.subprocess.Popen"
+    ) as iniciar_programa:
+
+        resultado = ejecutar_herramienta(
+            "abrir_programa",
+            '{"nombre": "matlab"}'
+        )
+
+    assert resultado["ok"] is True
+    assert resultado["resultado"] == "Se solicitó abrir: matlab"
+
+    iniciar_programa.assert_called_once_with(
+        [r"C:\Program Files\MATLAB\R2026b\bin\matlab.exe"]
+    )
+
