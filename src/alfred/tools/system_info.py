@@ -10,7 +10,9 @@ def obtener_fecha_hora() -> dict:
 
 
 def obtener_espacio_disco() -> dict:
-    unidad = disk_usage(Path.home())
+    home = Path.home()
+    # En Windows basta consultar la unidad, sin acceder a la carpeta del usuario.
+    unidad = disk_usage(home.anchor if home.drive else home)
     return {
         "total_gib": round(unidad.total / 1024**3, 2),
         "libre_gib": round(unidad.free / 1024**3, 2),

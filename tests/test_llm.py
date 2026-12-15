@@ -24,7 +24,8 @@ def provider(monkeypatch):
 
     transport = httpx2.MockTransport(handle)
     with httpx2.Client(transport=transport, trust_env=False) as client:
-        make_client = partial(openai.OpenAI, http_client=client, base_url="https://example.invalid")
+        monkeypatch.setenv("OPENAI_BASE_URL", "https://example.invalid")
+        make_client = partial(openai.OpenAI, http_client=client)
         monkeypatch.setattr(openai, "OpenAI", make_client)
         yield OpenAIModel("modelo", "prueba"), requests, responses
 
@@ -55,6 +56,7 @@ def test_sequential_replay(provider):
     assert reply.text == "Son las siete."
     assert reply.calls == []
     assert requests[0].extensions["timeout"]["read"] == 9
+    assert requests[0].url.host == "api.openai.com"
     assert requests[1].extensions["timeout"]["read"] == 5
     payload = json.loads(requests[1].content)
     assert payload["input"] == [*items, reasoning, CALL, result]
@@ -72,6 +74,9 @@ def test_refusal_is_not_an_empty_response(provider):
     }
     responses.extend([response(refusal), response(refusal, CALL)])
     assert model.complete("", [], [], 2).text == "No puedo ayudar con eso."
+    with pytest.raises(ModelError):
+        model.complete("", [], [], 2)
+    responses.append(response({**refusal, "phase": "commentary"}, CALL))
     with pytest.raises(ModelError):
         model.complete("", [], [], 2)
 
@@ -121,3 +126,32 @@ def test_expired_timeout_makes_no_request(provider):
 def test_missing_settings(model, key):
     with pytest.raises(ModelError, match="OPENAI_API_KEY"):
         OpenAIModel(model, key)
+
+
+def test_console_plan_to_sdk_and_back(provider, tmp_path):
+    from alfred.cli import Console
+    from alfred.memory import Memory
+
+    model, requests, responses = provider
+    steps = [
+        {"accion": "obtener_fecha_hora", "nombre": None},
+        {"accion": "obtener_espacio_disco", "nombre": None},
+    ]
+    plan = {**CALL, "name": "ejecutar_plan", "arguments": json.dumps({"pasos": steps})}
+    responses.extend([response(plan), response({
+        "type": "message", "role": "assistant",
+        "content": [{"type": "output_text", "text": "Datos consultados."}],
+    })])
+    inputs = iter(["Hora y espacio libre", "CONFIRMAR", "CONFIRMAR", "/salir"])
+    outputs = []
+    db = Memory(tmp_path / "test.sqlite3")
+    try:
+        Console(db, model, read=lambda _: next(inputs), write=outputs.append).run()
+    finally:
+        db.close()
+    assert "Datos consultados." in outputs[-1]
+    assert len(requests) == 2
+    payload = json.loads(requests[-1].content)
+    result = json.loads(payload["input"][-1]["output"])
+    assert "fecha_hora_local" in result[0]["resultado"]
+    assert result[1]["resultado"]["total_gib"] > 0

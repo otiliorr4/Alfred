@@ -46,14 +46,13 @@ def _parse(response) -> Reply:
         elif item["type"] == "message":
             if item["role"] != "assistant":
                 raise ModelError(_INVALID)
-            if item.get("phase") == "commentary":
-                continue
             for part in item["content"]:
                 if part["type"] == "refusal":
                     refused = True
                     texts.append(part["refusal"])
                 elif part["type"] == "output_text":
-                    texts.append(part["text"])
+                    if item.get("phase") != "commentary":
+                        texts.append(part["text"])
                 else:
                     raise ModelError(_INVALID)
         elif item["type"] != "reasoning":
@@ -71,7 +70,9 @@ class OpenAIModel:
             raise ModelError("Configura OPENAI_API_KEY y OPENAI_MODEL para conversar.")
         self.model = model.strip()
         try:
-            self.client = openai.OpenAI(api_key=api_key.strip(), max_retries=0)
+            self.client = openai.OpenAI(
+                api_key=api_key.strip(), max_retries=0, base_url="https://api.openai.com/v1"
+            )
         except (openai.OpenAIError, ValueError, OSError):
             raise ModelError("No pude iniciar OpenAI. Revisa la configuración local.") from None
 
