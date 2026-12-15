@@ -9,7 +9,8 @@ from alfred.tools.permissions import autorizado
 
 
 @pytest.mark.parametrize("nombre", ["matlab", "bloc_de_notas"])
-def test_programa_autorizado_solo_reporta_evidencia(nombre):
+def test_programa_autorizado_solo_reporta_evidencia(nombre, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "privado")
     confirmar = Mock(return_value=True)
     with patch("alfred.tools.programs.subprocess.Popen") as iniciar:
         iniciar.return_value.wait.side_effect = TimeoutExpired("app", 0.25)
@@ -19,6 +20,7 @@ def test_programa_autorizado_solo_reporta_evidencia(nombre):
     confirmar.assert_called_once()
     assert nombre in confirmar.call_args.args[0]
     iniciar.assert_called_once()
+    assert "OPENAI_API_KEY" not in iniciar.call_args.kwargs["env"]
     [ruta] = iniciar.call_args.args[0]
     assert PureWindowsPath(ruta).is_absolute()
     if nombre == "matlab":

@@ -4,9 +4,10 @@ import logging
 import sqlite3
 import unicodedata
 
-from alfred.agent import MAX_MESSAGE, AlfredAgent
+from alfred.agent import MAX_MESSAGE, AlfredAgent, format_evidence
 from alfred.llm import ModelError
 from alfred.memory import Memory
+from alfred.tools import ejecutar_herramienta
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,9 @@ HELP = """Puedes conversar o usar estos comandos locales, incluso sin conexión.
   /tareas               Lista los pendientes.
   /editar_tarea ID TEXTO
   /hecha ID             Elimina la tarea terminada.
+  /hora                 Muestra fecha y hora del equipo.
+  /estado               Consulta procesador, RAM y batería sin enviar datos.
+  /disco                Consulta espacio libre sin enviar datos.
   /nuevo                Limpia la sesión y los permisos temporales.
   /ayuda                Muestra esta guía.
   /salir                Cierra Alfred.
@@ -68,6 +72,17 @@ class Console:
         args = args.strip()
         if cmd == "/ayuda":
             return HELP
+        queries = {
+            "/hora": "obtener_fecha_hora",
+            "/estado": "obtener_estado_pc",
+            "/disco": "obtener_espacio_disco",
+        }
+        if cmd in queries:
+            result = ejecutar_herramienta(
+                queries[cmd], "{}",
+                lambda _: self.confirm(f"Mostrar {cmd} solo en este equipo, sin enviarlo al modelo."),
+            )
+            return format_evidence(result["resultado"]) if result["ok"] else result["error"]
         if cmd == "/nuevo":
             self.reset()
             return "Conversación y permisos de sesión reiniciados."
@@ -122,14 +137,15 @@ class Console:
             return f"Acorta el mensaje a {MAX_MESSAGE} caracteres."
         if line.startswith("/"):
             return self._local(line)
-        if line.casefold().startswith("recuerda que "):
+        if line.casefold() == "recuerda que" or line.casefold().startswith("recuerda que "):
             return self._local("/recordar " + line[len("recuerda que "):])
         if self.agent.model is None:
             return "Sin modelo disponible. Revisa .env y reinicia. /ayuda muestra las opciones locales."
         if not self.online:
             self.online = self.confirm(
                 "Enviar a OpenAI tus mensajes de chat y contexto reciente durante esta "
-                "sesión, incluida la hora local si se consulta. Puede generar costes. "
+                "sesión, incluidas respuestas anteriores y la hora local si se consulta. "
+                "Puede generar costes. "
                 "No escribas secretos. /nuevo revoca el permiso para futuros mensajes."
             )
             if not self.online:

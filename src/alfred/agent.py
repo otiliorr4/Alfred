@@ -29,6 +29,23 @@ class StopTurn(Exception):
     """Explicación local y segura de por qué se detuvo el turno."""
 
 
+def format_evidence(data: dict) -> str:
+    if "verificacion" in data:
+        return data["verificacion"]
+    if "fecha_hora_local" in data:
+        return data["fecha_hora_local"].replace("T", " ")
+    if "libre_gib" in data:
+        return f"{data['libre_gib']} GiB libres de {data['total_gib']} GiB"
+    if "cpu_porcentaje" in data:
+        level = data["bateria_porcentaje"]
+        battery = f"{level} %" if level is not None else "sin lectura"
+        return (
+            f"CPU {data['cpu_porcentaje']} %, RAM {data['ram_uso_porcentaje']} % "
+            f"({data['ram_disponible_gib']} GiB libres), batería {battery}"
+        )
+    return json.dumps(data, ensure_ascii=False)
+
+
 class AlfredAgent:
     def __init__(
         self,
@@ -118,7 +135,7 @@ class AlfredAgent:
             if performed.intersection(actions) or len(set(actions)) != len(actions):
                 raise StopTurn("Detecté una acción repetida. Detuve la secuencia.")
             if len(actions) > 1:
-                self.report("Plan previsto · " + " → ".join(a.label().strip() for a in actions))
+                self.report("Plan previsto · " + " > ".join(a.label() for a in actions))
 
             results = []
             for action in actions:
@@ -126,12 +143,11 @@ class AlfredAgent:
                 result = ejecutar_herramienta(action.name, action.arguments, authorize)
                 if not result["ok"]:
                     remaining()
-                    raise StopTurn(f"{action.label().strip()} · {result['error']} Secuencia detenida.")
+                    raise StopTurn(f"{action.label()} · {result['error']} Secuencia detenida.")
                 performed.add(action)
                 data = result["resultado"]
                 results.append({"accion": action.name, "resultado": data})
-                detail = data.get("verificacion") or json.dumps(data, ensure_ascii=False)
-                record = f"{action.label().strip()} · {detail}"
+                record = f"{action.label()} · {format_evidence(data)}"
                 evidence.append(record)
                 self.report(record)
 

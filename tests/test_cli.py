@@ -129,3 +129,11 @@ def test_private_text_not_logged(ui, caplog):
     ui.run()
     assert "Turno completado" in caplog.text
     assert "secreto-" not in caplog.text
+
+
+def test_local_diagnostics_never_enter_context(ui):
+    inputs(ui, "/hora", "/estado", "", "/disco", "CONFIRMAR", "Hola", "CONFIRMAR", "/salir")
+    ui.run()
+    assert "cancelada" in transcript(ui)
+    assert "GiB libres" in transcript(ui)
+    assert messages(ui) == ["Hola"]

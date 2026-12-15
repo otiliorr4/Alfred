@@ -48,7 +48,14 @@ class Action:
     arguments: str
 
     def label(self) -> str:
-        return self.name.replace("_", " ") + " " + json.loads(self.arguments).get("nombre", "")
+        target = json.loads(self.arguments).get("nombre", "").replace("_", " ")
+        if target:
+            return f"Abrir {target}"
+        return {
+            "obtener_estado_pc": "Estado del equipo",
+            "obtener_fecha_hora": "Fecha y hora",
+            "obtener_espacio_disco": "Disco",
+        }.get(self.name, self.name.replace("_", " "))
 
 
 def _action(name, raw) -> Action:

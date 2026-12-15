@@ -16,7 +16,8 @@ def abrir_programa(nombre: str) -> dict:
     if nombre not in PROGRAMAS_PERMITIDOS:
         raise ValueError("Programa no permitido.")
 
-    proceso = subprocess.Popen([PROGRAMAS_PERMITIDOS[nombre]])
+    entorno = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENAI_")}
+    proceso = subprocess.Popen([PROGRAMAS_PERMITIDOS[nombre]], env=entorno)
     try:
         codigo = proceso.wait(timeout=0.25)
     except subprocess.TimeoutExpired:
