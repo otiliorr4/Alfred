@@ -1,24 +1,23 @@
-CONFIRMACIONES = {
-    "obtener_estado_pc": False,
-    "abrir_programa": False,
-    "abrir_pagina_web": False,
-}
+from collections.abc import Callable
+from enum import Enum
 
 
-def requiere_confirmacion(nombre):
-    if nombre not in CONFIRMACIONES:
-        raise ValueError(
-            f"No existe una política de permisos para: {nombre}"
-        )
-
-    return CONFIRMACIONES[nombre]
+class Permission(Enum):
+    AUTOMATIC = "automática"
+    CONFIRM = "confirmación por acción"
 
 
-def solicitar_confirmacion(descripcion):
-    print(f"\nAlfred solicita autorización para: {descripcion}")
-
-    respuesta = input(
-        "Escribe CONFIRMAR para autorizar la acción: "
-    )
-
-    return respuesta.strip() == "CONFIRMAR"
+def autorizado(
+    permiso: Permission,
+    descripcion: str,
+    confirm: Callable[[str], bool] | None,
+) -> bool:
+    if permiso is Permission.AUTOMATIC:
+        return True
+    if permiso is not Permission.CONFIRM or confirm is None:
+        return False
+    try:
+        return confirm(descripcion) is True
+    except Exception:
+        # Un diálogo cerrado o con errores jamás concede permiso.
+        return False

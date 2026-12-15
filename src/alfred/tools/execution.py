@@ -1,88 +1,45 @@
 import logging
+from collections.abc import Callable
 
-from alfred.tools.registry import get_tool
-from alfred.tools.validation import validar_argumentos
-from alfred.tools.permissions import requiere_confirmacion, solicitar_confirmacion
+from .permissions import autorizado
+from .registry import TOOLS
+from .validation import validar_argumentos
 
 logger = logging.getLogger(__name__)
 
 
-def ejecutar_herramienta(nombre, argumentos_json):
-    logger.info("Herramienta solicitada: %s", nombre)
-    
+def _fallo(codigo: str, error: str) -> dict:
+    logger.warning("Herramienta rechazada o fallida (%s)", codigo)
+    return {"ok": False, "codigo": codigo, "error": error}
+
+
+def ejecutar_herramienta(
+    nombre: str,
+    argumentos_json: str,
+    confirm: Callable[[str], bool] | None = None,
+) -> dict:
     try:
         argumentos = validar_argumentos(nombre, argumentos_json)
-    except ValueError as error:
-        logger.warning("Solicitud rechazada: %s", nombre)
-        return {
-            "ok": False,
-            "codigo": "VALIDACION_FALLIDA",
-            "error": str(error),
-        }
+    except ValueError as exc:
+        return _fallo("VALIDACION_FALLIDA", str(exc))
 
-    funcion = get_tool(nombre)
-
-    try:
-        necesita_confirmacion = requiere_confirmacion(nombre)
-    except ValueError:
-        logger.error("Herramienta sin política de permisos: %s", nombre)
-        return {
-            "ok": False,
-            "codigo": "POLITICA_NO_DEFINIDA",
-            "error": "La herramienta no tiene una política de permisos."
-        }
-
-    if necesita_confirmacion:
-        descripcion = f"{nombre} con parámetros: {argumentos}"
-
-        if not solicitar_confirmacion(descripcion):
-            logger.warning("Confirmación rechazada: %s", nombre)
-            return {
-                "ok": False,
-                "codigo": "CONFIRMACION_RECHAZADA",
-                "error": "Acción cancelada: no se recibió autorización."
-            }
+    # Solo se registran identificadores validados. Nunca parámetros ni excepciones.
+    tool = TOOLS[nombre]
+    logger.info("Herramienta solicitada (%s)", nombre)
+    descripcion = tool.prompt.format(**argumentos)
+    if not autorizado(tool.permission, descripcion, confirm):
+        return _fallo("CONFIRMACION_RECHAZADA", "Acción cancelada por falta de autorización.")
 
     try:
-        resultado = funcion(**argumentos)
-
+        resultado = tool.run(**argumentos)
     except ValueError:
-        logger.exception("Solicitud inválida: %s", nombre)
-
-        return {
-            "ok": False,
-            "codigo": "SOLICITUD_INVALIDA",
-            "error": "La solicitud no está permitida.",
-        }
-
+        return _fallo("SOLICITUD_INVALIDA", "La solicitud no está permitida.")
     except OSError:
-        logger.exception("Error del sistema: %s", nombre)
-
-        return {
-            "ok": False,
-            "codigo": "ERROR_SISTEMA",
-            "error": "El sistema operativo no pudo completar la acción.",
-        }
-
+        return _fallo("ERROR_SISTEMA", "El sistema operativo no pudo completar la acción.")
     except RuntimeError:
-        logger.exception("Fallo de operación: %s", nombre)
-
-        return {
-            "ok": False,
-            "codigo": "OPERACION_FALLIDA",
-            "error": "No se pudo completar la operación solicitada.",
-        }
-
+        return _fallo("OPERACION_FALLIDA", "No se pudo completar la operación solicitada.")
     except Exception:
-        logger.exception("Error inesperado: %s", nombre)
+        return _fallo("ERROR_INTERNO", "Ocurrió un error interno al ejecutar la herramienta.")
 
-        return {
-            "ok": False,
-            "codigo": "ERROR_INTERNO",
-            "error": "Ocurrió un error interno al ejecutar la herramienta.",
-        }
-    logger.info("Herramienta ejecutada correctamente: %s", nombre)
-    return {
-        "ok": True,
-        "resultado": resultado,
-    }
+    logger.info("Resultado recibido (%s)", nombre)
+    return {"ok": True, "resultado": resultado}
