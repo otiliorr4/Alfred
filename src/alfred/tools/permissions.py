@@ -1,23 +1,42 @@
 from collections.abc import Callable
-from enum import Enum
+
+from alfred.interface import SESSION, YES, Option, Question
+
+from .base import Action, Permission
+
+_ONCE = (Option(YES, "sí"),)
+_OR_SESSION = (Option(YES, "solo esta vez"), Option(SESSION, "durante esta conversación"))
 
 
-class Permission(Enum):
-    AUTOMATIC = "automática"
-    CONFIRM = "confirmación por acción"
+class Authorizer:
+    """Pregunta a la persona según el riesgo. Lo concedido se olvida en cada conversación."""
 
+    def __init__(self, ask: Callable[[Question], str | None]):
+        self._ask = ask
+        self._granted = {}
 
-def autorizado(
-    permiso: Permission,
-    descripcion: str,
-    confirm: Callable[[str], bool] | None,
-) -> bool:
-    if permiso is Permission.AUTOMATIC:
-        return True
-    if permiso is not Permission.CONFIRM or confirm is None:
-        return False
-    try:
-        return confirm(descripcion) is True
-    except Exception:
-        # Un diálogo cerrado o con errores jamás concede permiso.
-        return False
+    @property
+    def granted(self) -> list[str]:
+        return list(self._granted.values())
+
+    def reset(self):
+        self._granted.clear()
+
+    def allows(self, action: Action) -> bool:
+        tool = action.tool
+        if tool.permission is Permission.AUTOMATIC:
+            return True
+        if tool.permission not in (Permission.OFFER, Permission.SESSION, Permission.ALWAYS):
+            return False  # Una política desconocida nunca concede permiso.
+        if tool.permission is Permission.SESSION and action.key in self._granted:
+            return True
+        text = tool.question(**action.args) if tool.question else f"¿Autorizas esto? {action.label()}"
+        answer = self._ask(Question(
+            text,
+            _OR_SESSION if tool.permission is Permission.SESSION else _ONCE,
+            strong=tool.permission is Permission.ALWAYS,
+        ))
+        if answer == SESSION and tool.permission is Permission.SESSION:
+            self._granted[action.key] = action.label()
+            return True
+        return answer == YES

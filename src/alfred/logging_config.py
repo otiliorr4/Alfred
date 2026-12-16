@@ -1,6 +1,7 @@
 """Diagnóstico local limitado a eventos técnicos del espacio alfred."""
 
 import logging
+import traceback
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -19,3 +20,13 @@ def configurar_logging(folder: Path):
     ))
     logger.setLevel(logging.INFO)
     logger.addHandler(handler)
+
+
+def origin(exc: BaseException) -> str:
+    """Tipo y lugar de un error. Su mensaje se omite porque puede contener datos privados."""
+    frames = traceback.extract_tb(exc.__traceback__)
+    own = [frame for frame in frames if Path(frame.filename).parent.name in ("alfred", "tools")]
+    if not (own or frames):
+        return type(exc).__name__
+    frame = (own or frames)[-1]
+    return f"{type(exc).__name__} en {Path(frame.filename).name}:{frame.lineno}"

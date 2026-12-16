@@ -1,7 +1,5 @@
 import json
 
-from .registry import TOOLS
-
 
 def _unique_keys(pairs):
     if len(dict(pairs)) != len(pairs):
@@ -9,20 +7,18 @@ def _unique_keys(pairs):
     return dict(pairs)
 
 
-def validar_argumentos(nombre: str, argumentos_json: str) -> dict:
-    if not isinstance(nombre, str) or nombre not in TOOLS:
-        raise ValueError("Herramienta no autorizada.")
-    if not isinstance(argumentos_json, str) or len(argumentos_json) > 1024:
+def _reject_constant(_):
+    raise ValueError("Número no válido.")
+
+
+def parse_object(raw: str, limit: int = 4096) -> dict:
+    """Objeto JSON acotado, sin claves repetidas ni NaN o infinitos."""
+    if not isinstance(raw, str) or len(raw) > limit:
         raise ValueError("Argumentos JSON inválidos.")
     try:
-        argumentos = json.loads(argumentos_json, object_pairs_hook=_unique_keys)
+        data = json.loads(raw, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
     except (ValueError, RecursionError) as exc:
         raise ValueError("Argumentos JSON inválidos.") from exc
-
-    opciones = TOOLS[nombre].choices
-    esperados = {"nombre"} if opciones else set()
-    if not isinstance(argumentos, dict) or set(argumentos) != esperados:
-        raise ValueError("Se esperaban otros argumentos.")
-    if opciones and argumentos["nombre"] not in opciones:
-        raise ValueError("Nombre no autorizado.")
-    return argumentos
+    if not isinstance(data, dict):
+        raise ValueError("Argumentos JSON inválidos.")
+    return data

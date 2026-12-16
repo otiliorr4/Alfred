@@ -1,55 +1,63 @@
-"""Catálogo de confianza. El modelo solo puede elegir claves de este registro."""
+"""Herramientas del equipo. Para añadir una, basta declararla aquí o en otro catálogo."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
-from types import MappingProxyType
-
-from .permissions import Permission
+from .base import Param, Permission, Tool
 from .programs import PROGRAMAS_PERMITIDOS, abrir_programa
 from .system_info import obtener_espacio_disco, obtener_estado_pc, obtener_fecha_hora
 from .web_pages import PAGINAS_PERMITIDAS, abrir_pagina_web
 
 
-@dataclass(frozen=True)
-class Tool:
-    run: Callable[..., dict]
-    description: str
-    permission: Permission
-    prompt: str
-    choices: tuple[str, ...] = ()
+def _estado(datos: dict) -> str:
+    nivel = datos["bateria_porcentaje"]
+    return (
+        f"CPU {datos['cpu_porcentaje']} %, RAM {datos['ram_uso_porcentaje']} % "
+        f"({datos['ram_disponible_gib']} GiB libres), "
+        f"batería {'sin lectura' if nivel is None else f'{nivel} %'}"
+    )
 
 
-TOOLS = MappingProxyType({
-    "abrir_programa": Tool(
-        abrir_programa,
+PC_TOOLS = (
+    Tool(
+        "abrir_programa",
         "Solicita abrir el Bloc de notas o MATLAB en Windows. No verifica ventanas.",
-        Permission.CONFIRM,
-        "Solicitar abrir {nombre} en Windows y comunicar el resultado al modelo.",
-        tuple(PROGRAMAS_PERMITIDOS),
+        abrir_programa,
+        Permission.SESSION,
+        label=lambda nombre: f"Abrir {PROGRAMAS_PERMITIDOS[nombre]}",
+        evidence=lambda datos: datos["verificacion"],
+        params=(Param("nombre", choices=tuple(PROGRAMAS_PERMITIDOS)),),
+        question=lambda nombre: f"¿Abro {PROGRAMAS_PERMITIDOS[nombre]}?",
     ),
-    "abrir_pagina_web": Tool(
-        abrir_pagina_web,
+    Tool(
+        "abrir_pagina_web",
         "Solicita abrir un sitio autorizado. No consulta ni lee su contenido.",
-        Permission.CONFIRM,
-        "Visitar {nombre} en el navegador y comunicar el resultado al modelo.",
-        tuple(PAGINAS_PERMITIDAS),
+        abrir_pagina_web,
+        Permission.SESSION,
+        label=lambda nombre: f"Abrir {PAGINAS_PERMITIDAS[nombre][0]}",
+        evidence=lambda datos: datos["verificacion"],
+        params=(Param("nombre", choices=tuple(PAGINAS_PERMITIDAS)),),
+        question=lambda nombre: f"¿Abro {PAGINAS_PERMITIDAS[nombre][0]} en el navegador?",
     ),
-    "obtener_estado_pc": Tool(
-        obtener_estado_pc,
+    Tool(
+        "obtener_estado_pc",
         "Mide el uso del procesador, la RAM y la carga de la batería.",
-        Permission.CONFIRM,
-        "Consultar el uso de CPU, memoria y batería y compartirlo con el modelo.",
-    ),
-    "obtener_espacio_disco": Tool(
-        obtener_espacio_disco,
-        "Consulta el espacio total y libre de la unidad de la carpeta personal.",
-        Permission.CONFIRM,
-        "Compartir con el modelo la capacidad y el espacio libre de la unidad personal.",
-    ),
-    "obtener_fecha_hora": Tool(
-        obtener_fecha_hora,
-        "Consulta la fecha y hora locales del equipo.",
+        obtener_estado_pc,
         Permission.AUTOMATIC,
-        "",
+        label=lambda: "Estado del equipo",
+        evidence=_estado,
     ),
-})
+    Tool(
+        "obtener_espacio_disco",
+        "Consulta el espacio total y libre de la unidad de la carpeta personal.",
+        obtener_espacio_disco,
+        Permission.AUTOMATIC,
+        label=lambda: "Disco",
+        evidence=lambda datos: f"{datos['libre_gib']} GiB libres de {datos['total_gib']} GiB",
+    ),
+    Tool(
+        "obtener_fecha_hora",
+        "Consulta la fecha y hora locales del equipo.",
+        obtener_fecha_hora,
+        Permission.AUTOMATIC,
+        label=lambda: "Fecha y hora",
+        evidence=lambda datos: datos["fecha_hora_local"].replace("T", " "),
+    ),
+)

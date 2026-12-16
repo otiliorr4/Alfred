@@ -1,45 +1,54 @@
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 
-from .permissions import autorizado
-from .registry import TOOLS
-from .validation import validar_argumentos
+from .base import Action, ToolError
 
 logger = logging.getLogger(__name__)
 
 
-def _fallo(codigo: str, error: str) -> dict:
-    logger.warning("Herramienta rechazada o fallida (%s)", codigo)
-    return {"ok": False, "codigo": codigo, "error": error}
+@dataclass(frozen=True)
+class Outcome:
+    ok: bool
+    text: str  # Evidencia o motivo, apto para la persona
+    data: dict  # Lo que recibe el modelo
+    denied: bool = False
 
 
-def ejecutar_herramienta(
-    nombre: str,
-    argumentos_json: str,
-    confirm: Callable[[str], bool] | None = None,
-) -> dict:
+def _failure(code: str, text: str, cause: Exception | None = None, denied=False) -> Outcome:
+    # Solo códigos y tipos. Nunca argumentos ni mensajes de excepciones.
+    detail = f", {type(cause).__name__}" if cause else ""
+    logger.warning("Herramienta rechazada o fallida (%s%s)", code, detail)
+    return Outcome(False, text, {"ok": False, "codigo": code, "error": text}, denied)
+
+
+def execute(action: Action, allows: Callable[[Action], bool]) -> Outcome:
+    """Único punto en que una acción, ya validada, llega a ejecutarse."""
+    tool = action.tool
+    logger.info("Herramienta solicitada (%s)", tool.name)
     try:
-        argumentos = validar_argumentos(nombre, argumentos_json)
+        allowed = allows(action) is True
     except ValueError as exc:
-        return _fallo("VALIDACION_FALLIDA", str(exc))
-
-    # Solo se registran identificadores validados. Nunca parámetros ni excepciones.
-    tool = TOOLS[nombre]
-    logger.info("Herramienta solicitada (%s)", nombre)
-    descripcion = tool.prompt.format(**argumentos)
-    if not autorizado(tool.permission, descripcion, confirm):
-        return _fallo("CONFIRMACION_RECHAZADA", "Acción cancelada por falta de autorización.")
+        return _failure("SOLICITUD_INVALIDA", str(exc), exc)
+    if not allowed:
+        return _failure("NO_AUTORIZADA", "El usuario no autorizó esta acción.", denied=True)
 
     try:
-        resultado = tool.run(**argumentos)
-    except ValueError:
-        return _fallo("SOLICITUD_INVALIDA", "La solicitud no está permitida.")
-    except OSError:
-        return _fallo("ERROR_SISTEMA", "El sistema operativo no pudo completar la acción.")
-    except RuntimeError:
-        return _fallo("OPERACION_FALLIDA", "No se pudo completar la operación solicitada.")
-    except Exception:
-        return _fallo("ERROR_INTERNO", "Ocurrió un error interno al ejecutar la herramienta.")
+        result = tool.run(**action.args)
+    except ToolError as exc:
+        return _failure("OPERACION_FALLIDA", str(exc), exc)
+    except ValueError as exc:
+        return _failure("SOLICITUD_INVALIDA", "La solicitud no está permitida.", exc)
+    except OSError as exc:
+        return _failure("ERROR_SISTEMA", "El sistema operativo no pudo completar la acción.", exc)
+    except Exception as exc:
+        return _failure("ERROR_INTERNO", "Ocurrió un error interno al ejecutar la acción.", exc)
 
-    logger.info("Resultado recibido (%s)", nombre)
-    return {"ok": True, "resultado": resultado}
+    logger.info("Resultado recibido (%s)", tool.name)
+    try:
+        text = tool.evidence(result)
+    except Exception as exc:
+        # El efecto ya ocurrió: un fallo al describirlo no puede presentarlo como no realizado.
+        logger.warning("Evidencia no disponible (%s, %s)", tool.name, type(exc).__name__)
+        text = "Realizada, sin más detalle."
+    return Outcome(True, text, {"ok": True, "resultado": result})
