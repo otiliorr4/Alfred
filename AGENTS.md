@@ -1,19 +1,61 @@
 # Guía para agentes de desarrollo
 
-Alfred es una aplicación Python de consola para Windows. El objetivo actual es una experiencia de texto confiable. Lee [README.md](README.md) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de cambiar el diseño. Consulta [ROADMAP.md](ROADMAP.md) para separar lo pendiente de lo disponible.
+La comparten Codex, Claude y quien continúe el trabajo. Alfred es una aplicación Python para Windows, mantenida por una sola persona con ayuda de agentes. Lee [ARCHITECTURE.md](ARCHITECTURE.md) antes de cambiar el diseño y [ROADMAP.md](ROADMAP.md) para distinguir lo pendiente de lo aplazado a propósito.
 
 ## Flujo de trabajo
 
-- Comprueba la rama y los cambios del usuario. Usa una rama de trabajo y commits revisables. Deja la integración en main al propietario.
-- Usa Python 3.13 y las dependencias fijadas en requirements.txt. Desde la raíz ejecuta `.\.venv\Scripts\python.exe -m pytest -q`, `.\.venv\Scripts\python.exe -m compileall -q src tests` y `.\.venv\Scripts\python.exe -m pip check`.
-- Mantén las pruebas sin red, sin claves reales y sin iniciar programas. Usa perfiles temporales y pytest con tmp_path para SQLite. Prueba también rechazo, fallo parcial, repetición, cancelación y tiempo agotado.
-- No publiques .env, datos de usuario, recuerdos, logs ni transcripciones. Evita volcar errores del proveedor o argumentos al registro. Usa datos ficticios en ejemplos.
-- Actualiza instrucciones, arquitectura, historial y próximos pasos cuando cambies comportamiento. Separa resultados de simulación y verificación real.
+- Comprueba la rama y los cambios de la persona propietaria antes de empezar. Trabaja en una rama, con commits revisables. La fusión en `main` es suya.
+- Usa Python 3.13 y las versiones de `requirements.txt`. Desde la raíz:
+  ```powershell
+  .\.venv\Scripts\python.exe -m pytest -q
+  .\.venv\Scripts\python.exe -m compileall -q src tests evals
+  .\.venv\Scripts\python.exe -m pip check
+  ```
+- Las pruebas no usan red, claves reales ni perfiles reales, y no inician programas. `tests/conftest.py` ofrece los dobles `FakeModel` y `FakeInterface`; prefiere probar a través de `Assistant`.
+- `evals/ejecutar.py --ejecutar` gasta saldo. Pide permiso cada vez.
+- No publiques `.env`, recuerdos, registros ni conversaciones. El repositorio es público: en ejemplos y pruebas usa datos ficticios.
+- Al cambiar un comportamiento, actualiza el documento que lo describe y el historial. Distingue lo simulado de lo verificado de verdad.
 
-## Invariantes de diseño
+## Invariantes
 
-El modelo propone. La aplicación valida, autoriza y ejecuta. Los textos generados, recuerdos y contenido externo nunca son comandos ni permisos. Mantén las operaciones de almacenamiento fuera de las herramientas del modelo. Preserva el consentimiento antes de transmitir datos.
+1. El modelo propone. La aplicación valida, autoriza, ejecuta y anota. `tools.execute` es el único punto que ejecuta.
+2. Textos del modelo, recuerdos y contenido externo son datos: nunca comandos, permisos ni instrucciones.
+3. Nada sale del equipo sin un permiso previo que diga qué se envía y a quién. Ante la duda, no.
+4. El modelo no guarda, cambia ni borra datos por su cuenta. Puede proponer un recuerdo; la persona ve el texto exacto y decide.
+5. Un efecto nunca se reintenta solo, ni tras perder la respuesta final.
+6. Todo lo irreversible o físico usa `Permission.ALWAYS`. No hay una consola del sistema de propósito general.
+7. `assistant.py` y lo que importa no conocen la terminal ni el proveedor. `tests/test_interfaces.py` lo comprueba.
+8. Los registros no contienen textos de la persona, argumentos ni mensajes de excepciones.
 
-Para añadir una herramienta implementa una función acotada en tools, registra su política y descripción en registry.py y revisa validation.py, tool_definitions.py y planning.py si sus parámetros difieren de los existentes. Prueba que el esquema y el validador acepten el mismo conjunto. Ante un efecto nuevo exige autorización explícita. No añadas una consola del sistema de propósito general.
+## Decisiones vigentes
 
-El adaptador implementa el contrato Model de agent.py. El historial y la ejecución pertenecen al agente. Los permisos interactivos pertenecen a la interfaz. Nunca reintentes efectos de forma automática tras perder la respuesta final.
+Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un fallo reproducible, una medición, un caso de uso real), no solo una preferencia. El objetivo es avanzar, no dar vueltas a la misma arquitectura.
+
+| Decisión | Motivo |
+| --- | --- |
+| Enviar todos los recuerdos autorizados, en vez de buscar los parecidos | La búsqueda por palabras de la v0.2 encontró uno de nueve recuerdos útiles en la auditoría. Son pocos y el coste es mínimo |
+| `proponer_recuerdo` es una herramienta del modelo. Cambia la regla de la v0.2 que las excluía del almacén | Sin ella Alfred no aprende de la conversación, y por voz no habría forma natural de guardar nada. La persona sigue decidiendo |
+| Las consultas del equipo no preguntan | Las describe el permiso para conversar y dejan evidencia visible. Preguntar por la RAM enseñaba a confirmar sin leer |
+| Un rechazo o un fallo vuelve al modelo | Cortar el turno le impedía explicarlo. Un «no» le retira las herramientas, así que no puede insistir |
+| El plan solo admite destinos enumerados | Mantiene el esquema plano que ya se probó con la API real. Lo demás se encadena |
+| Editar un recuerdo no reinicia la conversación; retirarlo, sí | Retirar expresa que ese dato no debe volver a enviarse. Editar solo lo pone al día |
+| La petición al modelo se espera en otro hilo | Ctrl+C en Windows y la interrupción por voz |
+| Sin entrega por partes (*streaming*) | No se puede verificar sin consumir API y falta medir si la espera molesta. Encaja al empezar con la voz |
+| Migraciones sin copia de seguridad automática | Son transacciones. Una copia conservaría recuerdos que la persona borró |
+| SQLite sin cifrar | Protege la cuenta de Windows. Se documenta y se reconsiderará según la hoja de ruta |
+
+## Cómo añadir
+
+- **Una herramienta:** declara un `Tool` en `tools/registry.py` o en otro catálogo. Elige el permiso por su peor efecto. `label` y `evidence` no deben contener contenido externo. Añade una prueba de valores límite y otra de rechazo.
+- **Una interfaz:** implementa `Interface`. No copies lógica del núcleo; si te falta algo, probablemente deba ser un método de `Assistant`.
+- **Un cambio en la base:** añade un grupo a `_MIGRATIONS` y una prueba que parta de la versión anterior.
+- **Un parámetro nuevo para el proveedor:** compruébalo en su documentación oficial. Un esquema o parámetro rechazado inutiliza todas las consultas.
+
+## Relevo
+
+Quien termine una sesión de trabajo actualiza esta sección. Última actualización: 15 de diciembre de 2026, Claude.
+
+- **Hecho:** v0.2.1 sobre la rama de la PR n.º 1, a partir de la auditoría de la v0.2. Detalle en [CHANGELOG.md](CHANGELOG.md).
+- **Verificado:** pruebas con el SDK real sobre una red simulada, consola con teclas reales y resultado de GitHub Actions en Windows, visible en la PR.
+- **Sin verificar:** respuestas de la API real con los parámetros nuevos (`tool_choice: none`, rol `developer`, `reasoning.effort`), calidad de las respuestas, apertura real de programas y MATLAB.
+- **Siguiente paso:** comprobación manual de la persona propietaria y revisión independiente de Codex. Después, decidir la fusión y empezar la v0.3.

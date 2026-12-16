@@ -1,19 +1,43 @@
 # Hoja de ruta
 
-## v0.2 · Candidata actual
+## Etapa de texto · v0.2.1
 
-El objetivo es validar la conversación, la memoria controlada por el usuario y las acciones de Windows. La implementación y los límites se detallan en [ARCHITECTURE.md](ARCHITECTURE.md).
+El desarrollo está terminado. La etapa se cierra cuando la persona propietaria comprueba en su equipo lo que las pruebas automáticas no pueden:
 
-Antes de fusionar, realizar una prueba manual con un modelo compatible y presupuesto autorizado. Seguir los ejemplos de [README.md](README.md). Registrar únicamente resultados anonimizados.
+- [ ] La lista de comprobación manual del [README](README.md), con Windows, MATLAB y el modelo reales.
+- [ ] Una pasada de `evals/ejecutar.py --ejecutar`, revisando el criterio de cada caso.
+- [ ] Unos días de uso real. Lo que moleste de verdad decide los ajustes, no una lista teórica.
 
-- Comprobar que las referencias se resuelven en varios turnos y desaparecen al reiniciar el contexto.
-- Evaluar si Alfred admite incertidumbre, detecta una premisa equivocada y adapta el humor a la situación.
-- Verificar que la apertura real del Bloc de notas, MATLAB y el navegador coincide con la evidencia observada. Probar también una denegación intermedia.
-- Medir latencia y consumo en preguntas simples, planes y fallos. Ajustar límites con esas mediciones.
+Un fallo encontrado ahí se corrige como v0.2.2. Lo demás no reabre la etapa.
 
-## Próxima iteración propuesta
+## Siguiente: voz · v0.3
 
-1. Convertir las conversaciones de evaluación en casos reproducibles con criterios de aceptación. Mantener la ejecución con coste separada de las pruebas locales.
-2. Estudiar cifrado con protección del perfil de Windows, migraciones y revocación entre sesiones simultáneas. Añadir búsqueda semántica solo si los casos reales muestran carencias.
-3. Ampliar herramientas según tareas frecuentes. Empezar por lectura de archivos elegidos por el usuario, con límites de tamaño, vista previa y permiso para transmitir extractos.
-4. Explorar voz, visión e IoT después de validar identidad, cancelación y permisos fuera de la consola. Estas capacidades siguen pendientes.
+Alfred ya puede recibir texto de cualquier interfaz, preguntar, avisar y ser interrumpido. El orden propuesto reduce riesgos: cada paso es útil por sí solo.
+
+1. **Hablar pulsando una tecla.** Grabar, transcribir, `submit` y leer la respuesta. Sin escucha permanente.
+2. **Medir la espera** con `/consumo` y los registros. Si molesta, entregar la respuesta por partes para empezar a hablar antes. Es un cambio en `llm.py` y `agent.py` que conviene hacer con datos.
+3. **Interrumpir a Alfred** al hablar encima: detener el audio, llamar a `cancel()` y anotar qué parte se escuchó.
+4. **Palabra de activación**, con detección en el propio equipo y un indicador visible del micrófono.
+
+Decisiones pendientes de la persona propietaria: transcripción y voz locales o en la nube, que cambia privacidad y coste; y cómo se confirma por voz una acción delicada. Mientras no se reconozca a quien habla, esas acciones se confirman en pantalla.
+
+## Después
+
+| Etapa | Contenido | Requisito previo |
+| --- | --- | --- |
+| v0.4 · Dispositivos | Un sensor de solo lectura y, después, un actuador de baja energía | Tiempo límite y estado seguro en el propio microcontrolador |
+| v0.5 · Archivos y web, solo lectura | Documentos elegidos por la persona y búsquedas | Marcar el contenido externo y no aplicar permisos de conversación tras leerlo |
+| v0.6 · Acciones con vista previa | Escribir archivos, Git, MATLAB | Ver el cambio antes y poder deshacerlo |
+
+## Aplazado a propósito
+
+Cada punto indica qué lo haría necesario. Sin esa señal, no merece el coste.
+
+| Idea | Cuándo reconsiderarla |
+| --- | --- |
+| Embeddings o búsqueda semántica | Si los recuerdos autorizados dejan de caber en el contexto y las evaluaciones muestran olvidos |
+| Cifrar la base | Antes de guardar secretos o si otras personas usan la misma cuenta de Windows |
+| Resumir conversaciones antiguas con el modelo | Si 20 turnos se quedan cortos en el uso real |
+| Pendientes y recordatorios desde la conversación | Cuando exista un proceso que pueda avisar a una hora |
+| Segundo proveedor de modelos | Cuando haya un motivo concreto. El contrato ya es neutral |
+| Marcos de agentes, varios agentes o microservicios | No se prevé. El ciclo propio cabe en un archivo y se puede probar entero |

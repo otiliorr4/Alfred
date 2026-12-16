@@ -1,13 +1,20 @@
-# Revisión independiente de Alfred
+# Alfred con Claude
 
-Lee primero [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md) y [README.md](README.md). La referencia histórica es la v0.1. El alcance de v0.2 es la consola de texto. [CHANGELOG.md](CHANGELOG.md) resume el cambio.
+@AGENTS.md
 
-## Revisión sugerida
+Esa guía es la fuente común con Codex: escribe allí lo que deban saber ambos. Aquí solo va lo específico de Claude.
 
-1. Revisa la diferencia de la rama contra main, respetando modificaciones locales. No fusiones por cuenta propia.
-2. Sigue un turno desde main.py hasta cli.py, agent.py y llm.py. Comprueba el destino de datos y qué se conserva al ejecutar /nuevo, /editar o /olvidar.
-3. Examina planning.py y tools. Intenta un destino no autorizado al final de un plan, una llamada repetida y un rechazo después de un paso válido. Comprueba efectos mediante mocks.
-4. Inspecciona tests/test_llm.py para distinguir el SDK real del transporte en memoria. El ejemplo de modelo no constituye una comprobación de acceso. No uses credenciales ni consumas cuota durante la auditoría.
-5. Ejecuta la suite indicada en AGENTS.md. Señala problemas reproducibles con prioridad, archivo, pasos, efecto y prueba de regresión sugerida. Explicita cualquier supuesto sobre Windows o el proveedor que siga sin verificarse.
+## Entorno
 
-La guía manual del README incluye criterio propio, humor e incertidumbre. Las pruebas de instrucciones comprueban su presencia. La calidad de las respuestas requiere evaluación con el modelo elegido.
+- En una sesión en la nube no hay Windows. Crea el entorno fuera del repositorio y ejecuta `python -m pytest -q` desde la raíz. La prueba de la consola usa una seudoterminal en Linux; la de Windows corre en GitHub Actions.
+- El resultado en Windows se consulta en la PR. Una prueba que pasa en Linux no demuestra el comportamiento del teclado en Windows.
+
+## Al revisar
+
+1. Compara la rama con `main` y respeta los cambios de la persona propietaria. No fusiones.
+2. Sigue un turno completo: `cli.py` → `assistant.py` → `agent.py` → `llm.py` y vuelta. Comprueba qué sale del equipo y qué queda tras `/nuevo`, `/olvidar`, `/privado` y `/privacidad revocar`.
+3. Intenta romper las invariantes: un destino no autorizado al final de un plan, un efecto repetido, un «no» a mitad, un texto pegado sobre una pregunta, un recuerdo privado citado por su identificador.
+4. Mide las pruebas introduciendo fallos en una copia, no contando cuántas hay.
+5. Ordena los hallazgos por gravedad, con archivo, pasos, efecto y prueba de regresión. Separa defectos de preferencias y de ideas futuras. Si algo ya figura en «Decisiones vigentes» o en «Aplazado a propósito», trae evidencia nueva.
+
+Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que el modelo las cumpla lo muestran `evals/` y el uso real.
