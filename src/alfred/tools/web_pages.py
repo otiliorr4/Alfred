@@ -1,24 +1,23 @@
 import webbrowser
+from types import MappingProxyType
+
+from .base import ToolError
+
+PAGINAS_PERMITIDAS = MappingProxyType({
+    "youtube": ("YouTube", "https://www.youtube.com"),
+    "google": ("Google", "https://www.google.com"),
+    "github": ("GitHub", "https://github.com"),
+})
 
 
-PAGINAS_PERMITIDAS = {
-    "youtube": "https://www.youtube.com",
-    "google": "https://www.google.com",
-    "github": "https://github.com",
-}
-
-
-def abrir_pagina_web(nombre):
-    pagina = PAGINAS_PERMITIDAS.get(nombre.strip().lower())
-
-    if pagina is None:
-        raise ValueError(f"Página no permitida: {nombre}")
-
-    resultado = webbrowser.open(pagina)
-
-    if not resultado:
-        raise RuntimeError(
-            f"No se pudo solicitar abrir: {nombre}"
-        )
-
-    return f"Se solicitó abrir: {nombre}"
+def abrir_pagina_web(nombre: str) -> dict:
+    if nombre not in PAGINAS_PERMITIDAS:
+        raise ValueError("Página no permitida.")
+    _, url = PAGINAS_PERMITIDAS[nombre]
+    if not webbrowser.open(url):
+        raise ToolError("El navegador rechazó la petición.")
+    return {
+        "estado": "solicitud_enviada",
+        "nombre": nombre,
+        "verificacion": "El navegador aceptó la solicitud. Carga de página sin verificar.",
+    }

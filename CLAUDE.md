@@ -1,0 +1,20 @@
+# Alfred con Claude
+
+@AGENTS.md
+
+Esa guía es la fuente común con Codex: escribe allí lo que deban saber ambos. Aquí solo va lo específico de Claude.
+
+## Entorno
+
+- En una sesión en la nube no hay Windows. Crea el entorno fuera del repositorio y ejecuta `python -m pytest -q` desde la raíz. La prueba de la consola usa una seudoterminal en Linux; la de Windows corre en GitHub Actions.
+- El resultado en Windows se consulta en la PR. Una prueba que pasa en Linux no demuestra el comportamiento del teclado en Windows.
+
+## Al revisar
+
+1. Compara la rama con `main` y respeta los cambios de la persona propietaria. No fusiones.
+2. Sigue un turno completo: `cli.py` → `assistant.py` → `agent.py` → `llm.py` y vuelta. Comprueba qué sale del equipo y qué queda tras `/nuevo`, `/olvidar`, `/privado` y `/privacidad revocar`.
+3. Intenta romper las invariantes: un destino no autorizado al final de un plan, un efecto repetido, un «no» a mitad, un texto pegado sobre una pregunta, un recuerdo privado citado por su identificador.
+4. Mide las pruebas introduciendo fallos en una copia, no contando cuántas hay.
+5. Ordena los hallazgos por gravedad, con archivo, pasos, efecto y prueba de regresión. Separa defectos de preferencias y de ideas futuras. Si algo ya figura en «Decisiones vigentes» o en «Aplazado a propósito», trae evidencia nueva.
+
+Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que el modelo las cumpla lo muestran `evals/` y el uso real.

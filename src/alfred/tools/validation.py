@@ -1,47 +1,24 @@
 import json
 
-from alfred.tools.tool_definitions import TOOL_DEFINITIONS
+
+def _unique_keys(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("Argumentos repetidos.")
+    return dict(pairs)
 
 
-def validar_argumentos(nombre, argumentos_json):
-    definicion = next(
-        (tool for tool in TOOL_DEFINITIONS if tool["name"] == nombre),
-        None,
-    )
+def _reject_constant(_):
+    raise ValueError("Número no válido.")
 
-    if definicion is None:
-        raise ValueError("Herramienta no autorizada.")
 
+def parse_object(raw: str, limit: int = 4096) -> dict:
+    """Objeto JSON acotado, sin claves repetidas ni NaN o infinitos."""
+    if not isinstance(raw, str) or len(raw) > limit:
+        raise ValueError("Argumentos JSON inválidos.")
     try:
-        argumentos = json.loads(argumentos_json)
-    except (json.JSONDecodeError, TypeError) as error:
-        raise ValueError("Argumentos JSON inválidos.") from error
-
-    if not isinstance(argumentos, dict):
-        raise ValueError("Los argumentos deben ser un objeto JSON.")
-
-    parametros = definicion["parameters"]
-    propiedades = parametros.get("properties", {})
-    requeridos = set(parametros.get("required", []))
-    recibidos = set(argumentos)
-
-    if not requeridos.issubset(recibidos):
-        raise ValueError("Faltan argumentos obligatorios.")
-
-    if not recibidos.issubset(propiedades):
-        raise ValueError("Se recibieron argumentos no autorizados.")
-
-    for clave, valor in argumentos.items():
-        especificacion = propiedades[clave]
-
-        if especificacion.get("type") != "string":
-            raise ValueError("Tipo de argumento aún no compatible.")
-
-        if not isinstance(valor, str):
-            raise ValueError(f"El argumento {clave} debe ser texto.")
-
-        if "enum" in especificacion:
-            if valor not in especificacion["enum"]:
-                raise ValueError(f"Valor no permitido para {clave}.")
-
-    return argumentos
+        data = json.loads(raw, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("Argumentos JSON inválidos.") from exc
+    if not isinstance(data, dict):
+        raise ValueError("Argumentos JSON inválidos.")
+    return data

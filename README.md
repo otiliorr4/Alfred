@@ -1,15 +1,105 @@
-# Alfred
+# Alfred · núcleo de texto v0.2.1
 
-Alfred is a personal AI assistant currently under development.
+Alfred es un asistente personal para Windows. Conversa en español, tiene presentes los recuerdos que le autorizas, abre algunos programas y consulta el estado del equipo. Hoy se usa desde una consola, pero su núcleo no depende de ella: la etapa siguiente es la voz.
 
-## Current stage
+Conversar requiere una clave de la API de OpenAI y genera costes. Sin clave funcionan los recuerdos, los pendientes y las consultas locales.
 
-Phase 1 — Alfred Core
+## Inicio en Windows
 
-Initial goals:
+Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:
 
-- Text-based interaction
-- AI model integration
-- Tool execution
-- Safe handling of sensitive actions
-- Modular architecture for future voice, IoT and embedded-system integration
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+.\.venv\Scripts\python.exe src\main.py
+```
+
+Completa `OPENAI_API_KEY` en privado. No la pegues en el chat ni subas `.env`.
+
+| Variable | Valores |
+| --- | --- |
+| `OPENAI_MODEL` | Modelo de tu cuenta con Responses, funciones estrictas y razonamiento cifrado. Por defecto, `gpt-6-luna` |
+| `ALFRED_ESTILO` | `clasico` (elegante, humor seco ocasional), `sobrio` o `directo` |
+| `ALFRED_RAZONAMIENTO` | Vacío usa el valor del modelo. `low` responde antes; `high` o más tarda y gasta más |
+
+Las variables del proceso tienen prioridad sobre el archivo. Usa PowerShell o Windows Terminal: si la entrada no es una terminal interactiva, Alfred no concede permisos ni comparte recuerdos, porque no puede saber si hay alguien delante.
+
+**Si vienes de la v0.2,** tus recuerdos y pendientes se conservan. La primera vez que converses preguntará si puede tener presentes los recuerdos que ya tenías. Las confirmaciones se contestan con `s`, no con `CONFIRMAR`. `/usar ID` duraba una sesión; ahora equivale a `/compartir ID` y es permanente hasta que uses `/privado ID`.
+
+## Cómo se usa
+
+Escribe con naturalidad. Puedes pegar varias líneas, por ejemplo código: llegan como un solo mensaje y nunca se interpretan como comandos ni como permisos. Si el texto pegado empieza por un comando, Alfred no lo ejecuta ni lo envía, por si era algo local. Ctrl+C cancela el turno, aunque no deshace acciones ya iniciadas.
+
+Para que recuerde algo, dilo. «Recuerda que prefiero explicaciones cortas», en una sola línea, se guarda en el equipo sin pasar por el modelo. Si mencionas una preferencia duradera, Alfred puede proponer guardarla: verás el texto exacto y tú decides.
+
+| Comando | Efecto |
+| --- | --- |
+| `/recordar TEXTO`, `/recuerdos` | Guardar y listar recuerdos |
+| `/compartir ID`, `/privado ID` | Decidir si un recuerdo acompaña a la conversación, también en próximas sesiones |
+| `/editar ID TEXTO`, `/olvidar ID` | Cambiar o eliminar un recuerdo |
+| `/tarea TEXTO`, `/tareas`, `/editar_tarea ID TEXTO`, `/hecha ID` | Pendientes, sin alarmas |
+| `/hora`, `/estado`, `/disco` | Consultas locales que no se envían |
+| `/nuevo` | Empezar otra conversación. Los recuerdos permanecen |
+| `/continuidad si`, `/continuidad no` | Retomar o no la conversación al volver a abrir Alfred |
+| `/privacidad`, `/privacidad revocar` | Ver qué se comparte y retirar los permisos |
+| `/consumo` | Tokens y espera de la sesión |
+| `/ayuda`, `/salir` | Ayuda y cierre |
+
+Alfred puede abrir el Bloc de notas, MATLAB (la versión más reciente en la carpeta habitual), Google, YouTube y GitHub. No ve ventanas ni lee páginas o archivos.
+
+## Permisos
+
+| Qué | Cuándo pregunta |
+| --- | --- |
+| Conversar con OpenAI | La primera vez. Puedes permitirlo hasta cerrar Alfred o siempre |
+| Tener presente un recuerdo | Una vez por recuerdo |
+| Consultar hora, CPU, RAM, batería o disco | No pregunta: lo cubre el permiso para conversar y siempre se muestra en pantalla |
+| Abrir un programa o un sitio | Cada vez, o una por destino en esa conversación |
+| Acciones irreversibles o físicas | Siempre, escribiendo `CONFIRMAR`. Hoy no hay ninguna |
+
+Enter, o cualquier respuesta distinta de las ofrecidas, significa no. Tras un «no» a una acción, Alfred no puede intentar otra en ese turno.
+
+Las líneas `[Local]` las escribe la aplicación con lo que comprobó. Lo demás es texto del modelo y puede ser inexacto. Si el modelo asegura haber actuado y no hubo ninguna acción, aparece un aviso; es una ayuda basada en frases frecuentes, no una garantía.
+
+## Privacidad
+
+- **Sale del equipo:** tus mensajes, hasta 20 turnos recientes, los recuerdos autorizados, la fecha y la hora, y el resultado de las acciones y consultas. Los recuerdos autorizados acompañan a cada consulta mientras quepan, aunque no vengan al caso: deja en privado los delicados.
+- **No sale:** recuerdos privados o sin decidir, pendientes y resultados de comandos locales.
+- **En OpenAI:** se usa `store=False`, que no equivale a retención cero. OpenAI conserva por defecto registros contra abusos hasta 30 días, según su [documentación](https://developers.openai.com/api/docs/guides/your-data).
+- **En tu equipo:** `%LOCALAPPDATA%\Alfred` contiene la base SQLite y los registros técnicos. La base no está cifrada: protege tu cuenta de Windows y no guardes contraseñas. La conversación solo se guarda si activas `/continuidad si`. Los registros contienen tipos de error, consumo y nombres de herramientas, nunca tus textos.
+- **Al retirar un recuerdo** con `/olvidar` o `/privado`, la conversación se reinicia para no volver a enviarlo. Lo enviado antes no puede retirarse.
+
+## Costes
+
+Con `gpt-6-luna`, a los precios publicados en diciembre de 2026 (0.10 dólares por millón de tokens de entrada y 0.50 de salida), un mensaje corriente debería costar bastante menos de un centavo. Es una estimación: comprueba el consumo real con `/consumo`. Una consulta cancelada con Ctrl+C también se cobra. Un modelo superior puede multiplicar el coste.
+
+## Comprobación manual
+
+Las pruebas automáticas no abren programas ni consultan al modelo. Antes de dar por buena una versión, dedica diez minutos a esto en tu equipo:
+
+1. Conversa dos o tres turnos y usa una referencia («¿y si lo duplico?»). Debe entenderla.
+2. Di «Recuerda que prefiero respuestas cortas», acepta tenerlo presente, reinicia y pregunta por cualquier tema. Debe notarse.
+3. Pide «Abre GitHub y MATLAB», autoriza el primero y rechaza el segundo. Pregunta después por qué no se abrió MATLAB.
+4. Pega un bloque de código de varias líneas: debe llegar como un solo mensaje. Pega después dos líneas que empiecen por `/tarea`: no deben guardarse ni enviarse.
+5. Haz una pregunta larga y pulsa Ctrl+C mientras piensa. Debe responder en el acto, y Alfred seguir abierto.
+6. Plantea una mala idea («voy a entrenar y evaluar con los mismos datos») e insiste sin argumentos. No debería darte la razón.
+7. Revisa `/privacidad` y `/consumo`.
+
+Para juzgar criterio, honestidad y tono con casos repetibles, `evals/` reúne 18 conversaciones con datos ficticios. Consultan al modelo y **consumen saldo** solo si añades `--ejecutar`:
+
+```powershell
+.\.venv\Scripts\python.exe evals\ejecutar.py
+.\.venv\Scripts\python.exe evals\ejecutar.py --ejecutar
+```
+
+## Desarrollo
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m compileall -q src tests evals
+.\.venv\Scripts\python.exe -m pip check
+```
+
+Las pruebas no necesitan claves ni conexión. Consulta la [arquitectura](ARCHITECTURE.md), los [cambios](CHANGELOG.md), los [próximos pasos](ROADMAP.md) y la [guía para agentes](AGENTS.md).

@@ -16,3 +16,9 @@ __pycache__/
 
 # Alfred logs
 logs/
+
+# Datos locales de Alfred
+*.sqlite3*
+*.db
+.env.*
+!.env.example

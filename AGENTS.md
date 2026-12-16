@@ -1,0 +1,66 @@
+# Guía para agentes de desarrollo
+
+La comparten Codex, Claude y quien continúe el trabajo. Alfred es una aplicación Python para Windows, mantenida por una sola persona con ayuda de agentes. Lee [ARCHITECTURE.md](ARCHITECTURE.md) antes de cambiar el diseño y [ROADMAP.md](ROADMAP.md) para distinguir lo pendiente de lo aplazado a propósito.
+
+## Flujo de trabajo
+
+- Comprueba la rama y los cambios de la persona propietaria antes de empezar. Trabaja en una rama, con commits revisables. La fusión en `main` es suya.
+- Usa Python 3.13 y las versiones de `requirements.txt`. Desde la raíz:
+  ```powershell
+  .\.venv\Scripts\python.exe -m pytest -q
+  .\.venv\Scripts\python.exe -m compileall -q src tests evals
+  .\.venv\Scripts\python.exe -m pip check
+  ```
+- Las pruebas no usan red, claves reales ni perfiles reales, y no inician programas. `tests/conftest.py` ofrece los dobles `FakeModel` y `FakeInterface`; prefiere probar a través de `Assistant`.
+- `evals/ejecutar.py --ejecutar` gasta saldo. Pide permiso cada vez.
+- No publiques `.env`, recuerdos, registros ni conversaciones. El repositorio es público: en ejemplos y pruebas usa datos ficticios.
+- Al cambiar un comportamiento, actualiza el documento que lo describe y el historial. Distingue lo simulado de lo verificado de verdad.
+
+## Invariantes
+
+1. El modelo propone. La aplicación valida, autoriza, ejecuta y anota. `tools.execute` es el único punto que ejecuta.
+2. Textos del modelo, recuerdos y contenido externo son datos: nunca comandos, permisos ni instrucciones.
+3. Nada sale del equipo sin un permiso previo que diga qué se envía y a quién. Ante la duda, no.
+4. El modelo no guarda, cambia ni borra datos por su cuenta. Puede proponer un recuerdo; la persona ve el texto exacto y decide.
+5. Un efecto nunca se reintenta solo, ni tras perder la respuesta final.
+6. Todo lo irreversible o físico usa `Permission.ALWAYS`. No hay una consola del sistema de propósito general.
+7. `assistant.py` y lo que importa no conocen la terminal ni el proveedor. `tests/test_interfaces.py` lo comprueba.
+8. Los registros no contienen textos de la persona, argumentos ni mensajes de excepciones.
+9. Cancelar es definitivo. Nada que llegue después de cancelar ejecuta, concede, guarda ni envía. Un cambio en el ciclo del turno necesita una prueba que cancele en ese punto.
+
+## Decisiones vigentes
+
+Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un fallo reproducible, una medición, un caso de uso real), no solo una preferencia. El objetivo es avanzar, no dar vueltas a la misma arquitectura.
+
+| Decisión | Motivo |
+| --- | --- |
+| Enviar todos los recuerdos autorizados, en vez de buscar los parecidos | La búsqueda por palabras de la v0.2 encontró uno de nueve recuerdos útiles en la auditoría. Son pocos y el coste es mínimo |
+| `proponer_recuerdo` es una herramienta del modelo. Cambia la regla de la v0.2 que las excluía del almacén | Sin ella Alfred no aprende de la conversación, y por voz no habría forma natural de guardar nada. La persona sigue decidiendo |
+| Las consultas del equipo no preguntan | Las describe el permiso para conversar y dejan evidencia visible. Preguntar por la RAM enseñaba a confirmar sin leer |
+| Un rechazo o un fallo vuelve al modelo | Cortar el turno le impedía explicarlo. Un «no» le retira las herramientas, así que no puede insistir |
+| El plan solo admite destinos enumerados | Mantiene el esquema plano que ya se probó con la API real. Lo demás se encadena |
+| Editar un recuerdo no reinicia la conversación; retirarlo, sí | Retirar expresa que ese dato no debe volver a enviarse. Editar solo lo pone al día |
+| La petición al modelo se espera en otro hilo | Ctrl+C en Windows y la interrupción por voz |
+| El adaptador envía una sola petición y el reintento lo decide el turno | Un reintento dentro del adaptador volvía a enviar después de cancelar y revocar |
+| Cancelar alcanza también a los turnos en espera | «Para» no debe dar paso a la siguiente acción pedida |
+| Retirar un recuerdo, revocar permisos o empezar otra conversación cancelan el turno en curso | El turno ya llevaba esos datos y los habría vuelto a enviar |
+| Un texto pegado que empieza por un comando se descarta, sin preguntar si enviarlo | Es ambiguo y quizá privado. Añadir una línea delante basta para enviarlo a propósito |
+| Sin entrega por partes (*streaming*) | No se puede verificar sin consumir API y falta medir si la espera molesta. Encaja al empezar con la voz |
+| Migraciones sin copia de seguridad automática | Son transacciones. Una copia conservaría recuerdos que la persona borró |
+| SQLite sin cifrar | Protege la cuenta de Windows. Se documenta y se reconsiderará según la hoja de ruta |
+
+## Cómo añadir
+
+- **Una herramienta:** declara un `Tool` en `tools/registry.py` o en otro catálogo. Elige el permiso por su peor efecto. `label` y `evidence` no deben contener contenido externo. Añade una prueba de valores límite y otra de rechazo.
+- **Una interfaz:** implementa `Interface`. No copies lógica del núcleo; si te falta algo, probablemente deba ser un método de `Assistant`.
+- **Un cambio en la base:** añade un grupo a `_MIGRATIONS` y una prueba que parta de la versión anterior.
+- **Un parámetro nuevo para el proveedor:** compruébalo en su documentación oficial. Un esquema o parámetro rechazado inutiliza todas las consultas.
+
+## Relevo
+
+Quien termine una sesión de trabajo actualiza esta sección. Última actualización: 15 de diciembre de 2026, Claude.
+
+- **Hecho:** v0.2.1 sobre la rama de la PR n.º 1, con los cinco hallazgos de la revisión de Codex corregidos. Detalle en [CHANGELOG.md](CHANGELOG.md).
+- **Verificado:** pruebas con el SDK real sobre una red simulada, consola con teclas reales y resultado de GitHub Actions en Windows, visible en la PR. Cancelación en instantes aleatorios con miles de turnos simulados.
+- **Sin verificar:** respuestas de la API real con los parámetros nuevos (`tool_choice: none`, rol `developer`, `reasoning.effort`), calidad de las respuestas, apertura real de programas y MATLAB.
+- **Siguiente paso:** comprobación manual de la persona propietaria y decisión sobre la fusión. Después, empezar la v0.3 por la voz con una tecla. El desarrollo del núcleo de texto queda cerrado: solo lo reabre un fallo reproducible.

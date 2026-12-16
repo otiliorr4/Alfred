@@ -1,0 +1,142 @@
+# Arquitectura de Alfred v0.2.1
+
+Describe el código actual. [architecture_v0.1.md](architecture_v0.1.md) queda como referencia histórica.
+
+## Idea central
+
+El modelo propone. El núcleo valida, pide permiso, ejecuta y anota. La interfaz solo muestra y pregunta.
+
+```text
+ Consola (cli, terminal)          Voz, ventana… (futuro)
+            │                                ▲
+            │ texto, cancelar                │ avisos y preguntas (interface)
+            ▼                                │
+ ┌─ Assistant ───────────────────────────────┴──────────┐
+ │  consentimiento · recuerdos · permisos · continuidad │
+ │  └─ AlfredAgent: historial, turno y límites          │
+ └──────┬───────────────────┬───────────────────┬───────┘
+        ▼                   ▼                   ▼
+  Model (model)        Tool (tools)       Memory (memory)
+  hoy OpenAI (llm)     hoy el equipo,     SQLite
+                       luego dispositivos
+```
+
+| Módulo | Responsabilidad |
+| --- | --- |
+| `assistant.py` | Punto de entrada para cualquier interfaz. Decide qué puede salir del equipo y qué se guarda |
+| `agent.py` | Un turno: contexto, ciclo de herramientas, tiempo, cancelación y registro de lo ocurrido |
+| `interface.py` | Puerto que implementa cada interfaz: `notify`, `ask` y `guidance` |
+| `model.py` | Contrato neutral con el proveedor. No importa ningún SDK |
+| `llm.py` | Adaptador de OpenAI Responses |
+| `planning.py` | Convierte una llamada o un plan en acciones validadas |
+| `tools/` | Declaración (`base`), permisos, ejecución y catálogo del equipo (`registry`) |
+| `memory.py` | Almacén local con versiones |
+| `prompts.py` | Carácter, criterio y honestidad. El estilo solo cambia el tono |
+| `cli.py`, `terminal.py` | Comandos y lectura segura del teclado. Nada del núcleo los importa |
+| `config.py`, `logging_config.py`, `main.py` | Configuración, diagnóstico y arranque |
+
+## Recorrido de un turno
+
+1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
+2. Se comprueba el permiso para conversar y se resuelven los recuerdos sin decidir.
+3. `AlfredAgent.run` compone la petición: instrucciones y herramientas, recuerdos autorizados, historial, fecha y mensaje. Lo estable va primero porque OpenAI abarata los prefijos repetidos.
+4. El modelo responde o pide una herramienta. La petición se espera en otro hilo: en Windows una lectura de red bloqueada no atiende Ctrl+C hasta que termina ([python#41437](https://bugs.python.org/issue41437)), y la voz necesitará interrumpir.
+5. `decompose` valida la llamada completa. Si algo es inválido no se ejecuta nada y el modelo recibe el motivo para corregirse.
+6. `tools.execute` es el único punto que ejecuta. Consulta el permiso, llama a Python y devuelve evidencia escrita por la aplicación.
+7. El resultado vuelve al modelo, que continúa o responde. El turno se guarda también si falla o se cancela a medias.
+
+Cada `Turn` conserva el mensaje, la respuesta y un **registro** de acciones, rechazos y fallos. En el turno siguiente ese registro viaja con rol de aplicación, así que «¿por qué no se abrió?» o «continúa» tienen respuesta.
+
+## Cancelar
+
+Cancelar debe ser definitivo, sobre todo por voz: la persona habla mientras Alfred trabaja o espera una respuesta.
+
+- **Cada turno lleva su propia señal.** `cancel()` invalida el turno en curso y los que esperan. Una señal invalidada no vuelve a ser válida, aunque empiece otro turno. Lo que se envíe después no se ve afectado.
+- **Una respuesta tardía no decide nada.** Si se cancela con una pregunta abierta, un «sí» posterior no ejecuta la acción, no concede permisos y no guarda ni comparte recuerdos.
+- **Se comprueba justo antes de cada efecto**, también tras el permiso. El registro distingue lo que no llegó a ejecutarse de lo que se interrumpió con resultado desconocido.
+- **Una petición abandonada no genera otra.** El adaptador envía una sola por llamada. El reintento lo decide el hilo del turno, que ya no existe si se canceló, se pulsó Ctrl+C o se agotó el plazo.
+- **También cancelan** `revoke()`, `new_conversation()` y retirar un recuerdo compartido: un turno en marcha seguiría usando lo que se acaba de retirar.
+
+Lo que cancelar no puede hacer: retirar la petición que ya salió, que además se cobra; detener una herramienta que está trabajando; ni interrumpir `Interface.ask`, que debe cerrar la propia interfaz.
+
+## Límites
+
+| Recurso | Política |
+| --- | --- |
+| Mensaje | 16 000 caracteres |
+| Historial | 20 turnos y 32 000 caracteres. El último nunca se descarta: si es enorme, se recorta por el centro |
+| Recuerdos | 400 caracteres cada uno. Acompañan todos los autorizados mientras sumen menos de 4 000; si no caben, primero los relacionados con la consulta y después los recientes |
+| Acciones | 8 por turno. Un efecto no se repite en el mismo turno, ni siquiera tras fallar; las consultas sí |
+| Salida | 8 000 tokens, razonamiento incluido, y 25 000 con `high` o más. Si se agota, se entrega el texto parcial con un aviso |
+| Tiempo | 120 s por petición y 300 s por turno, sin contar lo que tarda la persona. Un permiso caduca a los 5 minutos |
+| Reintentos | Uno, solo al consultar al modelo tras un corte o un error del servidor, y si el turno sigue vigente. Las acciones nunca se reintentan solas |
+| Registros | 256 000 bytes y dos copias. Sin textos, argumentos ni mensajes de excepciones |
+
+## Permisos y confianza
+
+| `Permission` | Para qué | Comportamiento |
+| --- | --- | --- |
+| `AUTOMATIC` | Consultas inocuas | Las cubre el permiso para conversar. Siempre dejan evidencia visible |
+| `OFFER` | Propuestas de Alfred, como guardar un recuerdo | Pregunta cada vez, una por turno. Un «no» es una respuesta normal |
+| `SESSION` | Efectos reversibles, como abrir un programa | Pregunta. Puede concederse por destino hasta la próxima conversación |
+| `ALWAYS` | Efectos irreversibles, físicos o delicados | Pregunta siempre con `strong=True`. No se puede conceder por adelantado |
+
+- Una política desconocida se bloquea. Callar, cerrar, tardar o contestar otra cosa equivale a no.
+- Un «no» a un efecto retira las herramientas el resto del turno: el modelo solo puede contestar.
+- Los recuerdos viajan con rol de usuario y como JSON. No adquieren la autoridad de la aplicación ni forman parte de las instrucciones.
+- El registro sí tiene esa autoridad. Por eso `label` y `evidence` solo pueden contener texto de la aplicación: **no incluyas en ellos contenido externo** (nombres de archivo, páginas, mensajes de un dispositivo).
+- La consola vacía el teclado antes de preguntar y rechaza respuestas de varias líneas: un texto pegado no puede autorizar nada.
+
+## Memoria
+
+`memory.py` guarda recuerdos, pendientes y algunos ajustes. Cada recuerdo está **autorizado**, **privado** o **sin decidir**; solo los autorizados salen del equipo. La decisión se toma una vez y se puede cambiar.
+
+Enviar todos los autorizados, en lugar de buscar los parecidos, evita el fallo principal de la v0.2: una pregunta sobre amoxicilina no encontraba «soy alérgico a la penicilina». Cuesta unos cientos de tokens y no necesita embeddings. A cambio, un recuerdo autorizado acompaña también a temas ajenos, y la aplicación lo dice al pedir permiso.
+
+El modelo puede proponer un recuerdo o sustituir uno que ya ve. No puede leer, cambiar ni borrar los privados. Si propone uno que ya existe en privado, solo la persona lo sabe: si contesta que no, el modelo recibe lo mismo que si no existiera. Los identificadores sí son correlativos, así que un hueco revela que hay otra entrada, nunca cuál.
+
+La base lleva número de versión (`PRAGMA user_version`). Para cambiar el esquema añade un grupo a `_MIGRATIONS`; no edites los publicados. La migración es una transacción y no deja copias, que conservarían datos borrados. La v0.2 todavía puede abrir una base de la v0.2.1.
+
+## Conectar otra interfaz
+
+Basta implementar el puerto. [tests/test_interfaces.py](tests/test_interfaces.py) contiene una interfaz hablada y un actuador simulados que sirven de contrato.
+
+```python
+class Voz:
+    guidance = "Tus respuestas se escucharán: frases breves, sin código ni símbolos."
+
+    def notify(self, notice): ...  # Decir, mostrar o ignorar según notice.kind
+
+    def ask(self, question): ...   # Una clave de question.options, "" si dijo que no, None si no hubo respuesta
+
+alfred = Assistant(memory, model, Voz())
+alfred.resume()                    # Recupera la conversación si la persona lo activó
+respuesta = alfred.submit(texto)   # Bloquea: llámalo desde un hilo de trabajo
+alfred.cancel()                    # Desde otro hilo, si la persona interrumpe. Cierra también tu `ask`
+```
+
+- `submit` atiende un turno a la vez. `notify` y `ask` se llaman desde su mismo hilo: no llames a `submit` desde ellos.
+- Ante `question.strong`, una interfaz que no identifique a quien habla debe devolver `None` y pedir la confirmación por otro medio.
+- Los comandos de la consola son métodos de `Assistant` y de `Memory`. No hace falta imitar la sintaxis `/comando`.
+- `share(id, True)` y `set_continuity(True)` amplían lo que sale del equipo o se conserva, sin preguntar: la interfaz responde de que los pide una persona presente. La consola los rechaza si su entrada está redirigida.
+
+Queda por resolver en esa etapa, porque depende de cómo se use: entregar la respuesta por partes para empezar a hablar antes, anotar hasta dónde se escuchó una respuesta interrumpida y reconocer quién habla.
+
+## Añadir una herramienta o un dispositivo
+
+Declara un `Tool` y pásalo en `tools=`. El esquema, la validación, la pregunta y la evidencia salen de la declaración.
+
+```python
+Tool(
+    "mover_servo", "Mueve el servo del soporte.", mover, Permission.ALWAYS,
+    label=lambda angulo: f"Mover el servo a {angulo}°",
+    evidence=lambda datos: f"El controlador confirmó {datos['angulo']}°.",
+    params=(Param("angulo", int, "Grados", low=0, high=180),),
+)
+```
+
+- Los valores fuera de rango se rechazan antes de preguntar; nunca se ajustan.
+- Lanza `ToolError("…")` para los fallos previstos: la persona y el modelo verán ese texto.
+- Una herramienta bloquea el turno mientras trabaja. Dale su propio tiempo límite y un estado seguro si se pierde la comunicación: cancelar el turno no detiene un motor.
+- `ejecutar_plan` solo agrupa consultas y acciones con un destino enumerado. Las demás se encadenan llamada a llamada.
+- Un sensor que avise por su cuenta necesitará un canal de eventos que hoy no existe.

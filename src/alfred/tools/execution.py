@@ -1,88 +1,54 @@
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 
-from alfred.tools.registry import get_tool
-from alfred.tools.validation import validar_argumentos
-from alfred.tools.permissions import requiere_confirmacion, solicitar_confirmacion
+from .base import Action, ToolError
 
 logger = logging.getLogger(__name__)
 
 
-def ejecutar_herramienta(nombre, argumentos_json):
-    logger.info("Herramienta solicitada: %s", nombre)
-    
+@dataclass(frozen=True)
+class Outcome:
+    ok: bool
+    text: str  # Evidencia o motivo, apto para la persona
+    data: dict  # Lo que recibe el modelo
+    denied: bool = False
+
+
+def _failure(code: str, text: str, cause: Exception | None = None, denied=False) -> Outcome:
+    # Solo códigos y tipos. Nunca argumentos ni mensajes de excepciones.
+    detail = f", {type(cause).__name__}" if cause else ""
+    logger.warning("Herramienta rechazada o fallida (%s%s)", code, detail)
+    return Outcome(False, text, {"ok": False, "codigo": code, "error": text}, denied)
+
+
+def execute(action: Action, allows: Callable[[Action], bool]) -> Outcome:
+    """Único punto en que una acción, ya validada, llega a ejecutarse."""
+    tool = action.tool
+    logger.info("Herramienta solicitada (%s)", tool.name)
     try:
-        argumentos = validar_argumentos(nombre, argumentos_json)
-    except ValueError as error:
-        logger.warning("Solicitud rechazada: %s", nombre)
-        return {
-            "ok": False,
-            "codigo": "VALIDACION_FALLIDA",
-            "error": str(error),
-        }
-
-    funcion = get_tool(nombre)
-
-    try:
-        necesita_confirmacion = requiere_confirmacion(nombre)
-    except ValueError:
-        logger.error("Herramienta sin política de permisos: %s", nombre)
-        return {
-            "ok": False,
-            "codigo": "POLITICA_NO_DEFINIDA",
-            "error": "La herramienta no tiene una política de permisos."
-        }
-
-    if necesita_confirmacion:
-        descripcion = f"{nombre} con parámetros: {argumentos}"
-
-        if not solicitar_confirmacion(descripcion):
-            logger.warning("Confirmación rechazada: %s", nombre)
-            return {
-                "ok": False,
-                "codigo": "CONFIRMACION_RECHAZADA",
-                "error": "Acción cancelada: no se recibió autorización."
-            }
+        allowed = allows(action) is True
+    except ValueError as exc:
+        return _failure("SOLICITUD_INVALIDA", str(exc), exc)
+    if not allowed:
+        return _failure("NO_AUTORIZADA", "El usuario no autorizó esta acción.", denied=True)
 
     try:
-        resultado = funcion(**argumentos)
+        result = tool.run(**action.args)
+    except ToolError as exc:
+        return _failure("OPERACION_FALLIDA", str(exc), exc)
+    except ValueError as exc:
+        return _failure("SOLICITUD_INVALIDA", "La solicitud no está permitida.", exc)
+    except OSError as exc:
+        return _failure("ERROR_SISTEMA", "El sistema operativo no pudo completar la acción.", exc)
+    except Exception as exc:
+        return _failure("ERROR_INTERNO", "Ocurrió un error interno al ejecutar la acción.", exc)
 
-    except ValueError:
-        logger.exception("Solicitud inválida: %s", nombre)
-
-        return {
-            "ok": False,
-            "codigo": "SOLICITUD_INVALIDA",
-            "error": "La solicitud no está permitida.",
-        }
-
-    except OSError:
-        logger.exception("Error del sistema: %s", nombre)
-
-        return {
-            "ok": False,
-            "codigo": "ERROR_SISTEMA",
-            "error": "El sistema operativo no pudo completar la acción.",
-        }
-
-    except RuntimeError:
-        logger.exception("Fallo de operación: %s", nombre)
-
-        return {
-            "ok": False,
-            "codigo": "OPERACION_FALLIDA",
-            "error": "No se pudo completar la operación solicitada.",
-        }
-
-    except Exception:
-        logger.exception("Error inesperado: %s", nombre)
-
-        return {
-            "ok": False,
-            "codigo": "ERROR_INTERNO",
-            "error": "Ocurrió un error interno al ejecutar la herramienta.",
-        }
-    logger.info("Herramienta ejecutada correctamente: %s", nombre)
-    return {
-        "ok": True,
-        "resultado": resultado,
-    }
+    logger.info("Resultado recibido (%s)", tool.name)
+    try:
+        text = tool.evidence(result)
+    except Exception as exc:
+        # El efecto ya ocurrió: un fallo al describirlo no puede presentarlo como no realizado.
+        logger.warning("Evidencia no disponible (%s, %s)", tool.name, type(exc).__name__)
+        text = "Realizada, sin más detalle."
+    return Outcome(True, text, {"ok": True, "resultado": result})
