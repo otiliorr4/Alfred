@@ -20,7 +20,8 @@ class Authorizer:
         return list(self._granted.values())
 
     def reset(self):
-        self._granted.clear()
+        # Otro diccionario: una respuesta pendiente escribirá en el anterior, que ya nadie consulta.
+        self._granted = {}
 
     def allows(self, action: Action) -> bool:
         tool = action.tool
@@ -28,7 +29,8 @@ class Authorizer:
             return True
         if tool.permission not in (Permission.OFFER, Permission.SESSION, Permission.ALWAYS):
             return False  # Una política desconocida nunca concede permiso.
-        if tool.permission is Permission.SESSION and action.key in self._granted:
+        granted = self._granted
+        if tool.permission is Permission.SESSION and action.key in granted:
             return True
         text = tool.question(**action.args) if tool.question else f"¿Autorizas esto? {action.label()}"
         answer = self._ask(Question(
@@ -37,6 +39,6 @@ class Authorizer:
             strong=tool.permission is Permission.ALWAYS,
         ))
         if answer == SESSION and tool.permission is Permission.SESSION:
-            self._granted[action.key] = action.label()
+            granted[action.key] = action.label()
             return True
         return answer == YES

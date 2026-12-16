@@ -2,17 +2,15 @@
 
 import logging
 import re
-import time
 
 import openai
 
-from alfred.model import Call, Message, ModelError, Reply, ToolResult, Usage
+from alfred.model import Call, Message, ModelError, Reply, ToolResult, TransientError, Usage
 
 logger = logging.getLogger(__name__)
 # El límite de salida incluye el razonamiento, que puede ocupar buena parte.
 MAX_OUTPUT_TOKENS = 8_000
 MAX_OUTPUT_TOKENS_DEEP = 25_000
-RETRY_SECONDS = 1.0
 EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 _DEEP = ("high", "xhigh", "max")
 
@@ -110,6 +108,13 @@ def _explain(exc) -> str:
     return "OpenAI no pudo completar la consulta. Inténtalo más tarde."
 
 
+def _is_transient(exc) -> bool:
+    """Cortes y fallos del servidor. Tras agotar el tiempo no tiene sentido volver a esperar."""
+    return isinstance(exc, (openai.APIConnectionError, openai.InternalServerError)) and not isinstance(
+        exc, openai.APITimeoutError
+    )
+
+
 class OpenAIModel:
     provider = "OpenAI"
 
@@ -153,7 +158,8 @@ class OpenAIModel:
     def complete(
         self, instructions: str, items: list, tools: list, timeout: float, allow_tools: bool = True
     ) -> Reply:
-        deadline = time.monotonic() + timeout
+        if timeout <= 0:
+            raise ModelError("Se agotó el tiempo disponible para la consulta.")
         request = {
             "model": self.model,
             "instructions": instructions,
@@ -172,29 +178,15 @@ class OpenAIModel:
             **({"reasoning": {"effort": self.effort}} if self.effort else {}),
         }
         try:
-            reply = _parse(self._send(request, deadline))
+            reply = _parse(self.client.responses.create(**request, timeout=timeout))
         except openai.OpenAIError as exc:
             logger.warning(
                 "Fallo del proveedor (%s, estado %s, código %s, parámetro %s)", type(exc).__name__,
                 getattr(exc, "status_code", "-"), _detail(exc, "code"), _detail(exc, "param"),
             )
-            raise ModelError(_explain(exc)) from None
+            raise (TransientError if _is_transient(exc) else ModelError)(_explain(exc)) from None
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
             logger.warning("Respuesta del proveedor no reconocida (%s)", type(exc).__name__)
             raise ModelError(_INVALID) from None
         self._uses_phases |= any(item.get("phase") for item in reply.state or ())
         return reply
-
-    def _send(self, request, deadline):
-        """Un solo reintento ante un corte o un fallo del servidor: consultar no ejecuta acciones."""
-        for last_try in (False, True):
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise ModelError("Se agotó el tiempo disponible para la consulta.")
-            try:
-                return self.client.responses.create(**request, timeout=remaining)
-            except (openai.APIConnectionError, openai.InternalServerError) as exc:
-                if last_try or isinstance(exc, openai.APITimeoutError):
-                    raise
-                logger.info("Reintento único (%s)", type(exc).__name__)
-                time.sleep(RETRY_SECONDS)

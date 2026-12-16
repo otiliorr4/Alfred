@@ -16,7 +16,7 @@ HELP = """Conversa con naturalidad o usa estos comandos, que no pasan por el mod
 Recuerdos
   /recordar TEXTO        Guarda un recuerdo. También «Recuerda que …».
   /recuerdos             Lista los recuerdos y si acompañan a la conversación.
-  /compartir ID          Lo tiene presente al conversar (se envía al proveedor).
+  /compartir ID          Lo tiene presente al conversar desde ahora (se envía al proveedor).
   /privado ID            Lo deja solo en este equipo.
   /editar ID TEXTO       Cambia un recuerdo.
   /olvidar ID            Elimina un recuerdo.
@@ -44,6 +44,14 @@ _WORDS = {
     "siempre": ALWAYS,
 }
 STRONG_WORD = "CONFIRMAR"
+PASTED_COMMANDS = (
+    "Ese texto de varias líneas empieza por un comando. No ejecuté ni envié nada: escribe los comandos "
+    "de uno en uno. Si quieres que lo lea como texto, empieza por otra línea."
+)
+NOBODY_THERE = (
+    "Compartir un recuerdo o guardar conversaciones lo decide alguien presente. Abre Alfred desde "
+    "PowerShell o Windows Terminal."
+)
 NOT_TYPED = "No recibí una respuesta escrita en el momento. La tomo como un no."
 NOT_A_TERMINAL = (
     "Esta entrada no es una terminal interactiva y no puedo saber si estás ahí. La tomo como un no. "
@@ -155,10 +163,18 @@ class Console:
             for entry in self.assistant.memory.list("recuerdo")
         ) or "Todavía no hay recuerdos."
 
+    def _require_person(self):
+        """Un archivo o una tubería no pueden ampliar lo que sale del equipo o se conserva en él."""
+        if not self.terminal.interactive:
+            raise ValueError(NOBODY_THERE)
+
     def _share(self, args, shared):
+        if shared:
+            self._require_person()
         entry = self.assistant.share(_id(args), shared)
-        state = "Lo tendré presente al conversar" if shared else "Queda solo en este equipo"
-        return f"{state}: {entry.text}"
+        if shared:
+            return f"Lo tendré presente al conversar, también en próximas sesiones: {entry.text}"
+        return f"Queda solo en este equipo: {entry.text}"
 
     def _edit(self, args):
         key, text = _id_and_text(args)
@@ -195,6 +211,7 @@ class Console:
     def _continuity(self, args):
         choice = args.casefold()
         if choice in ("si", "sí"):
+            self._require_person()
             self.assistant.set_continuity(True)
             return (
                 "Guardaré la conversación en curso en este equipo, sin cifrar, para retomarla. "
@@ -239,7 +256,8 @@ class Console:
 
     def handle(self, message: str) -> str:
         line = message.strip()
-        # Un texto de varias líneas siempre es conversación, aunque empiece como un comando.
+        if "\n" in line and line.split()[0].casefold() in (*self._commands, "/salir"):
+            return PASTED_COMMANDS  # Parecía local: ni se ejecuta sin querer ni sale del equipo.
         if not line.startswith("/") or "\n" in line:
             return self.assistant.submit(message)
         name, _, args = line.partition(" ")

@@ -157,12 +157,54 @@ def test_without_an_interactive_terminal_the_reason_is_explained():
         assert "PowerShell" in terminal.output[-1]
 
 
-def test_pasted_text_is_conversation_even_if_it_looks_like_commands(talk, memory):
+@pytest.mark.parametrize("pasted", [
+    "Revisa esto:\n/tarea basura\nRecuerda que el jefe es Juan\nCONFIRMAR\nx = 1",
+    "/usr/bin/env python3\nprint(1)", "// nota\nint x = 1;", "/tareas_pendientes = []\nprint(1)",
+])
+def test_pasted_text_is_one_message_and_runs_nothing(talk, memory, pasted):
     """P1-1: un texto de varias líneas no guarda, no ejecuta comandos y es un solo mensaje."""
-    pasted = "/tarea basura\nRecuerda que el jefe es Juan\nCONFIRMAR\nx = 1"
     _, alfred = talk(pasted)
     assert [r.items[-1].text for r in alfred.model.requests] == [pasted]
     assert memory.list("tarea") == memory.list("recuerdo") == []
+
+
+@pytest.mark.parametrize("pasted", [
+    "/tarea A\n/tarea B", "/RECORDAR secreto\notra línea", "\n  /olvidar 1\ns", "/compartir 1\nHola", "/salir\nHola",
+])
+def test_a_pasted_block_of_commands_is_neither_run_nor_sent(talk, memory, pasted):
+    """Codex 4: algo que parece local no debe salir del equipo por venir en varias líneas."""
+    memory.add("recuerdo", "Privado", shared=False)
+    terminal, alfred = talk(pasted)
+    assert "No ejecuté ni envié nada" in terminal.output[-1]
+    assert alfred.model.requests == [] and memory.list("tarea") == []
+    assert [(entry.text, entry.shared) for entry in memory.list("recuerdo")] == [("Privado", False)]
+
+
+@pytest.mark.parametrize("command", ["/compartir 1", "/usar 1", "/continuidad si"])
+def test_redirected_input_cannot_widen_what_is_shared_or_kept(memory, command):
+    """Codex 3: lo decide una persona presente, no un archivo ni una tubería."""
+    memory.add("recuerdo", "Privado", shared=False)
+    terminal = ScriptedTerminal(command)
+    terminal.interactive = False
+    console = Console(terminal)
+    alfred = Assistant(memory, FakeModel(), console)
+    console.run(alfred)
+    assert "PowerShell" in terminal.output[-1]
+    assert memory.get("recuerdo", 1).shared is False and alfred.continuity is False
+
+
+def test_redirected_input_can_still_consult_and_restrict(memory):
+    memory.add("recuerdo", "Compartido", shared=True)
+    memory.set_state("consentimiento", "OpenAI")
+    memory.set_state("continuidad", "si")
+    terminal = ScriptedTerminal("/hora", "/recuerdos", "/privado 1", "/continuidad no", "/privacidad revocar")
+    terminal.interactive = False
+    console = Console(terminal)
+    alfred = Assistant(memory, FakeModel(), console)
+    console.run(alfred)
+    assert terminal.output[1].startswith("Alfred > 20") and "Compartido" in terminal.output[2]
+    status = alfred.privacy()
+    assert (status.consent, status.shared, status.private, status.continuity) == ("", 0, 1, False)
 
 
 def test_pasted_code_keeps_its_indentation(talk):
@@ -252,16 +294,18 @@ def test_sharing_commands(talk, memory):
     assert sent == [False, True, False]
     replies = [line for line in terminal.output if line.endswith(": Uso una Nucleo")]
     assert replies == [
-        "Alfred > Lo tendré presente al conversar: Uso una Nucleo",
+        "Alfred > Lo tendré presente al conversar, también en próximas sesiones: Uso una Nucleo",
         "Alfred > Queda solo en este equipo: Uso una Nucleo",
     ]
     assert "solo en este equipo, " in terminal.output[-1]
 
 
 def test_the_v02_command_still_shares_a_memory(talk, memory):
+    """En la v0.2 duraba una sesión. Ahora es permanente y la respuesta lo dice."""
     key = memory.add("recuerdo", "Uso una Nucleo", shared=False)
-    talk(f"/usar {key}")
+    terminal, _ = talk(f"/usar {key}")
     assert memory.get("recuerdo", key).shared is True
+    assert "también en próximas sesiones" in terminal.output[-1]
 
 
 def test_privacy_summary_and_revocation(talk, memory, launchers):

@@ -8,6 +8,10 @@ class ModelError(Exception):
     """Mensaje seguro para la interfaz, sin el cuerpo de la petición ni del error."""
 
 
+class TransientError(ModelError):
+    """Fallo pasajero que otra consulta puede resolver. El adaptador no la repite: lo decide el núcleo."""
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
@@ -52,7 +56,10 @@ class Reply:
 
 
 class Model(Protocol):
-    """`items` contiene Message, ToolResult y las Reply previas de este mismo turno."""
+    """Cada llamada a `complete` envía una sola petición, aunque falle.
+
+    `items` contiene Message, ToolResult y las Reply previas de este mismo turno.
+    """
 
     provider: str  # Nombre que verá la persona al autorizar el envío
 

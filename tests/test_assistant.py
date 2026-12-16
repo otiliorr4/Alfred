@@ -4,6 +4,7 @@ import json
 import logging
 import sqlite3
 import threading
+import time
 from datetime import datetime
 
 import pytest
@@ -12,6 +13,7 @@ from alfred.agent import HISTORY_CHARS, MAX_TURNS
 from alfred.assistant import Assistant
 from alfred.memory import Memory
 from alfred.model import ModelError, Reply
+from alfred.tools import Permission, Tool
 from conftest import APP, DONE, HOUR, OFFER, PC, WEB, FakeInterface, FakeModel, request
 
 
@@ -260,7 +262,7 @@ def test_offer_can_replace_an_outdated_memory(build, memory):
 @pytest.mark.parametrize("args", [
     {"texto": "Nuevo", "reemplaza": 1},  # Privado: ni se puede sustituir ni se revela
     {"texto": "Nuevo", "reemplaza": 99},
-    {"texto": "dato PRIVADO", "reemplaza": None},  # Ya existe
+    {"texto": "dato COMPARTIDO", "reemplaza": None},  # Ya existe y el modelo ya lo ve
     {"texto": "a" * 401, "reemplaza": None},
     {"texto": "dos\nlíneas", "reemplaza": None},
     {"texto": "", "reemplaza": None},
@@ -269,12 +271,203 @@ def test_offer_can_replace_an_outdated_memory(build, memory):
 ])
 def test_invalid_offers_are_rejected_without_asking(build, memory, args):
     memory.add("recuerdo", "Dato privado", shared=False)
+    memory.add("recuerdo", "Dato compartido", shared=True)
     alfred = build(request(OFFER, **args), DONE, answers=["si"])
     alfred.submit("Hola")
     assert interface(alfred).questions == []
-    assert [entry.text for entry in memory.list("recuerdo")] == ["Dato privado"]
+    assert [entry.text for entry in memory.list("recuerdo")] == ["Dato compartido", "Dato privado"]
     assert alfred.model.results[0]["ok"] is False
     assert "Dato privado" not in str(alfred.model.requests[-1].items)
+
+
+def test_only_the_person_learns_that_an_offer_was_already_saved_in_private(build, memory):
+    key = memory.add("recuerdo", "Prefiero el té", shared=False)
+    offer = [request(OFFER, texto="prefiero el TÉ", reemplaza=None), DONE]
+    alfred = build(*offer, *offer, answers=["", "si"])
+    alfred.submit("Me gusta el té")
+    [question] = interface(alfred).questions
+    assert f"recuerdo {key}" in question.text and "«Prefiero el té»" in question.text
+    assert memory.get("recuerdo", key).shared is False
+    assert "guardado" not in str(alfred.model.requests[-1].items).lower()
+    alfred.submit("Está bien, recuérdalo")  # Un sí explícito lo comparte, sin duplicarlo
+    [entry] = memory.list("recuerdo")
+    assert (entry.id, entry.text, entry.shared) == (key, "Prefiero el té", True)
+    assert interface(alfred).texts("accion")[-1] == f"Guardar un recuerdo · Recuerdo {key} guardado."
+
+
+# Cancelar
+
+
+def after(action, answer):
+    """Respuesta que llega cuando otro hilo ya hizo `action`."""
+    return lambda: (action(), answer)[1]
+
+
+@pytest.mark.parametrize("permission, answer", [
+    (Permission.SESSION, "si"), (Permission.SESSION, "sesion"), (Permission.ALWAYS, "si"),
+])
+@pytest.mark.parametrize("stop", ["cancel", "new_conversation", "revoke"])
+def test_an_answer_after_cancelling_runs_and_grants_nothing(build, permission, answer, stop):
+    """Codex 1: vale para cualquier permiso y para todo lo que abandona el turno."""
+    done = []
+    tool = Tool(
+        "mover", "", lambda: done.append(1) or {}, permission, lambda: "Mover", lambda data: "Movido."
+    )
+    alfred = build(request("mover"), DONE, tools=[tool])
+    interface(alfred).answers = [after(getattr(alfred, stop), answer)]
+    assert alfred.submit("Muévelo") == "Turno cancelado."
+    assert done == [] and alfred.privacy().granted == () and len(alfred.model.requests) == 1
+    if stop != "new_conversation":
+        assert "Mover · No se ejecutó." in alfred.agent.turns[-1].record
+
+
+def test_a_cancelled_turn_does_not_ask(build):
+    """«Para» no debe ir seguido de «¿Abro MATLAB?»."""
+    def question():
+        alfred.cancel()
+        return "¿Muevo?"
+
+    tool = Tool(
+        "mover", "", dict, Permission.SESSION, lambda: "Mover", lambda data: "Movido.", question=question
+    )
+    alfred = build(request("mover"), tools=[tool], answers=["si"])
+    assert alfred.submit("Muévelo") == "Turno cancelado."
+    assert interface(alfred).questions == []
+
+
+def test_an_answer_after_cancelling_stores_no_memory(build, memory):
+    alfred = build(request(OFFER, texto="Un dato", reemplaza=None), DONE)
+    interface(alfred).answers = [after(alfred.cancel, "si")]
+    alfred.submit("Hola")
+    assert memory.list("recuerdo") == []
+
+
+@pytest.mark.parametrize("stop", ["cancel", "revoke"])
+def test_an_answer_after_cancelling_gives_no_permission_to_chat(build, memory, stop):
+    alfred = build(consent=False)
+    interface(alfred).answers = [after(getattr(alfred, stop), "siempre")]
+    assert alfred.submit("Hola") == "Turno cancelado."
+    assert memory.get_state("consentimiento") == "" and alfred.privacy().consent == ""
+    assert alfred.model.requests == [] and alfred.agent.turns == ()
+
+
+def test_an_answer_after_cancelling_shares_no_memory(build, memory):
+    memory.add("recuerdo", "Sin decidir")
+    alfred = build()
+    interface(alfred).answers = [after(alfred.cancel, "si")] * 2
+    assert alfred.submit("Hola") == "Turno cancelado."
+    alfred.submit("Recuerda que uso una Nucleo")
+    assert [entry.shared for entry in memory.list("recuerdo")] == [None, None]
+    assert alfred.model.requests == []
+
+
+def test_a_cancelled_turn_stays_cancelled_when_another_begins(build, launchers):
+    """La señal es de cada turno: el siguiente no reactiva una pregunta abandonada."""
+    waiting, release = threading.Event(), threading.Event()
+
+    def late():
+        waiting.set()
+        release.wait(10)
+        return "sesion"
+
+    alfred = build(request(WEB, nombre="github"), Reply("Te escucho."), answers=[late])
+    answers = {}
+    first = threading.Thread(target=lambda: answers.update(first=alfred.submit("Abre GitHub")))
+    second = threading.Thread(target=lambda: answers.update(second=alfred.submit("Mejor otra cosa")))
+    first.start()
+    assert waiting.wait(5)
+    alfred.cancel()
+    second.start()
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert answers == {"first": "Turno cancelado.", "second": "Te escucho."}
+    launchers[0].assert_not_called()
+    assert alfred.privacy().granted == ()
+
+
+def test_cancelling_also_reaches_the_turns_that_were_waiting(build, memory):
+    running, release = threading.Event(), threading.Event()
+
+    def slow():
+        running.set()
+        release.wait(10)
+        return DONE
+
+    alfred = build(slow)
+    answers = []
+    threads = [
+        threading.Thread(target=lambda text=text: answers.append(alfred.submit(text)))
+        for text in ("Pregunta larga", "Recuerda que esto ya no importa", "Otra más")
+    ]
+    threads[0].start()
+    assert running.wait(5)
+    for thread in threads[1:]:
+        thread.start()
+    time.sleep(0.2)
+    alfred.cancel()
+    for thread in threads:
+        thread.join(5)
+    release.set()
+    assert answers == ["Turno cancelado."] * 3
+    assert len(alfred.model.requests) == 1 and memory.list("recuerdo") == []
+
+
+def test_revoking_stops_a_turn_that_would_keep_sending(build):
+    alfred = build()
+    alfred.model.script = [after(alfred.revoke, request(HOUR)), DONE]
+    assert alfred.submit("Hola") == "Turno cancelado."
+    assert len(alfred.model.requests) == 1
+
+
+@pytest.mark.parametrize("withdraw", ["forget", "unshare"])
+def test_withdrawing_a_memory_stops_the_turn_that_is_using_it(build, memory, withdraw):
+    """En el primer turno todavía no hay historial que reiniciar, pero sí datos en uso."""
+    key = memory.add("recuerdo", "Mi gato se llama Pixel", shared=True)
+    alfred = build()
+    action = (lambda: alfred.forget(key)) if withdraw == "forget" else (lambda: alfred.share(key, False))
+    alfred.model.script = [after(action, request(HOUR)), Reply("Pixel")]
+    assert alfred.submit("Háblame de mi gato") == "Turno cancelado."
+    assert len(alfred.model.requests) == 1 and alfred.agent.turns == ()
+    assert "otra conversación" in interface(alfred).texts("aviso")[0]
+
+
+@pytest.mark.parametrize("stop", ["new_conversation", "off"])
+def test_a_turn_in_progress_does_not_rewrite_an_erased_conversation(build, memory, stop):
+    alfred = build(DONE)
+    alfred.set_continuity(True)
+    alfred.submit("charla-borrada")
+    erase = alfred.new_conversation if stop == "new_conversation" else lambda: alfred.set_continuity(False)
+    alfred.model.script = [after(erase, DONE)]
+    alfred.submit("último mensaje")
+    assert memory.get_state("conversacion") == ""
+
+
+def test_entries_changed_while_asking_are_left_as_they_are(build, memory):
+    """La respuesta vale para lo que se mostró, no para lo que otro hilo cambió después."""
+    keys = [memory.add("recuerdo", text) for text in ("Igual", "Borrado", "Decidido", "Editado")]
+    alfred = build()
+
+    def meanwhile():
+        memory.delete("recuerdo", keys[1])
+        memory.share(keys[2], False)
+        memory.edit("recuerdo", keys[3], "Otro texto")
+
+    interface(alfred).answers = [after(meanwhile, "si")]
+    assert alfred.submit("Hola") == DONE.text
+    assert {entry.id: entry.shared for entry in memory.list("recuerdo")} == {
+        keys[0]: True, keys[2]: False, keys[3]: None,
+    }
+
+
+def test_several_dictated_memories_together_stay_on_this_computer(build, memory):
+    """Codex 4, también para «Recuerda que …»: una a una no saldrían, juntas tampoco."""
+    alfred = build()
+    assert "no guardé ni envié nada" in alfred.submit("Recuerda que A\n\n recuerda que B").lower()
+    assert alfred.model.requests == [] and memory.list("recuerdo") == []
+    text = "Recuerda que el motor es de 12 V\nAhora calcula la resistencia"
+    assert alfred.submit(text) == DONE.text
+    assert alfred.model.context[-1] == ("user", text)
 
 
 # Permisos de acciones

@@ -43,4 +43,6 @@ class Interface(Protocol):
         """Clave elegida, "" si la persona dijo que no, o None si nadie pudo responder.
 
         Solo una clave ofrecida concede permiso. Un "" puede recordarse como decisión; None, no.
+        Si la persona interrumpe, termina cuanto antes: el núcleo no puede cortar esta espera, aunque
+        descarta la respuesta que llegue después.
         """

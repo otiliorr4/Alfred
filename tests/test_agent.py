@@ -10,7 +10,7 @@ import pytest
 
 from alfred import agent
 from alfred.agent import INCOMPLETE, NOTHING_DONE
-from alfred.model import Call, ModelError, Reply, ToolResult, Usage
+from alfred.model import Call, ModelError, Reply, ToolResult, TransientError, Usage
 from conftest import APP, DONE, HOUR, PC, WEB, plan, request
 
 
@@ -278,6 +278,7 @@ def test_a_hung_provider_cannot_block_forever(monkeypatch, build):
     alfred = build(lambda: release.wait(10) and DONE)
     assert "tardó demasiado" in alfred.submit("Hola")
     release.set()
+    assert len(alfred.model.requests) == 1
 
 
 @pytest.mark.parametrize("stop", ["cancel", "ctrl_c"])
@@ -306,8 +307,90 @@ def test_cancel_during_a_plan_prevents_the_remaining_steps(build, launchers):
     browser, start = launchers
     alfred = build(plan((WEB, "github"), (APP, "matlab")), DONE, answers=["si", "si"])
     browser.side_effect = lambda url: alfred.cancel() or True
-    assert "cancelado" in alfred.submit("Abre GitHub y MATLAB")
+    answer = alfred.submit("Abre GitHub y MATLAB")
+    assert answer == "Turno cancelado. Antes de detenerme completé: Abrir GitHub."
+    assert len(interface(alfred).questions) == 1
     start.assert_not_called()
+
+
+def test_cancelling_while_an_action_works_reports_it_and_sends_nothing_more(build, launchers):
+    """El efecto ya había empezado: se informa. La consulta siguiente todavía podía evitarse."""
+    alfred = build(request(WEB, nombre="github"), DONE, answers=["si"])
+    launchers[0].side_effect = lambda url: alfred.cancel() or True
+    assert alfred.submit("Abre GitHub") == "Turno cancelado. Antes de detenerme completé: Abrir GitHub."
+    assert len(alfred.model.requests) == 1
+    assert "El navegador aceptó la solicitud" in alfred.agent.turns[-1].record
+
+
+def test_a_turn_already_cancelled_leaves_no_trace(build):
+    """Así no puede colarse en la conversación nueva si se canceló por empezarla."""
+    alfred = build()
+    assert alfred.agent.run("Hola", cancelled=lambda: True) == "Turno cancelado."
+    assert alfred.agent.turns == () and alfred.model.requests == []
+
+
+@pytest.mark.parametrize("failures, answer, sent", [
+    ([TransientError("Corte.")], DONE.text, 2),
+    ([TransientError("Corte."), TransientError("Otro corte.")], "Otro corte.", 2),
+    ([ModelError("Clave rechazada.")], "Clave rechazada.", 1),
+])
+def test_only_a_transient_failure_is_retried_and_only_once(monkeypatch, build, failures, answer, sent):
+    monkeypatch.setattr(agent, "RETRY_SECONDS", 0)
+    alfred = build(*failures)
+    assert alfred.submit("Hola") == answer
+    assert len(alfred.model.requests) == sent
+
+
+def test_retrying_a_request_never_repeats_an_action(monkeypatch, build, launchers):
+    monkeypatch.setattr(agent, "RETRY_SECONDS", 0)
+    alfred = build(request(WEB, nombre="github"), TransientError("Corte."), DONE, answers=["si"])
+    assert alfred.submit("Abre GitHub") == DONE.text
+    launchers[0].assert_called_once()
+
+
+def test_there_is_no_retry_without_time_left(monkeypatch, build):
+    monkeypatch.setattr(agent, "RETRY_SECONDS", 0)
+    clock = Mock()
+    clock.monotonic.return_value = 0
+    monkeypatch.setattr("alfred.agent.time", clock)
+
+    def slow_failure():
+        clock.monotonic.return_value = agent.TURN_SECONDS + 1
+        raise TransientError("Corte.")
+
+    alfred = build(slow_failure)
+    assert "Se agotó el tiempo" in alfred.submit("Hola")
+    assert len(alfred.model.requests) == 1
+
+
+def test_cancelling_during_the_retry_pause_sends_nothing_more(monkeypatch, build):
+    monkeypatch.setattr(agent, "RETRY_SECONDS", 20)
+    alfred = build(TransientError("Corte."))
+    threading.Timer(0.3, alfred.cancel).start()
+    started = time.monotonic()
+    assert alfred.submit("Hola") == "Turno cancelado."
+    assert time.monotonic() - started < 3
+    assert len(alfred.model.requests) == 1
+
+
+def test_a_request_abandoned_with_ctrl_c_is_not_sent_again(monkeypatch, build):
+    """La petición original puede seguir en curso. Su fallo posterior no genera otra."""
+    monkeypatch.setattr(agent, "RETRY_SECONDS", 0)
+    release, failed = threading.Event(), threading.Event()
+
+    def fails_late():
+        release.wait(10)
+        failed.set()
+        raise TransientError("Corte.")
+
+    alfred = build(fails_late)
+    threading.Timer(0.3, _thread.interrupt_main).start()
+    with pytest.raises(KeyboardInterrupt):
+        alfred.submit("Hola")
+    release.set()
+    assert failed.wait(5)
+    time.sleep(0.2)
+    assert len(alfred.model.requests) == 1
 
 
 def test_an_answer_that_arrives_with_the_cancellation_is_discarded(build):
@@ -332,7 +415,16 @@ def test_control_c_while_authorizing_runs_nothing_and_is_recorded(build, launche
     start.assert_not_called()
     assert alfred.submit("¿Qué pasó?") == DONE.text
     record = alfred.model.context[1][1]
-    assert "Abrir GitHub · Interrumpida" in record and "canceló" in record
+    assert "Abrir GitHub · No se ejecutó" in record and "canceló" in record
+
+
+def test_control_c_during_an_action_admits_that_its_result_is_unknown(build, launchers):
+    """Antes del permiso no hubo efecto; después ya no se puede asegurar."""
+    launchers[0].side_effect = KeyboardInterrupt
+    alfred = build(request(WEB, nombre="github"), answers=["si"])
+    with pytest.raises(KeyboardInterrupt):
+        alfred.submit("Abre GitHub")
+    assert "Abrir GitHub · Interrumpida. Resultado desconocido." in alfred.agent.turns[-1].record
 
 
 def test_internal_error_is_recorded_and_raised(build):

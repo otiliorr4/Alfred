@@ -7,9 +7,8 @@ import httpx2
 import openai
 import pytest
 
-from alfred import llm
 from alfred.llm import MAX_OUTPUT_TOKENS, OpenAIModel
-from alfred.model import Call, Message, ModelError, ToolResult, ToolSpec, Usage
+from alfred.model import Call, Message, ModelError, ToolResult, ToolSpec, TransientError, Usage
 from alfred.planning import plan_spec
 from alfred.tools import PC_TOOLS, Param, Permission, Tool, catalog
 
@@ -26,7 +25,6 @@ def provider(monkeypatch):
             raise result
         return result
 
-    monkeypatch.setattr(llm, "RETRY_SECONDS", 0)
     transport = httpx2.MockTransport(handle)
     with httpx2.Client(transport=transport, trust_env=False) as client:
         monkeypatch.setenv("OPENAI_BASE_URL", "https://example.invalid")
@@ -203,32 +201,39 @@ def test_no_action_from_invalid_response(provider, bad_response):
         model.complete("", HELLO, [], 2)
 
 
-@pytest.mark.parametrize("failure, fragment, attempts", [
-    (400, "rechazó", 1), (401, "clave", 1), (403, "permisos", 1), (404, "OPENAI_MODEL", 1),
-    (429, "ritmo", 1), (500, "más tarde", 2), (503, "más tarde", 2),
-    (httpx2.ReadTimeout("privado"), "tardó", 1),
-    (httpx2.ConnectError("privado"), "conexión", 2),
+@pytest.mark.parametrize("failure, fragment, transient", [
+    (400, "rechazó", False), (401, "clave", False), (403, "permisos", False), (404, "OPENAI_MODEL", False),
+    (429, "ritmo", False), (500, "más tarde", True), (503, "más tarde", True),
+    (httpx2.ReadTimeout("privado"), "tardó", False),
+    (httpx2.ConnectError("privado"), "conexión", True),
 ])
-def test_errors_are_sanitized_and_only_transient_ones_retried_once(provider, caplog, failure, fragment, attempts):
+def test_errors_are_sanitized_classified_and_sent_only_once(provider, caplog, failure, fragment, transient):
+    """El adaptador nunca repite una petición: una consulta abandonada no puede volver a enviar nada."""
     caplog.set_level("INFO", logger="alfred")
     model, requests, responses = provider
     if isinstance(failure, int):
         body = {"error": {"message": "privado", "code": "codigo privado con espacios"}}
-        responses.extend(httpx2.Response(failure, json=body) for _ in range(attempts))
-    else:
-        responses.extend([failure] * attempts)
+        failure = httpx2.Response(failure, json=body)
+    responses.append(failure)
     with pytest.raises(ModelError, match=fragment) as caught:
         model.complete("privado", HELLO, [], 1)
+    assert isinstance(caught.value, TransientError) is transient
     assert "privado" not in str(caught.value) + caplog.text
     assert "Fallo del proveedor" in caplog.text
-    assert len(requests) == attempts
+    assert len(requests) == 1
 
 
-def test_a_transient_failure_recovers(provider):
+def test_a_transient_failure_recovers_through_the_core(provider, memory, monkeypatch):
+    from alfred.assistant import Assistant
+    from conftest import FakeInterface
+
+    monkeypatch.setattr("alfred.agent.RETRY_SECONDS", 0)
+    memory.set_state("consentimiento", "OpenAI")
     model, requests, responses = provider
     responses.extend([httpx2.ConnectError("corte"), response(message("Hola"))])
-    assert model.complete("", HELLO, [], 2).text == "Hola"
+    assert Assistant(memory, model, FakeInterface()).submit("Hola") == "Hola"
     assert len(requests) == 2
+    assert sent(requests[0])["input"] == sent(requests[1])["input"]
 
 
 def test_quota_and_diagnostic_code(provider, caplog):
