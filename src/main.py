@@ -52,6 +52,8 @@ def main():
         logging.getLogger("alfred").info("Inicio de sesión (versión %s)", __version__)
         console = Console(Terminal())
         console.run(Assistant(memory, model, console, style))
+    except KeyboardInterrupt:
+        pass  # Segundo Ctrl+C seguido: se cierra sin mostrar un error.
     finally:
         memory.close()
         if model is not None:

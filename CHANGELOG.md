@@ -12,6 +12,7 @@ Corrige los problemas de la auditoría de la v0.2 y separa el núcleo de la cons
 - El tiempo de un turno ya no cuenta lo que tarda la persona en decidir. Ctrl+C responde mientras el modelo piensa, también en Windows.
 - Cada mensaje incluye la fecha y la hora locales.
 - Un corte de red o un error del servidor se reintenta una vez. Las acciones siguen sin reintentarse.
+- Un elemento desconocido en la respuesta del proveedor se ignora en lugar de invalidarla. No puede pedir acciones.
 
 **Memoria**
 - Los recuerdos autorizados acompañan a toda la conversación, sin depender de coincidencias de palabras.
@@ -23,7 +24,8 @@ Corrige los problemas de la auditoría de la v0.2 y separa el núcleo de la cons
 
 **Permisos**
 - Se contestan con `s`. `CONFIRMAR` queda reservado para acciones irreversibles o físicas, que aún no existen.
-- El permiso para conversar puede ser permanente y se retira con `/privacidad revocar`. Las consultas del equipo quedan cubiertas por él, y los comandos locales y los pendientes ya no preguntan.
+- El permiso para conversar puede ser permanente y se retira con `/privacidad revocar`. `/nuevo` ya no lo retira: solo vacía la conversación y los permisos de acciones.
+- Las consultas del equipo quedan cubiertas por ese permiso. Los comandos locales no preguntan, salvo `/olvidar`.
 - Abrir un programa o un sitio puede autorizarse por destino durante una conversación.
 - Un texto pegado es un solo mensaje y no puede contestar una pregunta. Sin una terminal interactiva no se conceden permisos.
 - Un efecto no se repite en un turno ni tras fallar. Las consultas pueden repetirse para verificar un cambio.

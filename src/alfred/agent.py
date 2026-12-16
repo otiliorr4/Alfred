@@ -39,10 +39,12 @@ _CLAIM = re.compile(
     r"|cerrado|instalado|descargado|encendido|apagado)\b"
     r"|\b(?:abrí|ejecuté|guardé|anoté|borré|eliminé|envié|programé|cerré|instalé|descargué"
     r"|encendí|apagué)\b"
-    r"|\b(?:queda|quedó) (?:guardado|anotado|registrado)\b"
+    r"|\b(?:queda|quedó|ya está) (?:abierto|abierta|guardado|guardada|anotado|anotada|registrado"
+    r"|programado|enviado|borrado|eliminado)\b"
     r"|\b(?:lo|la) recordaré\b)",
     re.IGNORECASE,
 )
+_QUESTION = re.compile(r"¿[^?]*\?")
 
 
 class StopTurn(Exception):
@@ -195,7 +197,7 @@ class AlfredAgent:
         if not reply.complete:
             work.record.append("La respuesta siguiente quedó cortada por el límite de salida.")
             self._report(Notice("respuesta", INCOMPLETE))
-        if not work.done and _CLAIM.search(reply.text):
+        if not work.done and _CLAIM.search(_QUESTION.sub("", reply.text)):
             work.record.append("En este turno no se ejecutó ni guardó nada.")
             self._report(Notice("respuesta", NOTHING_DONE))
 

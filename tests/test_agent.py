@@ -401,6 +401,7 @@ def test_a_turn_finishing_after_a_reset_does_not_return_to_history(build):
 
 @pytest.mark.parametrize("claim", [
     "He abierto MATLAB.", "Listo, abrí GitHub.", "Lo recordaré para la próxima.", "Queda anotado.",
+    "Ya está abierto. ¿Algo más?",
 ])
 def test_claims_without_actions_get_a_local_contradiction(build, claim):
     """P2-11: el modelo puede decir que actuó. La aplicación sabe si es cierto."""
@@ -419,6 +420,7 @@ def test_a_reading_does_not_support_a_claim_of_having_acted(build):
 
 @pytest.mark.parametrize("text", [
     "No he abierto nada.", "Todavía no lo he guardado.", "¿Quieres que abra MATLAB?", "Son las siete.",
+    "¿Ya está abierto MATLAB?", "¿Seguro que lo guardé ahí? No me consta.",
 ])
 def test_honest_answers_are_left_alone(build, text):
     alfred = build(Reply(text))
