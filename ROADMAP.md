@@ -2,7 +2,7 @@
 
 ## Etapa de texto · v0.2.1
 
-El desarrollo está terminado. La etapa se cierra cuando la persona propietaria comprueba en su equipo lo que las pruebas automáticas no pueden:
+El desarrollo está terminado. Claude auditó la v0.2, Codex revisó la v0.2.1 y los hallazgos de ambos están corregidos. La etapa se cierra cuando la persona propietaria comprueba en su equipo lo que las pruebas automáticas no pueden:
 
 - [ ] La lista de comprobación manual del [README](README.md), con Windows, MATLAB y el modelo reales.
 - [ ] Una pasada de `evals/ejecutar.py --ejecutar`, revisando el criterio de cada caso.
@@ -16,7 +16,7 @@ Alfred ya puede recibir texto de cualquier interfaz, preguntar, avisar y ser int
 
 1. **Hablar pulsando una tecla.** Grabar, transcribir, `submit` y leer la respuesta. Sin escucha permanente.
 2. **Medir la espera** con `/consumo` y los registros. Si molesta, entregar la respuesta por partes para empezar a hablar antes. Es un cambio en `llm.py` y `agent.py` que conviene hacer con datos.
-3. **Interrumpir a Alfred** al hablar encima: detener el audio, llamar a `cancel()` y anotar qué parte se escuchó.
+3. **Interrumpir a Alfred** al hablar encima: detener el audio, cerrar la pregunta abierta si la hay, llamar a `cancel()` y anotar qué parte se escuchó. El núcleo ya descarta lo que llegue tarde.
 4. **Palabra de activación**, con detección en el propio equipo y un indicador visible del micrófono.
 
 Decisiones pendientes de la persona propietaria: transcripción y voz locales o en la nube, que cambia privacidad y coste; y cómo se confirma por voz una acción delicada. Mientras no se reconozca a quien habla, esas acciones se confirman en pantalla.

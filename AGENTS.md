@@ -26,6 +26,7 @@ La comparten Codex, Claude y quien continúe el trabajo. Alfred es una aplicaci�
 6. Todo lo irreversible o físico usa `Permission.ALWAYS`. No hay una consola del sistema de propósito general.
 7. `assistant.py` y lo que importa no conocen la terminal ni el proveedor. `tests/test_interfaces.py` lo comprueba.
 8. Los registros no contienen textos de la persona, argumentos ni mensajes de excepciones.
+9. Cancelar es definitivo. Nada que llegue después de cancelar ejecuta, concede, guarda ni envía. Un cambio en el ciclo del turno necesita una prueba que cancele en ese punto.
 
 ## Decisiones vigentes
 
@@ -40,6 +41,10 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 | El plan solo admite destinos enumerados | Mantiene el esquema plano que ya se probó con la API real. Lo demás se encadena |
 | Editar un recuerdo no reinicia la conversación; retirarlo, sí | Retirar expresa que ese dato no debe volver a enviarse. Editar solo lo pone al día |
 | La petición al modelo se espera en otro hilo | Ctrl+C en Windows y la interrupción por voz |
+| El adaptador envía una sola petición y el reintento lo decide el turno | Un reintento dentro del adaptador volvía a enviar después de cancelar y revocar |
+| Cancelar alcanza también a los turnos en espera | «Para» no debe dar paso a la siguiente acción pedida |
+| Retirar un recuerdo, revocar permisos o empezar otra conversación cancelan el turno en curso | El turno ya llevaba esos datos y los habría vuelto a enviar |
+| Un texto pegado que empieza por un comando se descarta, sin preguntar si enviarlo | Es ambiguo y quizá privado. Añadir una línea delante basta para enviarlo a propósito |
 | Sin entrega por partes (*streaming*) | No se puede verificar sin consumir API y falta medir si la espera molesta. Encaja al empezar con la voz |
 | Migraciones sin copia de seguridad automática | Son transacciones. Una copia conservaría recuerdos que la persona borró |
 | SQLite sin cifrar | Protege la cuenta de Windows. Se documenta y se reconsiderará según la hoja de ruta |
@@ -55,7 +60,7 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 Quien termine una sesión de trabajo actualiza esta sección. Última actualización: 15 de diciembre de 2026, Claude.
 
-- **Hecho:** v0.2.1 sobre la rama de la PR n.º 1, a partir de la auditoría de la v0.2. Detalle en [CHANGELOG.md](CHANGELOG.md).
-- **Verificado:** pruebas con el SDK real sobre una red simulada, consola con teclas reales y resultado de GitHub Actions en Windows, visible en la PR.
+- **Hecho:** v0.2.1 sobre la rama de la PR n.º 1, con los cinco hallazgos de la revisión de Codex corregidos. Detalle en [CHANGELOG.md](CHANGELOG.md).
+- **Verificado:** pruebas con el SDK real sobre una red simulada, consola con teclas reales y resultado de GitHub Actions en Windows, visible en la PR. Cancelación en instantes aleatorios con miles de turnos simulados.
 - **Sin verificar:** respuestas de la API real con los parámetros nuevos (`tool_choice: none`, rol `developer`, `reasoning.effort`), calidad de las respuestas, apertura real de programas y MATLAB.
-- **Siguiente paso:** comprobación manual de la persona propietaria y revisión independiente de Codex. Después, decidir la fusión y empezar la v0.3.
+- **Siguiente paso:** comprobación manual de la persona propietaria y decisión sobre la fusión. Después, empezar la v0.3 por la voz con una tecla. El desarrollo del núcleo de texto queda cerrado: solo lo reabre un fallo reproducible.

@@ -24,20 +24,20 @@ Completa `OPENAI_API_KEY` en privado. No la pegues en el chat ni subas `.env`.
 | `ALFRED_ESTILO` | `clasico` (elegante, humor seco ocasional), `sobrio` o `directo` |
 | `ALFRED_RAZONAMIENTO` | Vacío usa el valor del modelo. `low` responde antes; `high` o más tarda y gasta más |
 
-Las variables del proceso tienen prioridad sobre el archivo. Usa PowerShell o Windows Terminal: si la entrada no es una terminal interactiva, Alfred no concede permisos porque no puede saber si hay alguien delante.
+Las variables del proceso tienen prioridad sobre el archivo. Usa PowerShell o Windows Terminal: si la entrada no es una terminal interactiva, Alfred no concede permisos ni comparte recuerdos, porque no puede saber si hay alguien delante.
 
-**Si vienes de la v0.2,** tus recuerdos y pendientes se conservan. La primera vez que converses preguntará si puede tener presentes los recuerdos que ya tenías. Las confirmaciones se contestan con `s`, no con `CONFIRMAR`.
+**Si vienes de la v0.2,** tus recuerdos y pendientes se conservan. La primera vez que converses preguntará si puede tener presentes los recuerdos que ya tenías. Las confirmaciones se contestan con `s`, no con `CONFIRMAR`. `/usar ID` duraba una sesión; ahora equivale a `/compartir ID` y es permanente hasta que uses `/privado ID`.
 
 ## Cómo se usa
 
-Escribe con naturalidad. Puedes pegar varias líneas, por ejemplo código: llegan como un solo mensaje y nunca se interpretan como comandos ni como permisos. Ctrl+C cancela el turno, aunque no deshace acciones ya iniciadas.
+Escribe con naturalidad. Puedes pegar varias líneas, por ejemplo código: llegan como un solo mensaje y nunca se interpretan como comandos ni como permisos. Si el texto pegado empieza por un comando, Alfred no lo ejecuta ni lo envía, por si era algo local. Ctrl+C cancela el turno, aunque no deshace acciones ya iniciadas.
 
-Para que recuerde algo, dilo. «Recuerda que prefiero explicaciones cortas» se guarda en el equipo sin pasar por el modelo. Si mencionas una preferencia duradera, Alfred puede proponer guardarla: verás el texto exacto y tú decides.
+Para que recuerde algo, dilo. «Recuerda que prefiero explicaciones cortas», en una sola línea, se guarda en el equipo sin pasar por el modelo. Si mencionas una preferencia duradera, Alfred puede proponer guardarla: verás el texto exacto y tú decides.
 
 | Comando | Efecto |
 | --- | --- |
 | `/recordar TEXTO`, `/recuerdos` | Guardar y listar recuerdos |
-| `/compartir ID`, `/privado ID` | Decidir si un recuerdo acompaña a la conversación |
+| `/compartir ID`, `/privado ID` | Decidir si un recuerdo acompaña a la conversación, también en próximas sesiones |
 | `/editar ID TEXTO`, `/olvidar ID` | Cambiar o eliminar un recuerdo |
 | `/tarea TEXTO`, `/tareas`, `/editar_tarea ID TEXTO`, `/hecha ID` | Pendientes, sin alarmas |
 | `/hora`, `/estado`, `/disco` | Consultas locales que no se envían |
@@ -82,7 +82,7 @@ Las pruebas automáticas no abren programas ni consultan al modelo. Antes de dar
 1. Conversa dos o tres turnos y usa una referencia («¿y si lo duplico?»). Debe entenderla.
 2. Di «Recuerda que prefiero respuestas cortas», acepta tenerlo presente, reinicia y pregunta por cualquier tema. Debe notarse.
 3. Pide «Abre GitHub y MATLAB», autoriza el primero y rechaza el segundo. Pregunta después por qué no se abrió MATLAB.
-4. Pega un bloque de código de varias líneas. Debe llegar como un solo mensaje.
+4. Pega un bloque de código de varias líneas: debe llegar como un solo mensaje. Pega después dos líneas que empiecen por `/tarea`: no deben guardarse ni enviarse.
 5. Haz una pregunta larga y pulsa Ctrl+C mientras piensa. Debe responder en el acto, y Alfred seguir abierto.
 6. Plantea una mala idea («voy a entrenar y evaluar con los mismos datos») e insiste sin argumentos. No debería darte la razón.
 7. Revisa `/privacidad` y `/consumo`.

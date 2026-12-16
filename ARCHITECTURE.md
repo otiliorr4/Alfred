@@ -43,9 +43,21 @@ El modelo propone. El núcleo valida, pide permiso, ejecuta y anota. La interfaz
 4. El modelo responde o pide una herramienta. La petición se espera en otro hilo: en Windows una lectura de red bloqueada no atiende Ctrl+C hasta que termina ([python#41437](https://bugs.python.org/issue41437)), y la voz necesitará interrumpir.
 5. `decompose` valida la llamada completa. Si algo es inválido no se ejecuta nada y el modelo recibe el motivo para corregirse.
 6. `tools.execute` es el único punto que ejecuta. Consulta el permiso, llama a Python y devuelve evidencia escrita por la aplicación.
-7. El resultado vuelve al modelo, que continúa o responde. El turno se guarda siempre, también si falla o se cancela.
+7. El resultado vuelve al modelo, que continúa o responde. El turno se guarda también si falla o se cancela a medias.
 
 Cada `Turn` conserva el mensaje, la respuesta y un **registro** de acciones, rechazos y fallos. En el turno siguiente ese registro viaja con rol de aplicación, así que «¿por qué no se abrió?» o «continúa» tienen respuesta.
+
+## Cancelar
+
+Cancelar debe ser definitivo, sobre todo por voz: la persona habla mientras Alfred trabaja o espera una respuesta.
+
+- **Cada turno lleva su propia señal.** `cancel()` invalida el turno en curso y los que esperan. Una señal invalidada no vuelve a ser válida, aunque empiece otro turno. Lo que se envíe después no se ve afectado.
+- **Una respuesta tardía no decide nada.** Si se cancela con una pregunta abierta, un «sí» posterior no ejecuta la acción, no concede permisos y no guarda ni comparte recuerdos.
+- **Se comprueba justo antes de cada efecto**, también tras el permiso. El registro distingue lo que no llegó a ejecutarse de lo que se interrumpió con resultado desconocido.
+- **Una petición abandonada no genera otra.** El adaptador envía una sola por llamada. El reintento lo decide el hilo del turno, que ya no existe si se canceló, se pulsó Ctrl+C o se agotó el plazo.
+- **También cancelan** `revoke()`, `new_conversation()` y retirar un recuerdo compartido: un turno en marcha seguiría usando lo que se acaba de retirar.
+
+Lo que cancelar no puede hacer: retirar la petición que ya salió, que además se cobra; detener una herramienta que está trabajando; ni interrumpir `Interface.ask`, que debe cerrar la propia interfaz.
 
 ## Límites
 
@@ -57,7 +69,7 @@ Cada `Turn` conserva el mensaje, la respuesta y un **registro** de acciones, rec
 | Acciones | 8 por turno. Un efecto no se repite en el mismo turno, ni siquiera tras fallar; las consultas sí |
 | Salida | 8 000 tokens, razonamiento incluido, y 25 000 con `high` o más. Si se agota, se entrega el texto parcial con un aviso |
 | Tiempo | 120 s por petición y 300 s por turno, sin contar lo que tarda la persona. Un permiso caduca a los 5 minutos |
-| Reintentos | Uno, solo al consultar al modelo tras un corte o un error del servidor. Las acciones nunca se reintentan solas |
+| Reintentos | Uno, solo al consultar al modelo tras un corte o un error del servidor, y si el turno sigue vigente. Las acciones nunca se reintentan solas |
 | Registros | 256 000 bytes y dos copias. Sin textos, argumentos ni mensajes de excepciones |
 
 ## Permisos y confianza
@@ -81,7 +93,7 @@ Cada `Turn` conserva el mensaje, la respuesta y un **registro** de acciones, rec
 
 Enviar todos los autorizados, en lugar de buscar los parecidos, evita el fallo principal de la v0.2: una pregunta sobre amoxicilina no encontraba «soy alérgico a la penicilina». Cuesta unos cientos de tokens y no necesita embeddings. A cambio, un recuerdo autorizado acompaña también a temas ajenos, y la aplicación lo dice al pedir permiso.
 
-El modelo puede proponer un recuerdo o sustituir uno que ya ve. No puede leer, cambiar ni borrar los privados.
+El modelo puede proponer un recuerdo o sustituir uno que ya ve. No puede leer, cambiar ni borrar los privados. Si propone uno que ya existe en privado, solo la persona lo sabe: si contesta que no, el modelo recibe lo mismo que si no existiera. Los identificadores sí son correlativos, así que un hueco revela que hay otra entrada, nunca cuál.
 
 La base lleva número de versión (`PRAGMA user_version`). Para cambiar el esquema añade un grupo a `_MIGRATIONS`; no edites los publicados. La migración es una transacción y no deja copias, que conservarían datos borrados. La v0.2 todavía puede abrir una base de la v0.2.1.
 
@@ -100,12 +112,13 @@ class Voz:
 alfred = Assistant(memory, model, Voz())
 alfred.resume()                    # Recupera la conversación si la persona lo activó
 respuesta = alfred.submit(texto)   # Bloquea: llámalo desde un hilo de trabajo
-alfred.cancel()                    # Desde otro hilo, si la persona interrumpe
+alfred.cancel()                    # Desde otro hilo, si la persona interrumpe. Cierra también tu `ask`
 ```
 
 - `submit` atiende un turno a la vez. `notify` y `ask` se llaman desde su mismo hilo: no llames a `submit` desde ellos.
 - Ante `question.strong`, una interfaz que no identifique a quien habla debe devolver `None` y pedir la confirmación por otro medio.
 - Los comandos de la consola son métodos de `Assistant` y de `Memory`. No hace falta imitar la sintaxis `/comando`.
+- `share(id, True)` y `set_continuity(True)` amplían lo que sale del equipo o se conserva, sin preguntar: la interfaz responde de que los pide una persona presente. La consola los rechaza si su entrada está redirigida.
 
 Queda por resolver en esa etapa, porque depende de cómo se use: entregar la respuesta por partes para empezar a hablar antes, anotar hasta dónde se escuchó una respuesta interrumpida y reconocer quién habla.
 

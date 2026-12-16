@@ -16,7 +16,7 @@ Corrige los problemas de la auditoría de la v0.2 y separa el núcleo de la cons
 
 **Memoria**
 - Los recuerdos autorizados acompañan a toda la conversación, sin depender de coincidencias de palabras.
-- La decisión de compartir un recuerdo se toma una vez y se conserva. `/compartir` y `/privado` la cambian. `/usar` queda como sinónimo de `/compartir` y ahora es permanente.
+- La decisión de compartir un recuerdo se toma una vez y se conserva. `/compartir` y `/privado` la cambian. `/usar`, que en la v0.2 duraba una sesión, queda como sinónimo de `/compartir` y es permanente.
 - Alfred puede proponer guardar o actualizar un recuerdo. La persona ve el texto exacto y decide.
 - `/continuidad si` permite retomar la conversación al volver a abrir Alfred. Desactivada por defecto.
 - Cambiar un recuerdo ya no reinicia la conversación; retirarlo, sí. «Recuerda que …» con una pregunta se responde en vez de guardarse.
@@ -41,6 +41,23 @@ Corrige los problemas de la auditoría de la v0.2 y separa el núcleo de la cons
 - Núcleo independiente de la interfaz (`Assistant`, `Interface`) y del proveedor (`Model`). Herramientas declarativas con parámetros validados.
 - `conftest.py` con dobles compartidos, pruebas de la consola con teclas reales, `evals/` con 18 conversaciones y pruebas automáticas en Windows para cada cambio.
 - Cambios internos incompatibles con la v0.2: `Console` recibe una terminal, `AlfredAgent` recibe catálogo y permisos, y desaparece `tool_definitions.py`.
+
+### Correcciones tras la revisión independiente de Codex
+
+Los cinco hallazgos se reprodujeron y se corrigieron. Sus siete pruebas están en `tests/test_revision_021.py`.
+
+1. **Cancelar invalida las respuestas pendientes.** Un «sí» posterior ya no ejecuta la acción ni concede permisos. Tampoco guarda ni comparte recuerdos, ni autoriza a conversar.
+2. **Una petición abandonada no se repite.** El reintento pasa del adaptador al turno, que no lo hace si se canceló, se pulsó Ctrl+C o se agotó el plazo.
+3. **Una entrada redirigida no amplía la privacidad.** `/compartir`, `/usar` y `/continuidad si` exigen una terminal interactiva. Las consultas locales y los comandos que restringen siguen disponibles.
+4. **Un texto pegado que empieza por un comando no se ejecuta ni se envía.** Lo mismo ocurre con varias líneas de «Recuerda que …». El código y el resto de textos se pegan como antes.
+5. **Un recuerdo privado repetido no se revela al modelo.** Solo la persona ve que ya lo tenía, y puede compartirlo sin duplicarlo.
+
+Al revisar la cancelación se corrigieron además otros casos del mismo origen:
+
+- Retirar el permiso para conversar, olvidar o hacer privado un recuerdo y empezar otra conversación cancelan el turno en curso, que antes seguía usando esos datos.
+- `cancel()` alcanza también a los turnos que esperaban. Antes podía perderse si llegaba justo al empezar uno.
+- Un turno en curso no puede volver a escribir una conversación que se acaba de borrar.
+- El registro distingue «No se ejecutó» de «Interrumpida. Resultado desconocido».
 
 ## 0.2 · Núcleo de texto
 
