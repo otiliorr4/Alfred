@@ -25,7 +25,7 @@ def configurar_logging(folder: Path):
 def origin(exc: BaseException) -> str:
     """Tipo y lugar de un error. Su mensaje se omite porque puede contener datos privados."""
     frames = traceback.extract_tb(exc.__traceback__)
-    own = [frame for frame in frames if Path(frame.filename).parent.name in ("alfred", "tools")]
+    own = [frame for frame in frames if Path(frame.filename).parent.name in ("alfred", "tools", "voice")]
     if not (own or frames):
         return type(exc).__name__
     frame = (own or frames)[-1]

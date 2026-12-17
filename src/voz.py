@@ -1,6 +1,9 @@
 """Entrada de la ventana de voz de Alfred y preparación de modelos locales."""
 import argparse
+import logging
 
+from alfred.config import data_folder
+from alfred.logging_config import configurar_logging, origin
 from alfred.voice.modelo import prepare
 
 
@@ -19,11 +22,16 @@ def main():
             return 1
 
     try:
+        configurar_logging(data_folder() / "logs" / "voz")
+    except OSError:
+        print("No se pudo abrir el registro local de voz.")
+    try:
         from alfred.voice.ventana import iniciar
-    except ModuleNotFoundError as exc:
-        print(f"Falta {exc.name}. Revisa Tcl/Tk e instala requirements-voice.txt.")
+        iniciar()
+    except Exception as exc:
+        logging.getLogger("alfred.voice").error("Inicio: %s", origin(exc))
+        print("No pude iniciar la voz. Revisa Tcl/Tk y requirements-voice.txt.")
         return 1
-    iniciar()
     return 0
 
 
