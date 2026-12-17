@@ -1,0 +1,7 @@
+-r requirements.txt
+av==19.1.0
+ctranslate2==4.9.3
+faster-whisper==1.2.1
+numpy==2.5.5
+onnxruntime==1.32.0
+sounddevice==0.5.6
