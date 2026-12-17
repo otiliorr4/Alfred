@@ -13,7 +13,7 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 
 ### Siguientes prácticas
 
-1. Medir y mejorar la transcripción de español mexicano, nombres y términos técnicos. Comparar el mismo recorte con y sin pista de nombre e incluir silencio y teclado.
+1. [Práctica 08](docs/PRACTICA08.md) en curso. Medir Base y Small con las mismas tomas de uso cotidiano, mecatrónica, conversación y números. Falta evaluar voz real antes de elegir un motor. Dejar las pistas de nombre, el silencio y el teclado como controles separados.
 2. Medir las esperas antes de cambiar el flujo o introducir audio por partes. Afinar la expresividad de Serena.
 3. Probar la interrupción por voz y evitar que Alfred se escuche a sí mismo. Mantener las autorizaciones en pantalla.
 4. Evaluar una palabra de activación local con indicador y control del micrófono.

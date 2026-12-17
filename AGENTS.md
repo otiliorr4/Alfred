@@ -58,7 +58,7 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 ## Relevo
 
-La PR 2 integró la voz opcional en main. La fase de mantenimiento cubre los hallazgos de la auditoría. Consulta [docs/VOZ.md](docs/VOZ.md).
+Las PR 2 y 3 integraron la voz y el mantenimiento en main. Consulta [docs/VOZ.md](docs/VOZ.md). La [práctica 08](docs/PRACTICA08.md) mantiene Base en producción mientras se compara con Small. Se verificó una toma sintética con ambos motores y una ventana con dobles. Faltan las mediciones de la persona propietaria.
 
 - Para la suite completa instala `requirements-voice.txt`, que incluye las dependencias de texto. Ejecuta `python -m pytest -q -rs`. Las pruebas con Tk necesitan pantalla. No descargues pesos para la suite.
 - La ventana usa solo memoria temporal. No mezcles su almacenamiento con la consola. El dictado crea un borrador, el chat requiere elección explícita y las autorizaciones se contestan en pantalla.

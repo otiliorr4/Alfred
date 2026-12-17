@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Práctica 08 · En evaluación
+
+- Comparación opcional de Whisper Base y Small con cuatro bloques de cinco frases, errores por palabra, latencia y recursos. La conversación sigue en Base.
+
 ## Mantenimiento posterior a la PR 2
 
 - Las órdenes de memoria en la ventana funcionan sin clave y el chat respeta el estilo elegido.

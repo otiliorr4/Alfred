@@ -57,6 +57,10 @@ F8 → capture → reconocer (Whisper) → borrador editable ← teclado
 
 Las órdenes directas de memoria se reconocen con `memory_request` tanto en la ventana como en el núcleo. La ventana las deriva a `Assistant.submit` por el canal local, sin preparar el proveedor. La autorización para compartir el dato es independiente de la autorización de envío del chat. El agente aplica el estilo al preparar el primer envío sin perder las instrucciones de la interfaz.
 
+## Medición de dictado
+
+`src/practica08.py` reutiliza la captura y el reconocimiento sin crear una sesión de Alfred. `voice/medicion.py` evalúa por turnos ambos modelos sobre los mismos recortes en memoria. Una toma válida que no genera texto cuenta como omisión. Una falla de captura admite repetir la toma. Los resultados agregados solo se copian por decisión de la persona.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.

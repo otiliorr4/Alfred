@@ -15,6 +15,8 @@ La [guía de voz](docs/VOZ.md) incluye el mapa de carpetas. F8 graba un borrador
 
 En la ventana puedes escribir «Recuerda que prefiero respuestas breves» y pulsar **Recordar en sesión** sin configurar una clave. Decide si permites compartir ese recuerdo con el chat. Se descarta al cerrar o reiniciar la sesión.
 
+Para comparar el dictado de Whisper Base y Small, abre la [práctica 08](docs/PRACTICA08.md). Es independiente de la conversación y no requiere clave de API.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:
