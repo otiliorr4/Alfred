@@ -1,4 +1,4 @@
-# Arquitectura de Alfred · v0.3 en revisión
+# Arquitectura de Alfred · v0.3
 
 Describe el código actual. [architecture_v0.1.md](architecture_v0.1.md) queda como referencia histórica.
 
@@ -54,6 +54,8 @@ F8 → capture → reconocer (Whisper) → borrador editable ← teclado
 - El parámetro opcional `stop` de `Assistant.submit` conserva la cancelación previa al envío. El hilo de consulta vuelve a comprobarla antes de invocar al proveedor.
 - El chat nunca activa lectura automática. El botón local permite escuchar resultados reconocidos de hora, estado y disco si se habilita la casilla. F9 reproduce el último texto permitido, sin volver a consultar. La entrada y la salida se excluyen mutuamente.
 - [Modelo y preparación](src/alfred/voice/modelo.py) separa las descargas explícitas de la inferencia local. El comparador de dictado es una herramienta de prueba que no interviene al conversar.
+
+Las órdenes directas de memoria se reconocen con `memory_request` tanto en la ventana como en el núcleo. La ventana las deriva a `Assistant.submit` por el canal local, sin preparar el proveedor. La autorización para compartir el dato es independiente de la autorización de envío del chat. El agente aplica el estilo al preparar el primer envío sin perder las instrucciones de la interfaz.
 
 ## Recorrido de un turno
 

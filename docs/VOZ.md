@@ -39,6 +39,12 @@ Si ya tienes los modelos, puedes copiar los archivos indicados en [hashes.py](..
 
 Los atajos exigen una frase reconocida completa. Si no coincide, corrige el borrador. El cambio de canal siempre requiere una decisión en pantalla. Durante la reproducción, F8 se ignora. Prueba el saludo o la hora después de cambiar a audífonos. Si el sonido sigue en las bocinas, revisa la salida predeterminada y reinicia Alfred antes de leer información privada.
 
+## Memoria temporal y estilo
+
+Escribe «Recuerda que prefiero respuestas breves» y pulsa **Recordar en sesión · Local**. La orden guarda el dato en memoria sin leer credenciales ni llamar al proveedor. El diálogo pregunta si podrá acompañar consultas posteriores a OpenAI. Si eliges **No**, el dato queda privado. Si aceptas, todavía tendrás que autorizar el chat. Un recuerdo no se lee automáticamente. Las preguntas con signos de interrogación siguen la ruta del chat.
+
+Al preparar el primer envío al chat, la ventana toma `ALFRED_ESTILO` de la configuración de la consola. Admite `clasico`, `sobrio` y `directo`. Un valor desconocido usa `clasico`. El estilo cambia el tono del texto y conserva la voz M5. Inicia otra sesión para aplicar cambios.
+
 ## Privacidad y límites
 
 - El micrófono se activa para una toma al pulsar Grabar o F8. La aplicación procesa el audio en memoria. No hay escucha continua.
@@ -65,6 +71,12 @@ Alfred/
 
 Una copia nueva del repositorio necesita preparar las dependencias y los pesos. La carpeta de prácticas históricas y los accesos directos del prototipo son independientes.
 
+## Diagnóstico local
+
+En Windows, la ventana escribe en `%LOCALAPPDATA%\Alfred\logs\voz\alfred.log`. El registro rota a los 256 000 bytes y conserva dos copias. Los fallos de captura, carga, reproducción o chat indican etapa, tipo y ubicación técnica sin incluir mensajes de excepción, transcripciones ni audio. Si la carpeta de diagnóstico no está disponible, se intenta iniciar la ventana igualmente.
+
+`requirements-voice.txt` aplica `constraints-voice.txt` con las versiones verificadas en Windows y Python 3.13. El flujo de integración comprueba la consola y la instalación completa por separado.
+
 ## Validación
 
-Ejecuta `python -m pytest -q tests/voice -rs` con el entorno de voz activo. Las pruebas de ventana usan Tk oculto y pueden omitirse si falta una pantalla. Las de audio requieren las dependencias opcionales. El conjunto automático usa dobles y señales sintéticas. Para evaluar el dictado y la salida física repite la tabla de Windows. El cambio a audífonos Bluetooth se comprobó manualmente en el prototipo previo a la consolidación.
+Ejecuta `python -m pytest -q tests/voice -rs` con el entorno de voz activo. Las pruebas de ventana usan Tk oculto y pueden omitirse si falta una pantalla. Las de audio requieren las dependencias opcionales. El conjunto automático usa dobles y señales sintéticas. Para evaluar el dictado y la salida física repite la tabla de Windows. Se completaron las seis comprobaciones manuales de la versión integrada de la PR 2. El cambio a audífonos Bluetooth se comprobó en el prototipo. Persisten errores ocasionales de dictado.
