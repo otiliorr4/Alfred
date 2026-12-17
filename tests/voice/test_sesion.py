@@ -10,6 +10,7 @@ from alfred.agent import CANCELLED
 from alfred.config import Settings
 from alfred.interface import Question
 from alfred.model import Message, Reply
+from alfred.prompts import STYLES
 from alfred.voice.sesion import Sesion, TextoInvalido
 
 
@@ -29,6 +30,54 @@ class FakeModel:
 
 
 class SesionTests(unittest.TestCase):
+    def test_accion_fuerte_se_bloquea_sin_ofrecer_un_si(self):
+        def ask_strong(*args, **kwargs):
+            return self.session.ask(Question("¿Activar actuador?", strong=True))
+        with patch.object(self.session.assistant, "submit", ask_strong):
+            result = self.session.dispatch("Activa", "chat", self.cancel, self.approve)
+        self.assertEqual(result, "")
+        self.assertFalse(self.prompts)
+        self.assertFalse(self.model.requests)
+
+    def test_cancelacion_tras_pensando_antes_del_hilo_de_consulta(self):
+        def interrumpir(kind, item):
+            if kind == "notice" and item.text == "Pensando":
+                self.cancel.set()
+            else:
+                self.approve(kind, item)
+        result = self.session.dispatch("Explica", "chat", self.cancel, interrumpir)
+        self.assertTrue(self.cancel.is_set())
+        self.assertEqual(result, CANCELLED)
+        self.assertFalse(self.model.requests)
+
+    def test_recuerdo_privado_sin_clave_ni_configuracion(self):
+        sesion = Sesion()
+        self.addCleanup(sesion.close)
+        orden = "Recuerda que uso un motor"
+        with patch("alfred.config.load_settings") as config:
+            with self.assertRaises(TextoInvalido):
+                sesion.dispatch(orden, "chat", self.cancel, self.approve)
+            result = sesion.dispatch(orden, "local", self.cancel, lambda k, t: t.answer(False))
+            config.assert_not_called()
+        self.assertIn("Guardado solo", result)
+        self.assertEqual(sesion.assistant.privacy().private, 1)
+        with self.assertRaises(TextoInvalido):
+            sesion.dispatch("¿Recuerda que uso un motor?", "local", self.cancel, self.approve)
+
+    def test_tono_del_chat_al_preparar_el_modelo(self):
+        for estilo in ("directo", "sobrio", "error"):
+            with self.subTest(estilo=estilo):
+                sesion = Sesion()
+                self.addCleanup(sesion.close)
+                settings = Settings("modelo", "ficticia", estilo, "")
+                with patch("alfred.config.load_settings", return_value=settings), \
+                        patch("alfred.llm.OpenAIModel", return_value=self.model), \
+                        patch.object(self.model, "complete", wraps=self.model.complete) as call:
+                    sesion.dispatch("Explica", "chat", Event(), self.approve)
+                    prompt = call.call_args.args[0]
+                    self.assertIn(STYLES.get(estilo, STYLES["clasico"]), prompt)
+                    self.assertIn(sesion.guidance, prompt)
+
     def setUp(self):
         # Fallar incluso si el núcleo intercepta una excepción del doble.
         for target in ("socket.socket.connect", "subprocess.Popen", "webbrowser.open",

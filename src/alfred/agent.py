@@ -108,10 +108,15 @@ class AlfredAgent:
         self.totals = Totals()
         self._allows = allows
         self._report = report
-        self._instructions = instructions(style, guidance)
+        self._guidance = guidance
+        self.set_style(style)
         self._specs = [*(tool.spec() for tool in tools.values()), plan_spec(tools)]
         self._turns = deque(maxlen=MAX_TURNS)
         self._work = None
+
+    def set_style(self, style: str):
+        """Admite configuración diferida antes de la primera consulta de voz."""
+        self._instructions = instructions(style, self._guidance)
 
     # Historial
 

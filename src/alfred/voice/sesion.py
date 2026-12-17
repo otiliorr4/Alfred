@@ -6,16 +6,24 @@ from threading import Event, Lock
 from time import monotonic
 
 from alfred.agent import CANCELLED
-from alfred.assistant import Assistant, ANSWER_SECONDS
+from alfred.assistant import Assistant, ANSWER_SECONDS, memory_request
 from alfred.interface import YES, Question
 from alfred.memory import Memory
 from alfred.model import ModelError
+from alfred.prompts import STYLES
 from alfred.text import single_line
 from alfred.voice.atajos import match
 
 
 class TextoInvalido(ValueError):
     pass
+
+
+def local_label(value):
+    if memory_request(value):
+        return "Recordar en sesión"
+    shortcut = match(value)
+    return shortcut.label if shortcut else ""
 
 
 def validated(text):
@@ -61,11 +69,12 @@ class LazyModel:
         self.client = None
         self.closed = Event()
 
-    def prepare(self):
+    def prepare(self, agent):
         if self.client is None:
             from alfred.config import load_settings
             from alfred.llm import OpenAIModel
             settings = load_settings()
+            agent.set_style(settings.style if settings.style in STYLES else "clasico")
             client = OpenAIModel(settings.model, settings.api_key, settings.effort)
             if self.closed.is_set():
                 client.close()
@@ -116,8 +125,7 @@ class Sesion:
 
     def dispatch(self, text, channel, cancel, emit):
         value = validated(text)
-        shortcut = match(value)
-        if channel not in ("local", "chat") or (channel == "local") != (shortcut is not None):
+        if channel not in ("local", "chat") or (channel == "local") != bool(local_label(value)):
             raise TextoInvalido("Revisa la frase y el destino antes de continuar.")
         if not self._lock.acquire(blocking=False):
             raise TextoInvalido("Ya hay una solicitud en curso.")
@@ -125,10 +133,12 @@ class Sesion:
             self._stop, self._emit = cancel, emit
             if self._closed or cancel.is_set():
                 return CANCELLED
-            if shortcut is not None:
-                return shortcut.run(self.assistant, self.ask, cancel)
+            if channel == "local":
+                if memory_request(value):
+                    return self.assistant.submit(value, stop=cancel)
+                return match(value).run(self.assistant, self.ask, cancel)
             if isinstance(self._model, LazyModel):
-                self._model.prepare()
+                self._model.prepare(self.assistant.agent)
                 if cancel.is_set():
                     return CANCELLED
             return self.assistant.submit(value, stop=cancel)
