@@ -1,3 +1,4 @@
+-c constraints-voice.txt
 -r requirements.txt
 av==19.1.0
 ctranslate2==4.9.3

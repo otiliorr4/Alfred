@@ -10,6 +10,15 @@ permissions:
 
 jobs:
   windows:
+    name: Windows · ${{ matrix.entorno }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - entorno: consola
+            archivo: requirements.txt
+          - entorno: voz
+            archivo: requirements-voice.txt
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -20,7 +29,10 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-      - run: python -m pip install -r requirements-voice.txt
+          cache-dependency-path: |
+            requirements*.txt
+            constraints-voice.txt
+      - run: python -m pip install -r ${{ matrix.archivo }}
       - run: python -m pip check
       - run: python -m compileall -q src tests evals
-      - run: python -m pytest -q
+      - run: python -m pytest -q -rs

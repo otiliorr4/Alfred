@@ -58,9 +58,9 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 ## Relevo
 
-La v0.2.1 quedó en main. La rama de voz integra el prototipo como módulo opcional, en revisión. Consulta [docs/VOZ.md](docs/VOZ.md).
+La PR 2 integró la voz opcional en main. La fase de mantenimiento cubre los hallazgos de la auditoría. Consulta [docs/VOZ.md](docs/VOZ.md).
 
 - Para la suite completa instala `requirements-voice.txt`, que incluye las dependencias de texto. Ejecuta `python -m pytest -q -rs`. Las pruebas con Tk necesitan pantalla. No descargues pesos para la suite.
 - La ventana usa solo memoria temporal. No mezcles su almacenamiento con la consola. El dictado crea un borrador, el chat requiere elección explícita y las autorizaciones se contestan en pantalla.
 - Mantén los modelos en `models/` fuera de Git. No publiques grabaciones ni rutas personales. La rama no depende de los experimentos locales.
-- Se verificaron en Windows las pruebas automáticas y la integración con motores locales, dispositivos simulados y proveedor simulado. Bluetooth se probó físicamente en el prototipo. Queda repetir la prueba física en la rama y mejorar la transcripción.
+- Se verificaron en Windows las pruebas automáticas y la integración con motores locales, dispositivos simulados y proveedor simulado. Bluetooth se probó físicamente en el prototipo. Las seis pruebas manuales pasaron en la versión integrada. Sigue pendiente medir y mejorar la transcripción.

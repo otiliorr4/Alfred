@@ -4,12 +4,12 @@
 
 El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. Las evaluaciones con API real requieren autorización aparte.
 
-## Voz · v0.3 en revisión
+## Voz · v0.3 integrada en la PR 2
 
 - [x] Captura por tecla, Whisper Base local, borrador editable y destino explícito.
 - [x] Atajos, permisos en pantalla, memoria temporal y reproducción local con Serena M5.
 - [x] Interrupción con Esc y pruebas de regresión. El cambio a audífonos Bluetooth funcionó en el prototipo.
-- [ ] Revisar la consolidación y repetir la [comprobación manual](docs/VOZ.md) con la versión integrada.
+- [x] Revisión independiente y seis [comprobaciones manuales](docs/VOZ.md) de la versión integrada. Se observaron errores ocasionales al transcribir algunas frases.
 
 ### Siguientes prácticas
 

@@ -7,6 +7,7 @@ from time import monotonic, sleep
 from threading import Event
 from unittest.mock import patch, Mock
 from alfred.voice.ventana import Conversacion
+from alfred.voice.lectura import DEMO
 from alfred.voice.sesion import Ticket
 from alfred.interface import Question
 from alfred.voice.sesion import Sesion
@@ -48,6 +49,17 @@ def test_plazos_y_permisos():
     lectura.set()
     esperar(lambda: app.token is None)
     assert app.rec["state"] == "normal"
+    lectura.clear()
+    app.escuchar()
+    stop = app.token
+    with patch.object(app, "begin") as begin:
+        app.listen()
+        begin.assert_not_called()
+    app.stop.invoke()
+    assert stop.is_set()
+    lectura.set()
+    esperar(lambda: app.token is None)
+    assert app.state["text"] == "Lectura detenida"
     with patch.object(tk.Toplevel, "deiconify", lambda w: None), patch.object(tk.Toplevel, "grab_set", lambda w: None):
         a, b = Ticket(Question("Uno")), Ticket(Question("Dos"))
         app.ask(a)
@@ -63,7 +75,7 @@ def test_plazos_y_permisos():
     app.session.close()
 
 
-def test_borrador_lectura_local_y_chat_con_permiso():
+def test_borrador_lectura_local_y_chat_con_permiso(caplog):
     try:
         root = tk.Tk()
     except tk.TclError:
@@ -83,6 +95,12 @@ def test_borrador_lectura_local_y_chat_con_permiso():
             sleep(.01)
 
     esperar()
+    assert not app.auto.get()
+    app.set_draft("Hora")
+    app.local.invoke()
+    esperar()
+    assert app.ultimo and app.ultimo != (DEMO,)
+    voz.hablar.assert_not_called()
     app.opcion.invoke()
     app.rec.invoke()
     esperar()
@@ -103,7 +121,23 @@ def test_borrador_lectura_local_y_chat_con_permiso():
     app.leer.invoke()
     esperar()
     assert voz.hablar.call_count == 2 and len(model.requests) == 1
+    anterior = app.session
+    assert app.ultimo == ("Respuesta simulada",)
     app.restart()
+    assert app.session is not anterior and app.ultimo == (DEMO,)
     assert not app.auto.get() and "inercia" not in app.log.get("1.0", "end")
+    app.set_draft("Recuerda que prefiero pruebas breves")
+    assert app.chat["state"] == "disabled" and app.local["state"] == "normal"
+    with patch.object(tk.Toplevel, "deiconify"), patch.object(tk.Toplevel, "grab_set"):
+        app.local.invoke()
+        esperar(lambda: app.ticket is not None)
+        app.resolve(False)
+        esperar()
+    assert not app.ultimo and app.session.assistant.privacy().private == 1
+    app.record = Mock(side_effect=OSError("dato privado de prueba"))
+    app.rec.invoke()
+    esperar()
+    assert "OSError" in caplog.text and "dato privado de prueba" not in caplog.text
+    assert "prefiero pruebas breves" not in caplog.text
     app.close()
     app.session.close()

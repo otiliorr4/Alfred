@@ -1,6 +1,12 @@
 # Historial de cambios
 
-## 0.3 · Voz local en revisión
+## Mantenimiento posterior a la PR 2
+
+- Las órdenes de memoria en la ventana funcionan sin clave y el chat respeta el estilo elegido.
+- Diagnóstico técnico local separado para voz y registro de errores sin contenido de las consultas.
+- Pruebas de permisos, plazos, síntesis, interfaz y arranque. Versiones de voz fijadas y verificación separada de la consola en Windows.
+
+## 0.3.0 · Voz local
 
 - Ventana con dictado por tecla, corrección, atajos locales y conversación opcional. Los recuerdos de esta ventana se descartan al reiniciar la sesión.
 - Lectura local con Serena, control de salida e interrupción. El chat solo se lee bajo petición.

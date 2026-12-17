@@ -1,4 +1,5 @@
 """Ventana de Alfred. Solo el hilo principal modifica Tk y autoriza turnos."""
+import logging
 import tkinter as tk
 from tkinter import ttk
 from queue import Empty, SimpleQueue
@@ -9,12 +10,16 @@ from alfred.voice.modelo import WHISPER
 from alfred.voice.lectura import DEMO, chat, fragmentos, local
 from alfred.voice.serena import Serena
 from alfred.interface import ALWAYS
+from alfred.assistant import memory_request
+from alfred.logging_config import origin
 from alfred.model import ModelError
 from alfred.text import visible
 from alfred.voice.atajos import match
 from alfred.voice.capture import CaptureCancelled, CaptureError
 from alfred.voice.reconocer import load, take
-from alfred.voice.sesion import Sesion, TextoInvalido, validated
+from alfred.voice.sesion import Sesion, TextoInvalido, local_label, validated
+
+logger = logging.getLogger(__name__)
 
 BG, PAPER, INK, MUTED = "#eff4f5", "#ffffff", "#142b3c", "#466274"
 GREEN, NAVY, MINT, GOLD, RED = "#006550", "#10253b", "#72ebc5", "#ffd283", "#963b34"
@@ -159,14 +164,16 @@ class Conversacion:
         value = self.text()
         try:
             clean = validated(value)
-            shortcut = match(clean)
+            shortcut = local_label(clean)
             hint = ("Solo en la laptop. Esta petición queda fuera del contexto de OpenAI." if shortcut else
                     "Sin atajo local. Enviar comparte el texto y contexto con OpenAI y puede consumir saldo.")
+            if memory_request(clean):
+                hint = "Recuerdo temporal. Tú decides si se comparte en futuras consultas del chat."
         except TextoInvalido as exc:
             clean, shortcut = "", None
             hint = str(exc) if value.strip() else "Puedes corregir la transcripción. Grabar otra vez sustituye el borrador."
         self.hint.configure(text=hint)
-        self.local.configure(text=shortcut.label + "   ·   Local" if shortcut else "Sin atajo local")
+        self.local.configure(text=shortcut + "   ·   Local" if shortcut else "Sin atajo local")
         self.draft.configure(state="disabled" if busy else "normal")
         for control, allow in ((self.reset, not busy), (self.clear, value and not busy),
                                (self.local, not busy and shortcut), (self.chat, not busy and clean and not shortcut),
@@ -197,8 +204,10 @@ class Conversacion:
             except CaptureCancelled:
                 emit("end", None)
             except (CaptureError, TextoInvalido, ModelError) as exc:
+                logger.warning("Operación %s: %s", mode, origin(exc))
                 emit("error", str(exc))
-            except Exception:
+            except Exception as exc:
+                logger.error("Operación %s: %s", mode, origin(exc))
                 emit("error", "No pude completar la operación. Revisa la configuración local.")
             else:
                 emit("end", result)
@@ -218,7 +227,7 @@ class Conversacion:
             message = validated(self.text())
         except TextoInvalido:
             return
-        if (channel == "local") != bool(match(message)):
+        if (channel == "local") != bool(local_label(message)):
             return
         self.pregunta, self.ultimo, self.rechazado = message, (), False
         self.append("Tú", message)
@@ -244,7 +253,7 @@ class Conversacion:
         body.insert("1.0", visible(question.text))
         body.configure(state="disabled")
         body.pack(fill="both", expand=True, pady=7)
-        consent = any(o.key == ALWAYS for o in question.options)
+        consent = memory_request(self.pregunta) is not None or any(o.key == ALWAYS for o in question.options)
         buttons = tk.Frame(dialog, bg=PAPER)
         buttons.pack(fill="x")
         deny = button(buttons, "No", lambda: self.resolve(False), BG, RED)

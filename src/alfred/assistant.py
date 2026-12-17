@@ -35,6 +35,12 @@ _CONTINUITY = "continuidad"
 _CONVERSATION = "conversacion"
 
 
+def memory_request(text: str) -> str | None:
+    """Extrae una orden directa de recuerdo sin confundirla con una pregunta."""
+    match = _REMEMBER.fullmatch(text.strip())
+    return match[1] if match else None
+
+
 @dataclass(frozen=True)
 class Privacy:
     """Qué puede salir del equipo y qué se conserva, para mostrarlo en cualquier interfaz."""
@@ -114,9 +120,9 @@ class Assistant:
             return ""
         if len(text) > MAX_MESSAGE:
             return f"Tu mensaje supera los {MAX_MESSAGE} caracteres. Divídelo en partes."
-        if fact := _REMEMBER.fullmatch(text.strip()):
+        if fact := memory_request(text):
             try:
-                return self.remember(fact[1])
+                return self.remember(fact)
             except ValueError as exc:
                 return f"No lo guardé. {exc}"
         lines = [line.strip() for line in text.splitlines() if line.strip()]
