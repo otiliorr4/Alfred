@@ -1,4 +1,4 @@
-# Arquitectura de Alfred v0.2.1
+# Arquitectura de Alfred · v0.3 en revisión
 
 Describe el código actual. [architecture_v0.1.md](architecture_v0.1.md) queda como referencia histórica.
 
@@ -7,7 +7,7 @@ Describe el código actual. [architecture_v0.1.md](architecture_v0.1.md) queda c
 El modelo propone. El núcleo valida, pide permiso, ejecuta y anota. La interfaz solo muestra y pregunta.
 
 ```text
- Consola (cli, terminal)          Voz, ventana… (futuro)
+ Consola (cli, terminal)          Ventana de voz (Tk)
             │                                ▲
             │ texto, cancelar                │ avisos y preguntas (interface)
             ▼                                │
@@ -35,12 +35,32 @@ El modelo propone. El núcleo valida, pide permiso, ejecuta y anota. La interfaz
 | `cli.py`, `terminal.py` | Comandos y lectura segura del teclado. Nada del núcleo los importa |
 | `config.py`, `logging_config.py`, `main.py` | Configuración, diagnóstico y arranque |
 
+## Voz por tecla
+
+La entrada es [src/voz.py](src/voz.py). El paquete [voice](src/alfred/voice/) reutiliza el núcleo. La consola se instala sin las dependencias de audio.
+
+```text
+F8 → capture → reconocer (Whisper) → borrador editable ← teclado
+                                            ↓ botón explícito
+                                  ventana → sesion
+                                    ├─ atajos → Assistant.read o tools.execute
+                                    └─ chat → Assistant.submit → modelo y herramientas
+                                            ↓ respuesta en pantalla
+                              lectura → serena → supertonic (M5) → salida
+```
+
+- Tk es el único dueño de la ventana. Un trabajador por operación envía eventos identificados por turno. La interfaz ignora los de operaciones anteriores y las respuestas canceladas. Tras 45 s de carga lenta de Whisper se permite escribir y se recoge el motor cuando llega. Una lectura tiene 120 s en total.
+- La sesión usa SQLite en memoria. Crea el cliente al elegir chat y presenta los permisos en pantalla. Cada diálogo caduca con su propia solicitud. Las acciones de confirmación fuerte quedan denegadas. Los atajos de apertura conceden un permiso por intento.
+- El parámetro opcional `stop` de `Assistant.submit` conserva la cancelación previa al envío. El hilo de consulta vuelve a comprobarla antes de invocar al proveedor.
+- El chat nunca activa lectura automática. El botón local permite escuchar resultados reconocidos de hora, estado y disco si se habilita la casilla. F9 reproduce el último texto permitido, sin volver a consultar. La entrada y la salida se excluyen mutuamente.
+- [Modelo y preparación](src/alfred/voice/modelo.py) separa las descargas explícitas de la inferencia local. El comparador de dictado es una herramienta de prueba que no interviene al conversar.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
 2. Se comprueba el permiso para conversar y se resuelven los recuerdos sin decidir.
 3. `AlfredAgent.run` compone la petición: instrucciones y herramientas, recuerdos autorizados, historial, fecha y mensaje. Lo estable va primero porque OpenAI abarata los prefijos repetidos.
-4. El modelo responde o pide una herramienta. La petición se espera en otro hilo: en Windows una lectura de red bloqueada no atiende Ctrl+C hasta que termina ([python#41437](https://bugs.python.org/issue41437)), y la voz necesitará interrumpir.
+4. El modelo responde o pide una herramienta. La petición se espera en otro hilo: en Windows una lectura de red bloqueada no atiende Ctrl+C hasta que termina ([python#41437](https://bugs.python.org/issue41437)), y la ventana también puede interrumpir.
 5. `decompose` valida la llamada completa. Si algo es inválido no se ejecuta nada y el modelo recibe el motivo para corregirse.
 6. `tools.execute` es el único punto que ejecuta. Consulta el permiso, llama a Python y devuelve evidencia escrita por la aplicación.
 7. El resultado vuelve al modelo, que continúa o responde. El turno se guarda también si falla o se cancela a medias.

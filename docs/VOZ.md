@@ -1,0 +1,70 @@
+# Alfred con Serena
+
+La ventana y la consola se ejecutan desde el mismo repositorio. El reconocimiento de voz y la síntesis se hacen en CPU. Para consultar la hora, el estado del equipo y el disco basta con los modelos locales. La conversación con OpenAI sigue siendo opcional y puede generar costes.
+
+## Preparar Windows
+
+Usa Python 3.13 de 64 bits con Tcl/Tk. Ejecuta los comandos desde la raíz. Si ya tienes el entorno de la consola, omite la primera línea.
+
+~~~powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-voice.txt
+.\.venv\Scripts\python.exe -m pip check
+~~~
+
+La descarga se inicia solo al pedirla. Contacta con Hugging Face y descarga unos 550 MB de archivos públicos. Los archivos válidos se reutilizan. Consulta las fichas y condiciones de [Whisper Base](https://huggingface.co/Systran/faster-whisper-base/tree/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66) y [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3/tree/aafc6e32416a594460b32413efc49d7fe4ce6d46). Se usa únicamente el perfil M5.
+
+~~~powershell
+.\.venv\Scripts\python.exe src\voz.py --descargar
+.\.venv\Scripts\python.exe src\voz.py --verificar
+~~~
+
+Si ya tienes los modelos, puedes copiar los archivos indicados en [hashes.py](../src/alfred/voice/hashes.py) respetando sus subcarpetas y ejecutar solo la verificación. Se comprueban tamaño y SHA-256 antes de cargar. La descarga escribe primero un temporal y reemplaza el destino cuando los datos coinciden. Si los modelos faltan o están dañados, la ventana admite escritura. Repite la descarga y vuelve a abrir Alfred.
+
+## Abrir Alfred
+
+~~~powershell
+.\.venv\Scripts\python.exe src\voz.py
+~~~
+
+| Paso | Resultado esperado |
+| --- | --- |
+| Pulsa F9 al abrir | Serena dice el saludo. La primera carga tarda unos segundos |
+| Marca «Leer hora, estado y disco» | Se habilita la lectura de estas consultas hasta desmarcarla o empezar otra sesión |
+| Pulsa F8, espera 1.5 s y pregunta «¿Qué hora es?» | Tras una toma de 6 s aparece un borrador editable. También puedes escribir |
+| Revisa el borrador y pulsa «Fecha y hora · Local» | La hora aparece en pantalla y Serena la lee |
+| Consulta «Estado del equipo» y pulsa Esc durante la lectura | Se detiene el sonido. F9 repite el resultado sin volver a consultar |
+| Solicita «Abre MATLAB» y elige «No» | Se deniega la apertura |
+| Pulsa «Nueva sesión» | Se descartan historial, permisos y recuerdos temporales. Se desmarca la lectura automática |
+
+Los atajos exigen una frase reconocida completa. Si no coincide, corrige el borrador. El cambio de canal siempre requiere una decisión en pantalla. Durante la reproducción, F8 se ignora. Prueba el saludo o la hora después de cambiar a audífonos. Si el sonido sigue en las bocinas, revisa la salida predeterminada y reinicia Alfred antes de leer información privada.
+
+## Privacidad y límites
+
+- El micrófono se activa para una toma al pulsar Grabar o F8. La aplicación procesa el audio en memoria. No hay escucha continua.
+- La ventana usa SQLite en memoria. La base persistente y los permisos de la consola permanecen separados. Las consultas locales quedan fuera del historial del modelo.
+- Para el chat configura la clave según el [README](../README.md) y pulsa «Enviar a OpenAI». La autorización para compartir texto, contexto y datos necesarios se concede hasta cerrar o reiniciar la sesión. No se envía el audio. El borrado local no retira mensajes ya enviados.
+- Las decisiones se toman en pantalla. Una apertura necesita aprobación cada vez. Las operaciones que exigen confirmación fuerte se bloquean en esta interfaz.
+- La reproducción de una respuesta del chat requiere F9 o el botón. El filtro admite prosa de hasta 320 caracteres y tres fragmentos de hasta 145 caracteres. Algunos textos se quedan en pantalla. Revisa la respuesta antes de reproducirla porque el filtro no detecta todos los datos sensibles.
+- Esc descarta audio pendiente y solicita la cancelación del turno. Puede tardar durante la carga de un motor. Una acción iniciada o una petición ya enviada puede completarse.
+
+## Ubicación de cada pieza
+
+~~~text
+Alfred/
+├─ src/main.py                  consola de texto
+├─ src/voz.py                   voz y preparación explícita de modelos
+├─ src/alfred/                  núcleo compartido
+│  └─ voice/                    captura, reconocimiento, sesión, ventana y síntesis
+├─ tests/voice/                 pruebas sin hardware ni modelos
+├─ docs/VOZ.md                  esta guía
+└─ models/                      datos locales excluidos de Git
+   ├─ whisper-base/
+   └─ supertonic-3/
+~~~
+
+Una copia nueva del repositorio necesita preparar las dependencias y los pesos. La carpeta de prácticas históricas y los accesos directos del prototipo son independientes.
+
+## Validación
+
+Ejecuta `python -m pytest -q tests/voice -rs` con el entorno de voz activo. Las pruebas de ventana usan Tk oculto y pueden omitirse si falta una pantalla. Las de audio requieren las dependencias opcionales. El conjunto automático usa dobles y señales sintéticas. Para evaluar el dictado y la salida física repite la tabla de Windows. El cambio a audífonos Bluetooth se comprobó manualmente en el prototipo previo a la consolidación.

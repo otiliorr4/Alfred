@@ -18,3 +18,7 @@ Esa guía es la fuente común con Codex: escribe allí lo que deban saber ambos.
 5. Ordena los hallazgos por gravedad, con archivo, pasos, efecto y prueba de regresión. Separa defectos de preferencias y de ideas futuras. Si algo ya figura en «Decisiones vigentes» o en «Aplazado a propósito», trae evidencia nueva.
 
 Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que el modelo las cumpla lo muestran `evals/` y el uso real.
+
+## Revisión de voz
+
+Lee [docs/VOZ.md](docs/VOZ.md). En una revisión de solo lectura compara con `origin/main`. Sigue F8 hasta el borrador y las dos rutas de despacho, después F9 y Esc. Examina permisos caducados, cambios de sesión, resultados tardíos y el límite entre texto local y proveedor. La prueba de Bluetooth reportada corresponde al prototipo. No accedas a credenciales, dispositivos ni servicios para reproducirla. La suite de voz usa el entorno opcional y dobles de prueba.
