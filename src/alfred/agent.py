@@ -260,6 +260,7 @@ class AlfredAgent:
         def consult():
             started = time.monotonic()
             try:
+                self._stop_if_cancelled(work)
                 reply = self.model.complete(
                     self._instructions, list(work.items), self._specs, timeout, allow_tools
                 )

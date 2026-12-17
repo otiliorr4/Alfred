@@ -1,10 +1,19 @@
-# Alfred · núcleo de texto v0.2.1
+# Alfred · texto y voz local
 
-Alfred es un asistente personal para Windows. Conversa en español, tiene presentes los recuerdos que le autorizas, abre algunos programas y consulta el estado del equipo. Hoy se usa desde una consola, pero su núcleo no depende de ella: la etapa siguiente es la voz.
+Alfred es un asistente personal para Windows. Conversa en español, tiene presentes los recuerdos que le autorizas, abre algunos programas y consulta el estado del equipo. Puedes usar la consola o una ventana con dictado por tecla y lectura local con Serena.
 
 Conversar requiere una clave de la API de OpenAI y genera costes. Sin clave funcionan los recuerdos, los pendientes y las consultas locales.
 
-## Inicio en Windows
+## Elegir una interfaz
+
+| Interfaz | Inicio | Memoria |
+| --- | --- | --- |
+| Voz y teclado | [Instalar y probar Serena](docs/VOZ.md) · `src/voz.py` | Temporal y aislada |
+| Consola | Instrucciones de abajo · `src/main.py` | Perfil local persistente |
+
+La [guía de voz](docs/VOZ.md) incluye el mapa de carpetas. F8 graba un borrador, F9 reproduce y Esc interrumpe. La voz es opcional. Los archivos de modelos y el entorno de Python permanecen en el equipo.
+
+## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:
 
@@ -28,7 +37,7 @@ Las variables del proceso tienen prioridad sobre el archivo. Usa PowerShell o Wi
 
 **Si vienes de la v0.2,** tus recuerdos y pendientes se conservan. La primera vez que converses preguntará si puede tener presentes los recuerdos que ya tenías. Las confirmaciones se contestan con `s`, no con `CONFIRMAR`. `/usar ID` duraba una sesión; ahora equivale a `/compartir ID` y es permanente hasta que uses `/privado ID`.
 
-## Cómo se usa
+## Cómo se usa la consola
 
 Escribe con naturalidad. Puedes pegar varias líneas, por ejemplo código: llegan como un solo mensaje y nunca se interpretan como comandos ni como permisos. Si el texto pegado empieza por un comando, Alfred no lo ejecuta ni lo envía, por si era algo local. Ctrl+C cancela el turno, aunque no deshace acciones ya iniciadas.
 

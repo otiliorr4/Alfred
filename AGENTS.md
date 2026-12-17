@@ -58,9 +58,9 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 ## Relevo
 
-Quien termine una sesión de trabajo actualiza esta sección. Última actualización: 15 de diciembre de 2026, Claude.
+La v0.2.1 quedó en main. La rama de voz integra el prototipo como módulo opcional, en revisión. Consulta [docs/VOZ.md](docs/VOZ.md).
 
-- **Hecho:** v0.2.1 sobre la rama de la PR n.º 1, con los cinco hallazgos de la revisión de Codex corregidos. Detalle en [CHANGELOG.md](CHANGELOG.md).
-- **Verificado:** pruebas con el SDK real sobre una red simulada, consola con teclas reales y resultado de GitHub Actions en Windows, visible en la PR. Cancelación en instantes aleatorios con miles de turnos simulados.
-- **Sin verificar:** respuestas de la API real con los parámetros nuevos (`tool_choice: none`, rol `developer`, `reasoning.effort`), calidad de las respuestas, apertura real de programas y MATLAB.
-- **Siguiente paso:** comprobación manual de la persona propietaria y decisión sobre la fusión. Después, empezar la v0.3 por la voz con una tecla. El desarrollo del núcleo de texto queda cerrado: solo lo reabre un fallo reproducible.
+- Para la suite completa instala `requirements-voice.txt`, que incluye las dependencias de texto. Ejecuta `python -m pytest -q -rs`. Las pruebas con Tk necesitan pantalla. No descargues pesos para la suite.
+- La ventana usa solo memoria temporal. No mezcles su almacenamiento con la consola. El dictado crea un borrador, el chat requiere elección explícita y las autorizaciones se contestan en pantalla.
+- Mantén los modelos en `models/` fuera de Git. No publiques grabaciones ni rutas personales. La rama no depende de los experimentos locales.
+- Se verificaron en Windows las pruebas automáticas y la integración con motores locales, dispositivos simulados y proveedor simulado. Bluetooth se probó físicamente en el prototipo. Queda repetir la prueba física en la rama y mejorar la transcripción.

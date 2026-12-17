@@ -2,24 +2,21 @@
 
 ## Etapa de texto · v0.2.1
 
-El desarrollo está terminado. Claude auditó la v0.2, Codex revisó la v0.2.1 y los hallazgos de ambos están corregidos. La etapa se cierra cuando la persona propietaria comprueba en su equipo lo que las pruebas automáticas no pueden:
+El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. Las evaluaciones con API real requieren autorización aparte.
 
-- [ ] La lista de comprobación manual del [README](README.md), con Windows, MATLAB y el modelo reales.
-- [ ] Una pasada de `evals/ejecutar.py --ejecutar`, revisando el criterio de cada caso.
-- [ ] Unos días de uso real. Lo que moleste de verdad decide los ajustes, no una lista teórica.
+## Voz · v0.3 en revisión
 
-Un fallo encontrado ahí se corrige como v0.2.2. Lo demás no reabre la etapa.
+- [x] Captura por tecla, Whisper Base local, borrador editable y destino explícito.
+- [x] Atajos, permisos en pantalla, memoria temporal y reproducción local con Serena M5.
+- [x] Interrupción con Esc y pruebas de regresión. El cambio a audífonos Bluetooth funcionó en el prototipo.
+- [ ] Revisar la consolidación y repetir la [comprobación manual](docs/VOZ.md) con la versión integrada.
 
-## Siguiente: voz · v0.3
+### Siguientes prácticas
 
-Alfred ya puede recibir texto de cualquier interfaz, preguntar, avisar y ser interrumpido. El orden propuesto reduce riesgos: cada paso es útil por sí solo.
-
-1. **Hablar pulsando una tecla.** Grabar, transcribir, `submit` y leer la respuesta. Sin escucha permanente.
-2. **Medir la espera** con `/consumo` y los registros. Si molesta, entregar la respuesta por partes para empezar a hablar antes. Es un cambio en `llm.py` y `agent.py` que conviene hacer con datos.
-3. **Interrumpir a Alfred** al hablar encima: detener el audio, cerrar la pregunta abierta si la hay, llamar a `cancel()` y anotar qué parte se escuchó. El núcleo ya descarta lo que llegue tarde.
-4. **Palabra de activación**, con detección en el propio equipo y un indicador visible del micrófono.
-
-Decisiones pendientes de la persona propietaria: transcripción y voz locales o en la nube, que cambia privacidad y coste; y cómo se confirma por voz una acción delicada. Mientras no se reconozca a quien habla, esas acciones se confirman en pantalla.
+1. Medir y mejorar la transcripción de español mexicano, nombres y términos técnicos. Comparar el mismo recorte con y sin pista de nombre e incluir silencio y teclado.
+2. Medir las esperas antes de cambiar el flujo o introducir audio por partes. Afinar la expresividad de Serena.
+3. Probar la interrupción por voz y evitar que Alfred se escuche a sí mismo. Mantener las autorizaciones en pantalla.
+4. Evaluar una palabra de activación local con indicador y control del micrófono.
 
 ## Después
 

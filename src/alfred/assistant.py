@@ -79,9 +79,14 @@ class Assistant:
 
     # Conversación
 
-    def submit(self, text: str) -> str:
+    def submit(self, text: str, *, stop: threading.Event | None = None) -> str:
         """Atiende un mensaje y devuelve la respuesta. Los turnos se atienden de uno en uno."""
-        cancelled = self._watch()  # Antes de esperar turno, para que cancelar también lo alcance
+        invalidated = self._watch()
+
+        def cancelled():
+            # La interfaz pudo cancelar incluso antes de entrar a submit.
+            return invalidated() or (stop is not None and stop.is_set())
+
         with self._turn:
             self._cancelled = cancelled
             try:

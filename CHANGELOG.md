@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.3 · Voz local en revisión
+
+- Ventana con dictado por tecla, corrección, atajos locales y conversación opcional. Los recuerdos de esta ventana se descartan al reiniciar la sesión.
+- Lectura local con Serena, control de salida e interrupción. El chat solo se lee bajo petición.
+- Se preservan las correcciones de la revisión del prototipo sobre tiempos, permisos caducados, carga tardía, filtro de lectura y cancelación previa al envío.
+- Dependencias de voz opcionales, verificación de modelos y [guía de instalación](docs/VOZ.md). La consola conserva sus comandos y perfil.
+
 ## 0.2.1 · Cierre de la etapa de texto
 
 Corrige los problemas de la auditoría de la v0.2 y separa el núcleo de la consola. Los recuerdos y pendientes se conservan.

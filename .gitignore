@@ -22,3 +22,11 @@ logs/
 *.db
 .env.*
 !.env.example
+
+# Pesos locales y posibles capturas de audio
+/models/
+*.onnx
+*.bin
+*.wav
+*.npy
+*.flac
