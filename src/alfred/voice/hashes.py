@@ -8,6 +8,14 @@ WHISPER_FILES = {
 }
 
 
+SMALL_FILES = {
+    "model.bin": (483546902, "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"),
+    "config.json": (2370, "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"),
+    "tokenizer.json": WHISPER_FILES["tokenizer.json"],
+    "vocabulary.txt": WHISPER_FILES["vocabulary.txt"],
+}
+
+
 SERENA_FILES = {
     "LICENSE": (15007, "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f"),
     "onnx/duration_predictor.onnx": (3700147, "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"),

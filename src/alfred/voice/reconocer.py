@@ -6,11 +6,15 @@ from time import perf_counter
 from dataclasses import dataclass
 
 from alfred.voice.capture import MODEL_RATE, SECONDS, CaptureCancelled, CaptureError, capture
-from alfred.voice.modelo import verify
+from alfred.voice.modelo import verify, WHISPER_FILES
 
 
-def load(folder: Path):
-    if not verify(folder):
+class NoTranscript(CaptureError):
+    """Una toma válida sin transcripción se cuenta como omisión en la práctica."""
+
+
+def load(folder: Path, files=WHISPER_FILES):
+    if not verify(folder, files):
         raise CaptureError("Faltan archivos del modelo o están dañados. Revisa la instalación local.")
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
@@ -51,7 +55,7 @@ def recognize(model, audio, cancel: Event) -> Result:
         raise CaptureCancelled
     text = " ".join(" ".join(parts).split())
     if not text:
-        raise CaptureError("No distinguí una frase con claridad. Acércate un poco y repite.")
+        raise NoTranscript("No distinguí una frase con claridad. Acércate un poco y repite.")
     return Result(text, len(audio) / MODEL_RATE, perf_counter() - started)
 
 
