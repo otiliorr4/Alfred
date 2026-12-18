@@ -21,6 +21,8 @@ Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que
 
 ## Práctica 10
 
+La ventana principal adopta el cierre por pausa de un segundo con una opción para captura fija. Revisa `voice/reconocer.py`, `voice/ventana.py` y `test_dictado.py`. Comprueba F8, Esc, falta de actividad, límite, selección de modo y conservación del borrador previo con Small y Base. El cambio de captura no debe alterar permisos ni permitir envíos automáticos.
+
 Verifica que `--validar` aplique un segundo de espera y que el inicio sin argumentos siga en 800 ms. En `test_validacion_pausa.py` se distingue actividad débil de actividad breve. Ningún diagnóstico debe copiar texto reconocido.
 
 En la 10B comprueba que el cierre de 800 ms coincida con el detector en vivo para el mismo audio, que la referencia no corte prematuramente y que el resumen excluya el texto dictado. Revisa `test_margenes.py` y `test_pausas.py`.

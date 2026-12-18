@@ -4,7 +4,7 @@ Para la prueba breve de tres frases, abre [Validación en vivo](#validación-en-
 
 Para comparar varios márgenes con la misma grabación, pasa a la [práctica 10B](#práctica-10b).
 
-La ventana de conversación graba seis segundos. Aquí medimos si podemos cerrar antes sin perder palabras. La práctica solo transcribe localmente con Small en CPU y las pistas fijas de [la práctica 09](PRACTICA09.md). No usa el glosario personal, el chat, las herramientas ni la voz de Serena.
+La referencia original es una toma fija de seis segundos. Aquí medimos si podemos cerrar antes sin perder palabras. La práctica solo transcribe localmente con Small en CPU y las pistas fijas de [la práctica 09](PRACTICA09.md). No usa el glosario personal, el chat, las herramientas ni la voz de Serena.
 
 ## Probar en Windows
 
@@ -56,6 +56,8 @@ En el resumen, **actividad posterior**, **final distinto** y **variante con h** 
 Compara primero con la referencia. Si también falla, el cierre anticipado por sí solo no explica el error. Si una pausa corta deja actividad posterior y pierde el final que sí se recupera con un margen mayor, conviene probar ese margen en vivo. Estos tiempos simulados no miden la espera real de la interfaz ni garantizan que 1000 ms sean suficientes.
 
 ## Validación en vivo
+
+La prueba con tres frases conservó las tres últimas palabras y la única negación inicial. Las tres tomas cerraron por pausa y la persona indicó que había terminado de hablar en todas. Las medianas fueron 3.56 s de escucha y 5.52 s hasta obtener texto. La segunda toma tuvo dos errores de palabra. Las métricas no permiten identificar las palabras afectadas. Se eligió un segundo para la [ventana de voz](VOZ.md#dictado-con-f8) por la preferencia de disponer de más margen. Falta validar el flujo integrado con el micrófono real.
 
 En la primera serie de la 10B, las cuatro esperas dieron los mismos errores que la referencia. Las medianas simuladas fueron 3.06, 3.26, 3.46 y 3.66 s. En la segunda toma no se detectó actividad sostenida, así que Small no recibió audio. Las seis palabras de esa frase se contabilizaron como omitidas. Se conservaron las dos negaciones. Se eligió probar un segundo por comodidad, con 200 ms más de margen que en la 10 original.
 

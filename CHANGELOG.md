@@ -1,6 +1,10 @@
 # Historial de cambios
 
-## Validación en vivo · En evaluación
+## Dictado por pausa · En revisión
+
+- F8 con Small y Base cierra tras un segundo de pausa una vez detectada actividad. La casilla de grabación fija recupera el modo anterior. La ventana indica escucha y cálculo por separado y advierte al alcanzar el límite en automático.
+
+## Validación en vivo · Primera medición completada
 
 - Tres frases con cierre tras un segundo de pausa. Métricas de apertura para investigar tomas sin actividad detectada.
 
@@ -11,7 +15,6 @@
 ## Práctica 10 · En evaluación
 
 - Ventana independiente para medir el cierre por pausa. Distingue tiempo de escucha, cálculo, tiempo total y percepción de corte en seis frases y dos controles sin voz.
-- La conversación conserva la toma fija de seis segundos.
 
 ## Dictado con Small · PR 6 integrada
 
