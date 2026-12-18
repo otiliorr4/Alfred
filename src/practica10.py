@@ -15,13 +15,22 @@ MUTED, RED, MINT, GOLD = "#425f73", "#9d3636", "#90f0cb", "#ffdd93"
 
 
 class Practica10:
+    number = "10"
+    prompts = PROMPTS
+    report = staticmethod(summary)
+    heading = "Final de frase"
+    subtitle = (f"Small local    ·    Cierre tras {SILENCE:.1f} s de pausa    ·    "
+                f"Máximo {MAX_SECONDS:g} s    ·    Sin ejecutar acciones")
+    rate_cut = True
+    recap = "Los tiempos de escucha y de cálculo se miden por separado."
+
     def __init__(self, root, loader=load_small, measure=measure):
         self.root, self.loader, self.measure = root, loader, measure
         self.engine = self.job = self.current = None
         self.history = []
         self.events = SimpleQueue()
         self.closed = False
-        root.title("Alfred   ·   Práctica 10")
+        root.title(f"Alfred   ·   Práctica {self.number}")
         root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<F8>", lambda _: self.grabar())
@@ -47,9 +56,8 @@ class Practica10:
 
         page = tk.Frame(root, bg=BG, padx=16, pady=12)
         page.pack(fill="both", expand=True)
-        label(page, "Alfred    /    10    ·    Final de frase", GREEN, 15, True)
-        label(page, f"Small local    ·    Cierre tras {SILENCE:.1f} s de pausa    ·    "
-              f"Máximo {MAX_SECONDS:g} s    ·    Sin ejecutar acciones", MUTED, 10)
+        label(page, f"Alfred    /    {self.number}    ·    {self.heading}", GREEN, 15, True)
+        label(page, self.subtitle, MUTED, 10)
         panel = tk.Frame(page, bg=NAVY, padx=14, pady=10)
         panel.pack(fill="x", pady=(9, 2))
         self.title = label(panel, color=MINT, size=10, bold=True)
@@ -71,6 +79,9 @@ class Practica10:
         self.ok = button(choices, "Terminé", lambda: self.accept("terminé"), GREEN, WHITE)
         self.cut = button(choices, "Me cortó", lambda: self.accept("corte"), WHITE, RED)
         self.unsure = button(choices, "No sé", lambda: self.accept("duda"))
+        if not self.rate_cut:
+            self.cut.pack_forget()
+            self.unsure.pack_forget()
         self.copy = button(choices, "Copiar resumen", self.copy_summary, NAVY, WHITE)
         self.info = label(page, color=MUTED, size=9)
         root.minsize(620, 500)
@@ -88,10 +99,10 @@ class Practica10:
         index = len(self.history)
         ready = self.current is not None
         busy = self.job is not None
-        prompt = PROMPTS[index] if index < len(PROMPTS) else None
-        voice = prompt is not None and not prompt.control
+        prompt = self.prompts[index] if index < len(self.prompts) else None
+        voice = self.rate_cut and prompt is not None and not prompt.control
         self.info["text"] = "No se guarda audio. El resumen solo incluye métricas."
-        self.bar["value"] = self.current.seconds if ready else 0
+        self.bar["value"] = 0
         self.start["text"] = "Grabar · F8" if self.engine is not None else "Cargar Small"
         self.ok["text"] = "Terminé" if voice else "Continuar"
         for widget, enabled in ((self.start, prompt and not busy and not ready),
@@ -105,28 +116,31 @@ class Practica10:
             self.phrase["text"] = "Resumen de la práctica"
             self.state["text"] = "Micrófono cerrado"
             self.guide["text"] = "Pulsa «Copiar resumen» y pégalo en el chat antes de cerrar."
-            self.question["text"] = "Los tiempos de escucha y de cálculo se miden por separado."
-            self.display(summary(self.history))
+            self.question["text"] = self.recap
+            self.display(self.report(self.history))
             return
 
-        self.title["text"] = f"{index+1} / {len(PROMPTS)}    ·    {prompt.title.upper()}"
+        self.title["text"] = f"{index+1} / {len(self.prompts)}    ·    {prompt.title.upper()}"
         self.phrase["text"] = prompt.phrase
         self.guide["text"] = prompt.guide
         self.state["text"] = status or "Micrófono cerrado    ·    Pulsa F8 y espera la señal"
         if ready:
-            result = self.current
-            self.state["text"] = f"Micrófono cerrado    ·    {result.reason.capitalize()} a los {result.seconds:.2f} s"
-            calc = "omitido" if result.inference is None else f"{result.inference:.2f} s"
-            text = result.text or ("Sin actividad detectada" if result.inference is None else "Sin texto claro")
-            self.display(f"{text}\n\nEscucha {result.seconds:.2f} s    ·    Cálculo {calc}    ·    Total {result.total:.2f} s")
-            self.question["text"] = ("¿Terminaste de hablar antes de que se cerrara el micrófono?"
-                                     if voice else "Pulsa «Continuar» incluso si apareció texto inesperado.")
+            self.show_result(self.current, prompt)
         else:
             self.question["text"] = "La transcripción aparecerá al cerrar el micrófono."
             cue = prompt.control or "Habla ahora"
             self.display(f"Espera en silencio la señal «{cue}» tras {CALIBRATION:.1f} s de calibración.\n\n"
                          "Conserva los errores del dictado. Repite solo si te equivocaste al leer "
                          "o hubo una interrupción externa.")
+
+    def show_result(self, result, prompt):
+        self.bar["value"] = result.seconds
+        self.state["text"] = f"Micrófono cerrado    ·    {result.reason.capitalize()} a los {result.seconds:.2f} s"
+        calc = "omitido" if result.inference is None else f"{result.inference:.2f} s"
+        text = result.text or ("Sin actividad detectada" if result.inference is None else "Sin texto claro")
+        self.display(f"{text}\n\nEscucha {result.seconds:.2f} s    ·    Cálculo {calc}    ·    Total {result.total:.2f} s")
+        self.question["text"] = ("Pulsa «Continuar» incluso si apareció texto inesperado." if prompt.control
+                                 else "¿Terminaste de hablar antes de que se cerrara el micrófono?")
 
     def begin(self, loading=False):
         token = self.job = Event()
@@ -152,7 +166,7 @@ class Practica10:
         Thread(target=work, daemon=True).start()
 
     def grabar(self):
-        if self.closed or self.job or self.current or len(self.history) == len(PROMPTS):
+        if self.closed or self.job or self.current or len(self.history) == len(self.prompts):
             return
         self.begin(loading=self.engine is None)
 
@@ -170,7 +184,7 @@ class Practica10:
     def copy_summary(self):
         if self.history and not self.job and not self.current:
             self.root.clipboard_clear()
-            self.root.clipboard_append(summary(self.history))
+            self.root.clipboard_append(self.report(self.history))
             self.info["text"] = f"Resumen copiado con {len(self.history)} tomas. Pégalo con Ctrl + V."
 
     def cancel(self):
@@ -183,8 +197,8 @@ class Practica10:
         self.bar["value"] = sec
         if phase == "fondo":
             cue = "Guarda silencio"
-        elif PROMPTS[len(self.history)].control:
-            cue = PROMPTS[len(self.history)].control
+        elif self.prompts[len(self.history)].control:
+            cue = self.prompts[len(self.history)].control
         else:
             cue = {"espera": "Habla ahora", "voz": "Escuchando", "pausa": "Pausa"}[phase]
         self.state["text"] = f"●  Grabando    ·    {cue}    ·    {sec:.1f} s"
