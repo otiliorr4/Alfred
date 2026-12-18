@@ -133,6 +133,10 @@ def _record(
                     progress(end / rate, _db(audio[reported:end]))
                 reported = end
                 if stop_when is not None and stop_when(audio[:end], rate):
+                    # El prefijo ya está completo. Una pérdida durante el cierre
+                    # del flujo solo afecta a muestras posteriores a la decisión.
+                    if not failed:
+                        return audio[:reported], rate
                     break
             if reported < len(audio):
                 cancel.wait(0.04)

@@ -12,6 +12,40 @@ from alfred.voice.final_frase import capture_auto
 from .test_capture import device, signal
 
 
+@pytest.mark.parametrize("late", [False, True])
+def test_perdida_de_muestras_solo_se_tolera_tras_decidir_el_cierre(late):
+    samples = signal(16000, (.6, 1.0, .08))[:32000]
+    context, fake = device(16000)
+
+    @contextmanager
+    def stream(*, callback, **kwargs):
+        callback(samples[:, None], len(samples), None, False)
+
+        def overflow():
+            with pytest.raises(fake.CallbackAbort):
+                callback(None, 1, None, True)
+
+        if not late:
+            overflow()
+        try:
+            yield
+        finally:
+            if late:
+                overflow()
+            fake.closed = True
+
+    fake.InputStream = stream
+    with context:
+        if late:
+            result = capture_auto(Event(), Mock(), silence=1.0)
+            assert result.reason == "pausa" and result.seconds == 2
+            np.testing.assert_array_equal(result.audio, samples[6400:20800])
+        else:
+            with pytest.raises(CaptureError, match="muestras"):
+                capture_auto(Event(), Mock(), silence=1.0)
+    assert fake.closed
+
+
 @pytest.mark.parametrize("rate", [16000, 22050, 44100, 48000])
 def test_cierre_y_margenes_sin_recortar_la_negacion(rate):
     # Primera sílaba justo al abrir. Pausa de 780 ms y otra palabra.
