@@ -112,6 +112,14 @@ def test_glosario_invalido_avisa_sin_filtrar_contenido(window, caplog):
     log = app.log.get("1.0", "end")
     assert "sin pistas" in log and "privado" not in log + caplog.text
     assert "hotwords" not in engine.transcribe.call_args.kwargs
+    with patch.object(tk.Toplevel, "grab_set"):
+        app.glossary.invoke()
+    dialog = next(w for w in app.root.winfo_children() if isinstance(w, tk.Toplevel))
+    assert any("Guardar lo reemplazará" in w["text"] for w in dialog.winfo_children()
+               if isinstance(w, tk.Label))
+    cancel = next(b for row in dialog.winfo_children() for b in row.winfo_children()
+                  if isinstance(b, tk.Button) and b["text"] == "Cancelar")
+    cancel.invoke()
     assert path.read_bytes() == b"privado\xff"
 
 

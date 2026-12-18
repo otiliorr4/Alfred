@@ -14,6 +14,7 @@ def test_editar_vaciar_y_recuperar(tmp_path):
     value = glosario.save(path, " Ra\u0301pido, RÁPIDO\r\n C++, Wi-Fi , Control   PID\n")
     assert value == glosario.read(path) == "Rápido, C++, Wi-Fi, Control PID"
     assert glosario.save(path, "") == glosario.read(path) == ""
+    assert path.read_bytes() == b"\n"
     assert glosario.save(path, glosario.DEFAULT) == glosario.DEFAULT
 
 
@@ -29,7 +30,7 @@ def test_invalido_conserva_anterior(tmp_path, text):
     assert glosario.read(path) == "Original"
 
 
-@pytest.mark.parametrize("raw", [b"\xff", b"A"*2049])
+@pytest.mark.parametrize("raw", [b"", b"\xff", b"A"*2049])
 def test_archivo_danado_no_se_reescribe(tmp_path, raw):
     path = tmp_path / "datos"
     path.write_bytes(raw)
@@ -46,3 +47,15 @@ def test_error_de_escritura_no_deja_residuos(tmp_path, monkeypatch):
         glosario.save(path, "Cambio")
     assert list(tmp_path.iterdir()) == [path]
     assert glosario.read(path) == "Original"
+
+
+def test_error_al_sincronizar_conserva_el_anterior(tmp_path, monkeypatch):
+    path = tmp_path / "datos"
+    glosario.save(path, "Original")
+    sync = Mock(side_effect=OSError("fallo de disco simulado"))
+    monkeypatch.setattr(glosario.os, "fsync", sync)
+    with pytest.raises(OSError):
+        glosario.save(path, "Cambio")
+    sync.assert_called_once()
+    assert glosario.read(path) == "Original"
+    assert list(tmp_path.iterdir()) == [path]

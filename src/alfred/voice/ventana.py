@@ -53,12 +53,12 @@ class Conversacion:
         self.model = model
         self.glossary_path = glossary_path if model == "small" else None
         self.hotwords = glosario.DEFAULT if model == "small" else ""
-        invalid = False
+        self.invalid_glossary = False
         if self.glossary_path is not None:
             try:
                 self.hotwords = glosario.read(self.glossary_path)
             except (ValueError, OSError):
-                invalid = True
+                self.invalid_glossary = True
                 self.hotwords = ""
         self.voz = voz if voz is not None else Serena()
         self.pregunta = ""
@@ -146,8 +146,8 @@ class Conversacion:
         self.footer = label(page, "Voz local   ·   El chat se lee solo a petición   ·   Enviar a OpenAI puede generar costes", MUTED, 9)
         self.footer.pack(fill="x", pady=(7, 0))
         self.welcome()
-        if invalid:
-            self.append("Aviso", "No pude leer el glosario. Dictado sin pistas. Revisa «Glosario».")
+        if self.invalid_glossary:
+            self.append("Aviso", "Glosario vacío o ilegible. Dictado sin pistas. Revisa «Sin glosario».")
         root.update_idletasks()
         root.minsize(root.winfo_reqwidth(), min(root.winfo_reqheight(), int(root.winfo_screenheight()*.8)))
         self.hint.configure(wraplength=self.draft.winfo_reqwidth()-10)
@@ -161,6 +161,9 @@ class Conversacion:
         dialog.title("Alfred   ·   Glosario de Small")
         dialog.transient(self.root)
         label(dialog, "Vocabulario del dictado", GREEN, 14, True).pack(fill="x")
+        if self.invalid_glossary:
+            label(dialog, "El archivo está vacío o no se pudo leer. Guardar lo reemplazará.\n"
+                  "Pulsa Cancelar para conservarlo.", RED, 10, True).pack(fill="x")
         label(dialog, "Separa términos con comas o saltos de línea. Vacío desactiva las pistas.\n"
               "Se guarda en texto local para todas las sesiones. Evita datos privados.", MUTED, 10).pack(fill="x")
         editor = tk.Text(dialog, width=55, height=5, wrap="word", font=("Segoe UI", 11),
@@ -183,6 +186,7 @@ class Conversacion:
             except OSError:
                 status.configure(text="No pude guardar. Se conservan los ajustes anteriores.", fg=RED)
                 return
+            self.invalid_glossary = False
             dialog.destroy()
             self.controls()
 

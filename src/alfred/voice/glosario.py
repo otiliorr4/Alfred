@@ -1,4 +1,5 @@
 """Pistas de dictado locales. Se guardan solo por decisión explícita."""
+import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from unicodedata import normalize
@@ -32,6 +33,8 @@ def read(path: Path) -> str:
             data = source.read(MAX_BYTES + 1)
     except FileNotFoundError:
         return DEFAULT
+    if not data:
+        raise ValueError("El archivo del glosario está vacío.")
     if len(data) > MAX_BYTES:
         raise ValueError("El glosario es demasiado largo.")
     return clean(data.decode("utf-8-sig"))
@@ -44,7 +47,11 @@ def save(path: Path, text: str) -> str:
     temp = Path(tmp.name)
     try:
         with tmp:
-            tmp.write(value.encode("utf-8"))
+            # Una línea vacía desactiva las pistas de forma explícita. Un archivo
+            # de cero bytes puede ser el resultado de una escritura interrumpida.
+            tmp.write(value.encode("utf-8") or b"\n")
+            tmp.flush()
+            os.fsync(tmp.fileno())
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
