@@ -2,6 +2,8 @@
 
 ## Dictado con Small · En revisión
 
+- Una descarga incompleta de Small permite seguir con Base en el inicio automático. El guardado sincroniza el temporal antes del reemplazo y el editor avisa si el archivo anterior estaba truncado o era ilegible.
+
 - Whisper Small con glosario editable y local. Base se puede elegir con `--modelo base` y sigue disponible en instalaciones anteriores.
 - F8 mantiene el borrador editable. Se probaron la cancelación, las negaciones, los nombres parecidos y la gestión de errores al guardar el vocabulario. Falta la prueba humana de la ventana integrada.
 

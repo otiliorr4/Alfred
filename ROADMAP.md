@@ -16,7 +16,8 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 - [x] [Práctica 08](docs/PRACTICA08.md). Comparar Base y Small en cuatro bloques con voz real.
 - [x] [Práctica 09](docs/PRACTICA09.md). Medir pistas de vocabulario, latencia y controles sin voz.
 - [x] Integrar Small con glosario editable y mantener Base opcional. Probar con audio sintético y dobles.
-- [ ] Revisión independiente y validación de la ventana integrada con voz real, frases nuevas y negaciones.
+- [x] Revisión independiente del dictado y correcciones de instalación y guardado.
+- [ ] Validación de la ventana integrada con voz real, frases nuevas y negaciones.
 
 ### Siguientes prácticas
 

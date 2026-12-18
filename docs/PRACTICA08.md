@@ -4,6 +4,17 @@
 
 En la primera serie de 20 tomas se registraron 20 errores de 105 palabras para Base y 6 para Small. Las medianas por bloque fueron de 0.54 a 0.57 s y de 1.74 a 1.78 s respectivamente. La [práctica 09](PRACTICA09.md) evalúa el vocabulario con Small.
 
+En esos mismos bloques, las mayores muestras de memoria residente del proceso fueron las siguientes.
+
+| Bloque | Base (MiB) | Small (MiB) |
+| --- | ---: | ---: |
+| Uso diario | 180 | 286 |
+| Mecatrónica | 138 | 285 |
+| Conversación | 161 | 314 |
+| Números y unidades | 149 | 330 |
+
+Estas lecturas puntuales corresponden a la práctica de dictado sin Serena. El consumo entre muestras o en la aplicación completa puede superar esas cifras.
+
 ## Primera vuelta
 
 1. Si ya tienes el acceso **Alfred - Practica 08**, ábrelo. Deja el equipo en la mesa y usa la distancia y el tono que te resultan cómodos. Cierra Serena para liberar memoria.

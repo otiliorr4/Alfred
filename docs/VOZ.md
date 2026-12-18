@@ -27,7 +27,9 @@ Si ya tienes los modelos, puedes copiar los archivos indicados en [hashes.py](..
 .\.venv\Scripts\python.exe src\voz.py
 ~~~
 
-El encabezado muestra **SMALL** o **BASE**. El dictado recomendado es Small con el glosario de la práctica 09, en español, CPU int8, cuatro hilos y ancho de búsqueda 3. Si solo está la carpeta de Base de una instalación anterior, el inicio sin argumentos conserva Base. Si hay una carpeta Small dañada, verás un aviso. Puedes seguir escribiendo o abrir Base explícitamente.
+El encabezado muestra **SMALL** o **BASE**. El dictado recomendado es Small con el glosario de la práctica 09, en español, CPU int8, cuatro hilos y ancho de búsqueda 3. En la [práctica 08](PRACTICA08.md) se observaron 286, 285, 314 y 330 MiB de memoria residente del proceso con Small en los cuatro bloques. La ventana con Serena puede consumir más.
+
+Si faltan archivos de Small, por ejemplo tras una descarga interrumpida, el arranque sin argumentos elige Base cuando están todos sus archivos. Si Small está completo pero falla la verificación, se muestra un aviso. La selección explícita con `--modelo` siempre se respeta. En caso de error puedes escribir o elegir el otro modelo al abrir la ventana.
 
 ### Usar menos memoria con Base
 
@@ -45,7 +47,8 @@ Pulsa **Glosario** para editar las pistas iniciales de Alfred, MATLAB, Simulink,
 
 - **Guardar** aplica los cambios a partir de la siguiente toma y los conserva en `%LOCALAPPDATA%\Alfred\glosario.txt` en texto plano, incluso tras **Nueva sesión**. Evita datos sensibles. El glosario se usa localmente. Revisa el borrador porque una palabra sugerida puede acabar en el chat si decides enviarlo.
 - Para desactivar las pistas, vacía la lista y guarda. Para recuperarlas, pulsa **Sin glosario → Predeterminado → Guardar**. **Cancelar** descarta los cambios sin guardar.
-- Si el archivo es ilegible o inválido, la ventana avisa y sigue sin pistas. El archivo permanece intacto hasta que guardes. Base y las prácticas ignoran la lista personal.
+- Si el archivo es ilegible, inválido o tiene cero bytes, la ventana avisa y sigue sin pistas. El editor advierte antes de reemplazarlo. Al desactivar las pistas se guarda una línea en blanco para distinguir esta elección de un archivo truncado. Si las desactivaste en una versión previa y aparece el aviso, puedes guardar la lista vacía de nuevo. Base y las prácticas ignoran la lista personal.
+- El guardado sincroniza el archivo temporal antes de reemplazar el anterior. Esto reduce el riesgo de pérdida ante un apagado brusco, sin garantizar recuperación ante todo fallo de disco o de energía.
 
 ### Comprobación manual
 
