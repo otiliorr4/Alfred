@@ -10,7 +10,7 @@ from tkinter.scrolledtext import ScrolledText
 
 from alfred.voice.capture import CaptureCancelled, CaptureError
 from alfred.voice.ensayo import PROMPTS, VALIDATION, load_small, measure, summary
-from alfred.voice.final_frase import CALIBRATION, MAX_SECONDS, SILENCE, VALIDATION_SILENCE, capture_auto
+from alfred.voice.final_frase import CALIBRATION, DICTATION_SILENCE, MAX_SECONDS, SILENCE, capture_auto
 
 BG, NAVY, GREEN, WHITE = "#eff4f5", "#102d40", "#00654e", "#ffffff"
 MUTED, RED, MINT, GOLD = "#425f73", "#9d3636", "#90f0cb", "#ffdd93"
@@ -250,12 +250,12 @@ class Practica10:
 class Validacion(Practica10):
     prompts = VALIDATION
     heading = "Validación en vivo"
-    subtitle = (f"Small local    ·    Cierre tras {VALIDATION_SILENCE:.1f} s de pausa    ·    "
+    subtitle = (f"Small local    ·    Cierre tras {DICTATION_SILENCE:.1f} s de pausa    ·    "
                 f"Máximo {MAX_SECONDS:g} s    ·    Sin ejecutar acciones")
-    report = staticmethod(partial(summary, prompts=VALIDATION, silence=VALIDATION_SILENCE))
+    report = staticmethod(partial(summary, prompts=VALIDATION, silence=DICTATION_SILENCE))
 
     def __init__(self, root, loader=load_small):
-        run = partial(measure, record=partial(capture_auto, silence=VALIDATION_SILENCE))
+        run = partial(measure, record=partial(capture_auto, silence=DICTATION_SILENCE))
         super().__init__(root, loader, run)
 
 

@@ -9,6 +9,8 @@ tk = pytest.importorskip("tkinter")
 np = pytest.importorskip("numpy")
 from alfred.voice import glosario, modelo, ventana
 from alfred.voice.ajustes import GLOSSARY
+from alfred.voice.final_frase import Endpoint
+from .test_capture import device, signal
 from alfred.voice.sesion import Sesion
 from .test_reconocer import segment
 from .test_sesion import FakeModel
@@ -26,7 +28,8 @@ def window(tmp_path, monkeypatch):
     engine = Mock()
     loader = Mock(return_value=engine)
     monkeypatch.setattr(ventana, "load", loader)
-    monkeypatch.setattr("alfred.voice.reconocer.capture", Mock(return_value=np.ones(16000)))
+    monkeypatch.setattr("alfred.voice.reconocer.capture_auto",
+                        Mock(return_value=Endpoint(np.ones(16000), 2.4, "pausa")))
     provider = FakeModel()
     path = tmp_path / "glosario.txt"
     session = Sesion(provider)
@@ -144,3 +147,73 @@ def test_esc_descarta_inferencia_tardia(window):
         release.set()
     wait(app)
     assert app.text() == "Texto anterior" and not app.ticket and not provider.requests
+
+
+@pytest.mark.parametrize("model", ["small", "base"])
+def test_f8_automatico_y_fijo_misma_ventana(window, model):
+    from alfred.voice.final_frase import capture_auto
+
+    create, wait, _, engine, provider, _ = window
+    app = create(model)
+    assert not app.fixed.get()
+    engine.transcribe.return_value = ([segment("No abras MATLAB.")], None)
+    samples = signal(44100, (1.6, 2.0, .08), (2.9, 3.6, .07))
+    with patch("alfred.voice.reconocer.capture_auto", wraps=capture_auto) as auto:
+        for fixed, seconds in [(False, "4.60"), (True, "6.00"), (False, "4.60")]:
+            if app.fixed.get() != fixed:
+                app.fixed_option.invoke()
+            context, fake = device(44100, samples)
+            with context:
+                app.rec.invoke()
+                assert app.fixed_option["state"] == "disabled"
+                wait(app)
+            assert fake.closed and app.fixed_option["state"] == "normal"
+            assert f"Escucha {seconds} s" in app.times["text"]
+            assert "MICRÓFONO CERRADO" in app.mic["text"]
+            assert app.text() == "No abras MATLAB." and app.local["state"] == "disabled"
+            assert engine.transcribe.call_args.kwargs.get("hotwords") == (GLOSSARY if model == "small" else None)
+        assert auto.call_count == 2
+    assert not provider.requests and engine.transcribe.call_count == 3
+
+
+def test_limite_y_sin_actividad_no_generan_acciones(window):
+    create, wait, _, engine, provider, _ = window
+    app = create()
+    app.set_draft("Borrador pendiente")
+    ends = [Endpoint(None, 6, "sin actividad"), Endpoint(np.ones(16000), 6, "límite")]
+    with patch("alfred.voice.reconocer.capture_auto", side_effect=ends):
+        app.rec.invoke()
+        wait(app)
+        assert app.text() == "Borrador pendiente" and "voz sostenida" in app.log.get("1.0", "end")
+        engine.transcribe.assert_not_called()
+        engine.transcribe.return_value = ([segment("Abre MATLAB")], None)
+        app.rec.invoke()
+        wait(app)
+        assert "Límite" in app.state["text"] and app.text() == "Abre MATLAB"
+        assert not provider.requests and not app.ticket
+
+
+def test_cancelar_antes_de_whisper_no_reabre_la_entrada(window):
+    create, wait, _, engine, provider, _ = window
+    app = create()
+    app.set_draft("Borrador anterior")
+    entered, release = Event(), Event()
+
+    def delayed(cancel, progress, *, silence):
+        progress(.5, "espera")
+        entered.set()
+        release.wait(4)
+        return Endpoint(np.ones(16000), 3.1, "pausa")
+
+    with patch("alfred.voice.reconocer.capture_auto", side_effect=delayed) as auto:
+        app.rec.invoke()
+        try:
+            assert entered.wait(2)
+            app.stop.invoke()
+            app.listen()
+        finally:
+            release.set()
+        wait(app)
+        auto.assert_called_once()
+    assert app.text() == "Borrador anterior" and not provider.requests
+    engine.transcribe.assert_not_called()

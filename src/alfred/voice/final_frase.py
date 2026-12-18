@@ -1,4 +1,4 @@
-"""Prácticas 10 y 10B. Fin de frase sobre tramas de 20 ms en vivo o en una toma fija."""
+"""Fin de frase sobre tramas de 20 ms para el dictado y las prácticas."""
 from collections.abc import Callable
 from dataclasses import dataclass
 from threading import Event
@@ -12,7 +12,7 @@ from .capture import (
 
 CALIBRATION = 0.5
 SILENCE = 0.8
-VALIDATION_SILENCE = 1.0
+DICTATION_SILENCE = 1.0
 MAX_SECONDS = SECONDS
 MARGINS = (600, 800, 1000, 1200)
 REFERENCE_MS = MAX_SECONDS * 1000
@@ -133,7 +133,7 @@ def _clip(audio, rate, start, end, cancel):
 def capture_auto(cancel: Event, progress: Callable[[float, str], None], *,
                  silence: float = SILENCE) -> Endpoint:
     """Mide el tiempo de audio hasta decidir, sin contar apertura, cierre ni dictado."""
-    if silence not in (SILENCE, VALIDATION_SILENCE):
+    if silence not in (SILENCE, DICTATION_SILENCE):
         raise ValueError("Margen de pausa en vivo desconocido.")
     detector = _Detector(cancel, progress, silence)
     audio, rate = _capture(cancel, None, detector.update)

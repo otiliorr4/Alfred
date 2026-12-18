@@ -17,7 +17,8 @@ from alfred.logging_config import origin
 from alfred.model import ModelError
 from alfred.text import visible
 from alfred.voice.atajos import match
-from alfred.voice.capture import CaptureCancelled, CaptureError
+from alfred.voice.capture import SECONDS, CaptureCancelled, CaptureError
+from alfred.voice.final_frase import DICTATION_SILENCE
 from alfred.voice.reconocer import load, take
 from alfred.voice.sesion import Sesion, TextoInvalido, local_label, validated
 
@@ -93,7 +94,7 @@ class Conversacion:
         self.mic.pack(fill="x")
         self.state = label(panel, "Preparando Whisper…", PAPER, 13, True)
         self.state.pack(fill="x")
-        self.progress = ttk.Progressbar(panel, maximum=6)
+        self.progress = ttk.Progressbar(panel, maximum=SECONDS)
         self.progress.pack(fill="x", pady=(5, 0))
 
         row = tk.Frame(page, bg=BG)
@@ -102,9 +103,17 @@ class Conversacion:
         self.rec.pack(side="left")
         self.stop = button(row, "Cancelar   ·   Esc", self.cancel, PAPER, RED)
         self.stop.pack(side="left", padx=8)
-        self.times = label(row, "Audio local   ·   6 segundos", MUTED, 10)
+        self.fixed = tk.BooleanVar(root, False)
+        self.fixed_option = tk.Checkbutton(
+            row, text=f"Grabación fija · {SECONDS} s", variable=self.fixed, cursor="hand2",
+            bg=BG, fg=NAVY, activebackground=BG, activeforeground=GREEN, selectcolor=PAPER,
+            font=("Segoe UI", 10), bd=0, highlightthickness=0)
+        self.fixed_option.pack(side="right")
+        row = tk.Frame(page, bg=BG)
+        row.pack(fill="x")
+        label(row, "Revisa o escribe tu mensaje", INK, 11, True).pack(side="left")
+        self.times = label(row, "", MUTED, 9)
         self.times.pack(side="right")
-        label(page, "Revisa o escribe tu mensaje", INK, 11, True).pack(fill="x")
         self.draft = tk.Text(page, height=2, width=59, pady=7, padx=10, relief="flat", bg=PAPER,
                              fg=INK, font=("Segoe UI", 12), wrap="word", undo=False, exportselection=False)
         self.draft.pack(fill="x", pady=5)
@@ -200,6 +209,8 @@ class Conversacion:
         editor.focus_set()
 
     def welcome(self):
+        self.append("Local", f"F8 espera {DICTATION_SILENCE:g} s de pausa para cerrar. Si necesitas pausas "
+                    f"más largas, marca «Grabación fija». El máximo es de {SECONDS} s en ambos modos.")
         self.append("Local", "Prueba la voz con F9. Marca «Leer hora, estado y disco» para escuchar esas "
                     "respuestas al hacer una consulta local. Con Esc puedes detener la voz.")
         self.append("Local", "El micrófono solo se abre al grabar. Sesión temporal sin recuerdos del perfil. "
@@ -257,6 +268,7 @@ class Conversacion:
             leyenda = "Probar voz   ·   F9"
         self.leer.configure(text=leyenda, state="normal" if libre and self.ultimo else "disabled")
         self.opcion.configure(state="normal" if libre else "disabled")
+        self.fixed_option.configure(state="normal" if libre else "disabled")
         self.stop.configure(text="Detener voz   ·   Esc" if self.mode == "speech" else "Cancelar   ·   Esc")
 
     def begin(self, mode, operation):
@@ -288,8 +300,10 @@ class Conversacion:
             return
         self.state.configure(text="Abriendo el micrófono…")
         self.mic.configure(text="●  PREPARANDO ENTRADA", fg=GOLD)
+        self.times.configure(text="")
         hints = self.hotwords or None
-        self.begin("capture", lambda token, emit: self.record(self.engine, token, emit, hotwords=hints))
+        fixed = self.fixed.get()
+        self.begin("capture", lambda token, emit: self.record(self.engine, token, emit, hotwords=hints, fixed=fixed))
 
     def send(self, channel):
         if self.token or self.closing:
@@ -390,11 +404,12 @@ class Conversacion:
             return
 
         if key == "progress":
-            sec, level = value
+            sec, phase = value
             self.mic.configure(text="●  GRABANDO", fg=GOLD)
             self.progress.configure(value=sec)
-            status = "Guarda silencio" if sec < 1.5 else "Habla ahora"
-            self.state.configure(text=f"{status}   ·   {max(0,6-sec):.1f} s")
+            status = {"fondo": "Guarda silencio", "espera": "Habla ahora",
+                      "voz": "Escuchando", "pausa": "Pausa"}[phase]
+            self.state.configure(text=f"{status}   ·   {sec:.1f} / {SECONDS} s")
             return
         if key == "transcribing":
             self.mic.configure(text="●  MICRÓFONO CERRADO", fg=MINT)
@@ -428,8 +443,11 @@ class Conversacion:
             self.state.configure(text="Listo para grabar o escribir")
         elif mode == "capture":
             self.set_draft(value.text)
-            self.state.configure(text="Revisa el texto antes de continuar")
-            self.times.configure(text=f"Recorte {value.seconds:.2f} s   ·   Cálculo {value.latency:.2f} s")
+            self.state.configure(text="Límite de grabación. Revisa si falta el final." if value.at_limit
+                                 else "Revisa el texto antes de continuar")
+            timing = (f"Escucha {value.listening:.2f} s" if value.listening is not None
+                      else f"Recorte {value.seconds:.2f} s")
+            self.times.configure(text=f"{timing}   ·   Cálculo {value.latency:.2f} s")
             self.draft.focus_set()
         else:
             self.append("Local" if mode == "local" else "Alfred", value)
@@ -492,7 +510,7 @@ class Conversacion:
         self.log.configure(state="normal")
         self.log.delete("1.0", "end")
         self.log.configure(state="disabled")
-        self.times.configure(text="Audio local   ·   6 segundos")
+        self.times.configure(text="")
         self.state.configure(text="Sesión nueva")
         self.welcome()
 

@@ -3,9 +3,10 @@ import os
 from pathlib import Path
 from threading import Event
 from time import perf_counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from alfred.voice.capture import MODEL_RATE, SECONDS, CaptureCancelled, CaptureError, capture
+from alfred.voice.capture import FPS, MODEL_RATE, REFERENCE, SECONDS, CaptureCancelled, CaptureError, NoActivity, capture
+from alfred.voice.final_frase import DICTATION_SILENCE, capture_auto
 from alfred.voice.modelo import verify, WHISPER_FILES
 
 
@@ -32,6 +33,8 @@ class Result:
     text: str
     seconds: float
     latency: float
+    listening: float | None = None
+    at_limit: bool = False
 
 
 def recognize(model, audio, cancel: Event, *, beam_size=3, hotwords=None) -> Result:
@@ -61,9 +64,23 @@ def recognize(model, audio, cancel: Event, *, beam_size=3, hotwords=None) -> Res
     return Result(text, len(audio) / MODEL_RATE, perf_counter() - started)
 
 
-def take(model, cancel: Event, notify, *, hotwords=None) -> Result:
-    audio = capture(cancel, lambda sec, db: notify("progress", (sec, db)))
+def take(model, cancel: Event, notify, *, hotwords=None, fixed=False) -> Result:
+    """F8. La entrada se cierra antes de transcribir y nunca se reabre sola."""
+    def progress(sec, phase):
+        notify("progress", (sec, phase))
+
     if cancel.is_set():
         raise CaptureCancelled
+    if fixed:
+        audio = capture(cancel, lambda sec, _: progress(sec, "fondo" if sec < REFERENCE / FPS else "espera"))
+        listening, at_limit = SECONDS, False
+    else:
+        end = capture_auto(cancel, progress, silence=DICTATION_SILENCE)
+        audio, listening, at_limit = end.audio, end.seconds, end.reason == "límite"
+    if cancel.is_set():
+        raise CaptureCancelled
+    if audio is None:
+        raise NoActivity("No detecté voz sostenida. Espera «Habla ahora» y prueba más cerca del micrófono.")
     notify("transcribing", len(audio) / MODEL_RATE)
-    return recognize(model, audio, cancel, hotwords=hotwords)
+    result = recognize(model, audio, cancel, hotwords=hotwords)
+    return replace(result, listening=listening, at_limit=at_limit)

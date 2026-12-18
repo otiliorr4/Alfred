@@ -85,8 +85,8 @@ class OfflineTests(unittest.TestCase):
     def test_no_inference_after_failed_or_cancelled_recording(self):
         with patch("alfred.voice.reconocer.capture", side_effect=stt.CaptureError("Silencio")):
             with self.assertRaises(stt.CaptureError):
-                stt.take(self.model, self.cancel, Mock())
+                stt.take(self.model, self.cancel, Mock(), fixed=True)
         with patch("alfred.voice.reconocer.capture", return_value=self.audio):
             with self.assertRaises(stt.CaptureCancelled):
-                stt.take(self.model, self.cancel, lambda *_: self.cancel.set())
+                stt.take(self.model, self.cancel, lambda *_: self.cancel.set(), fixed=True)
         self.model.transcribe.assert_not_called()
