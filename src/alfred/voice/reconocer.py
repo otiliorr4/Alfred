@@ -61,9 +61,9 @@ def recognize(model, audio, cancel: Event, *, beam_size=3, hotwords=None) -> Res
     return Result(text, len(audio) / MODEL_RATE, perf_counter() - started)
 
 
-def take(model, cancel: Event, notify) -> Result:
+def take(model, cancel: Event, notify, *, hotwords=None) -> Result:
     audio = capture(cancel, lambda sec, db: notify("progress", (sec, db)))
     if cancel.is_set():
         raise CaptureCancelled
     notify("transcribing", len(audio) / MODEL_RATE)
-    return recognize(model, audio, cancel)
+    return recognize(model, audio, cancel, hotwords=hotwords)

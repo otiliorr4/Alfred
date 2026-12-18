@@ -6,7 +6,9 @@ from queue import Empty, SimpleQueue
 from threading import Event, Thread
 from time import monotonic
 
-from alfred.voice.modelo import WHISPER
+from alfred.config import data_folder
+from alfred.voice import glosario
+from alfred.voice.modelo import whisper
 from alfred.voice.lectura import DEMO, chat, fragmentos, local
 from alfred.voice.serena import Serena
 from alfred.interface import ALWAYS
@@ -37,11 +39,27 @@ def button(parent, value, func, background=PAPER, color=GREEN):
                      font=("Segoe UI", 10, "bold"), padx=14, pady=8, cursor="hand2")
 
 
+def load_engine(model):
+    folder, files, _ = whisper(model)
+    return load(folder, files)
+
+
 class Conversacion:
     section = "VOZ LOCAL"
 
-    def __init__(self, root, session=None, loader=load, record=take, voz=None):
+    def __init__(self, root, session=None, loader=load_engine, record=take, voz=None,
+                 *, model="small", glossary_path=None):
         self.root, self.session, self.record = root, session or Sesion(), record
+        self.model = model
+        self.glossary_path = glossary_path if model == "small" else None
+        self.hotwords = glosario.DEFAULT if model == "small" else ""
+        invalid = False
+        if self.glossary_path is not None:
+            try:
+                self.hotwords = glosario.read(self.glossary_path)
+            except (ValueError, OSError):
+                invalid = True
+                self.hotwords = ""
         self.voz = voz if voz is not None else Serena()
         self.pregunta = ""
         self.ultimo = fragmentos(DEMO)
@@ -62,9 +80,12 @@ class Conversacion:
         head = tk.Frame(page, bg=BG)
         head.pack(fill="x", pady=(0, 9))
         label(head, "Alfred", INK, 19, True).pack(side="left")
-        label(head, self.section, GREEN, 10, True).pack(side="left", padx=10)
+        label(head, f"{self.section}  ·  {model.upper()}", GREEN, 10, True).pack(side="left", padx=10)
         self.reset = button(head, "Nueva sesión", self.restart)
         self.reset.pack(side="right")
+        self.glossary = button(head, "Glosario", self.edit_glossary)
+        if self.glossary_path is not None:
+            self.glossary.pack(side="right", padx=8)
 
         panel = tk.Frame(page, bg=NAVY, padx=16, pady=10)
         panel.pack(fill="x")
@@ -125,11 +146,54 @@ class Conversacion:
         self.footer = label(page, "Voz local   ·   El chat se lee solo a petición   ·   Enviar a OpenAI puede generar costes", MUTED, 9)
         self.footer.pack(fill="x", pady=(7, 0))
         self.welcome()
+        if invalid:
+            self.append("Aviso", "No pude leer el glosario. Dictado sin pistas. Revisa «Glosario».")
         root.update_idletasks()
         root.minsize(root.winfo_reqwidth(), min(root.winfo_reqheight(), int(root.winfo_screenheight()*.8)))
         self.hint.configure(wraplength=self.draft.winfo_reqwidth()-10)
-        self.begin("load", lambda token, emit: loader(WHISPER))
+        self.begin("load", lambda token, emit: loader(model))
         root.after(40, self.poll)
+
+    def edit_glossary(self):
+        if self.glossary_path is None or self.token or self.closing:
+            return
+        dialog = tk.Toplevel(self.root, bg=BG, padx=16, pady=14)
+        dialog.title("Alfred   ·   Glosario de Small")
+        dialog.transient(self.root)
+        label(dialog, "Vocabulario del dictado", GREEN, 14, True).pack(fill="x")
+        label(dialog, "Separa términos con comas o saltos de línea. Vacío desactiva las pistas.\n"
+              "Se guarda en texto local para todas las sesiones. Evita datos privados.", MUTED, 10).pack(fill="x")
+        editor = tk.Text(dialog, width=55, height=5, wrap="word", font=("Segoe UI", 11),
+                         exportselection=False, undo=False)
+        editor.pack(fill="x", pady=8)
+        editor.insert("1.0", self.hotwords)
+        status = label(dialog, "Máximo 24 términos y 240 caracteres.", MUTED, 10, wraplength=455)
+        status.pack(fill="x")
+
+        def reset():
+            editor.delete("1.0", "end")
+            editor.insert("1.0", glosario.DEFAULT)
+
+        def apply():
+            try:
+                self.hotwords = glosario.save(self.glossary_path, editor.get("1.0", "end-1c"))
+            except ValueError as exc:
+                status.configure(text=str(exc), fg=RED)
+                return
+            except OSError:
+                status.configure(text="No pude guardar. Se conservan los ajustes anteriores.", fg=RED)
+                return
+            dialog.destroy()
+            self.controls()
+
+        row = tk.Frame(dialog, bg=BG)
+        row.pack(fill="x", pady=(8, 0))
+        button(row, "Predeterminado", reset).pack(side="left")
+        button(row, "Guardar", apply, GREEN, PAPER).pack(side="right")
+        button(row, "Cancelar", dialog.destroy).pack(side="right", padx=6)
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+        dialog.grab_set()
+        editor.focus_set()
 
     def welcome(self):
         self.append("Local", "Prueba la voz con F9. Marca «Leer hora, estado y disco» para escuchar esas "
@@ -182,6 +246,8 @@ class Conversacion:
             control.configure(state="normal" if allow else "disabled")
 
         libre = not busy
+        self.glossary.configure(text="Glosario" if self.hotwords else "Sin glosario",
+                                state="normal" if libre else "disabled")
         leyenda = "Escuchar   ·   F9" if self.ultimo else "Solo en pantalla"
         if self.ultimo == (DEMO,):
             leyenda = "Probar voz   ·   F9"
@@ -218,7 +284,8 @@ class Conversacion:
             return
         self.state.configure(text="Abriendo el micrófono…")
         self.mic.configure(text="●  PREPARANDO ENTRADA", fg=GOLD)
-        self.begin("capture", lambda token, emit: self.record(self.engine, token, emit))
+        hints = self.hotwords or None
+        self.begin("capture", lambda token, emit: self.record(self.engine, token, emit, hotwords=hints))
 
     def send(self, channel):
         if self.token or self.closing:
@@ -435,9 +502,9 @@ class Conversacion:
         self.root.after(1800, self.root.destroy)
 
 
-def iniciar():
+def iniciar(model="small"):
     ventana = tk.Tk()
-    app = Conversacion(ventana)
+    app = Conversacion(ventana, model=model, glossary_path=data_folder() / "glosario.txt")
     try:
         ventana.mainloop()
     finally:
