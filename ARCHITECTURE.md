@@ -67,6 +67,8 @@ Las órdenes directas de memoria se reconocen con `memory_request` tanto en la v
 
 `src/practica10.py` abre una ventana independiente. `voice/final_frase.py` observa el prefijo ya recibido por `capture._record` fuera del callback de audio. Evalúa tramas de 20 ms antes de recortar. El cierre por pausa se solicita solo tras actividad. En ausencia de observador se conserva la captura fija. El trabajador de `voice/ensayo.py` espera a que se cierre la entrada antes de transcribir. Tk descarta resultados cancelados, recoge la valoración y permite copiar las métricas sin texto. Véase [Práctica 10](docs/PRACTICA10.md).
 
+`src/practica10b.py` comparte la ventana de la 10, pero graba seis segundos fijos. `capture_margins` recorre las tramas una vez y guarda la primera decisión de cada margen. La referencia usa la última actividad disponible. Los recortes con los mismos bordes comparten un único array. `voice/pausas.py` reutiliza su transcripción únicamente dentro de esa toma. La actividad posterior se calcula a partir de la señal, independientemente del texto.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.

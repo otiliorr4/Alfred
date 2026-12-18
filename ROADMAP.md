@@ -21,7 +21,7 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 
 ### Siguientes prácticas
 
-1. [Práctica 10](docs/PRACTICA10.md) en evaluación. Medir el final de frase para reducir la espera fija de seis segundos. Comprobar cortes, negaciones y controles sin voz antes de cambiar la ventana principal.
+1. La [práctica 10](docs/PRACTICA10.md) detectó un corte con una pausa larga. Comparar cuatro márgenes en la [10B](docs/PRACTICA10.md#práctica-10b) y validar el elegido en vivo antes de cambiar la ventana principal.
 2. Medir las esperas antes de cambiar el flujo o introducir audio por partes. Afinar la expresividad de Serena.
 3. Probar la interrupción por voz y evitar que Alfred se escuche a sí mismo. Mantener las autorizaciones en pantalla.
 4. Evaluar una palabra de activación local con indicador y control del micrófono.

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Práctica 10B · En evaluación
+
+- Cinco tomas de seis segundos con cuatro cierres simulados y una referencia. Se comparan las negaciones, los finales de frase y la actividad posterior sin modificar el dictado habitual.
+
 ## Práctica 10 · En evaluación
 
 - Ventana independiente para medir el cierre por pausa. Distingue tiempo de escucha, cálculo, tiempo total y percepción de corte en seis frases y dos controles sin voz.

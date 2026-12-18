@@ -23,6 +23,8 @@ La [práctica 09](docs/PRACTICA09.md) usa Small en CPU para comparar vocabulario
 
 La [práctica 10](docs/PRACTICA10.md) mide el final de frase en ocho tomas con `python src/practica10.py`. El micrófono se abre con F8 y se cierra tras una pausa o a los seis segundos. Este experimento está separado de la conversación.
 
+La [práctica 10B](docs/PRACTICA10.md#práctica-10b) compara cuatro márgenes de pausa con las mismas cinco grabaciones de seis segundos. Inicia con `python src/practica10b.py`.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

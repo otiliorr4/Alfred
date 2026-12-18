@@ -1,5 +1,7 @@
 # Práctica 10 · ¿Cuándo terminé de hablar?
 
+Para comparar varios márgenes con la misma grabación, pasa a la [práctica 10B](#práctica-10b).
+
 La ventana de conversación graba seis segundos. Aquí medimos si podemos cerrar antes sin perder palabras. La práctica solo transcribe localmente con Small en CPU y las pistas fijas de [la práctica 09](PRACTICA09.md). No usa el glosario personal, el chat, las herramientas ni la voz de Serena.
 
 ## Probar en Windows
@@ -32,3 +34,21 @@ Tras 800 ms consecutivos bajo ese segundo umbral, solicita el cierre de la entra
 - En los controles, **filtrada** significa que Small no recibió audio. **Actividad sin texto** significa que hubo inferencia. **Texto inesperado** es un falso positivo.
 
 La pausa larga sirve para descubrir el límite. Si se corta, conserva la toma. Antes de cambiar la conversación, contrasta la espera con los cortes percibidos, las negaciones y los controles. Ocho tomas orientan el siguiente ajuste, sin establecer una tasa de fallos de uso diario.
+
+## Primera medición con voz real
+
+Con 800 ms de pausa, la mediana de escucha fue de 3.39 s en seis frases y la de tiempo total de 5.57 s. Una toma llegó al límite. La única interrupción confirmada fue la pausa larga y hubo dos valoraciones dudosas. La negación inicial se conservó en ambas frases negativas. El detector filtró los dos controles. El usuario percibió la respuesta más rápida y pidió un poco más de margen.
+
+## Práctica 10B
+
+Abre **Alfred - Practica 10B** o ejecuta `python src/practica10b.py` en el mismo entorno con Small. La entrada permanece abierta los seis segundos de cada toma. Una sola grabación permite simular cierres de 600, 800, 1000 y 1200 ms y comparar con una referencia sin cierre anticipado. Se mantienen el fondo inicial de medio segundo, las pistas de vocabulario y los márgenes de audio de la 10.
+
+1. Pulsa F8 y espera «Habla ahora». Lee cada frase una vez y guarda silencio al terminar. Las dos primeras son a ritmo natural. En las tres siguientes sigue la pausa que indica la ventana. No necesitas cronometrarte.
+2. Revisa las transcripciones y pulsa **Continuar**. Si el dictado falla, conserva el resultado. Descarta la toma si te interrumpieron o leíste otra frase. Esc cancela la operación.
+3. Al terminar las cinco tomas, pulsa **Copiar resumen**. El resumen excluye audio y transcripciones. Las frases de prueba nunca se ejecutan.
+
+Cada fila indica el instante en que se habría cerrado el micrófono. La referencia conserva el tramo desde la primera hasta la última actividad detectada. Small procesa cada recorte distinto una vez. Un asterisco marca al menos 80 ms consecutivos de sonido por encima del umbral de apertura después de la decisión. También puede ser ruido.
+
+En el resumen, **actividad posterior**, **final distinto** y **variante con h** enumeran las tomas afectadas, empezando en 1. La variante con h se registra cuando se esperaba «abras» y apareció «habrás» o «habras». Se comprueba el «no» inicial por separado, sin sustituir palabras ni cambiar acciones. Los tiempos y errores por frase siguen el orden de las tomas.
+
+Compara primero con la referencia. Si también falla, el cierre anticipado por sí solo no explica el error. Si una pausa corta deja actividad posterior y pierde el final que sí se recupera con un margen mayor, conviene probar ese margen en vivo. Estos tiempos simulados no miden la espera real de la interfaz ni garantizan que 1000 ms sean suficientes.
