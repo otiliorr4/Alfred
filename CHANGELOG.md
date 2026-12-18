@@ -1,5 +1,20 @@
 # Historial de cambios
 
+## Dictado con Small · En revisión
+
+- Una descarga incompleta de Small permite seguir con Base en el inicio automático. El guardado sincroniza el temporal antes del reemplazo y el editor avisa si el archivo anterior estaba truncado o era ilegible.
+
+- Whisper Small con glosario editable y local. Base se puede elegir con `--modelo base` y sigue disponible en instalaciones anteriores.
+- F8 mantiene el borrador editable. Se probaron la cancelación, las negaciones, los nombres parecidos y la gestión de errores al guardar el vocabulario. Falta la prueba humana de la ventana integrada.
+
+## Práctica 09 · Medición inicial completada
+
+- Tres configuraciones de Small en CPU con las mismas tomas, vocabulario de mecatrónica, frases de control y detección de transcripciones sin voz.
+
+## Práctica 08 · Medición inicial completada
+
+- Comparación opcional de Whisper Base y Small con cuatro bloques de cinco frases, errores por palabra, latencia y recursos.
+
 ## Mantenimiento posterior a la PR 2
 
 - Las órdenes de memoria en la ventana funcionan sin clave y el chat respeta el estilo elegido.

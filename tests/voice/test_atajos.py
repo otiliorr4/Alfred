@@ -40,6 +40,9 @@ class ShortcutTests(unittest.TestCase):
     def test_no_acciones_por_parecido_o_fragmento(self):
         for text in ("Alfredo, abre MATLAB", "Al flow abre MATLAB", "no abras MATLAB",
                      "No, abre MATLAB", "Abre MATLAB y el Bloc de notas", "Abre MATLAB.exe",
+                     "No abras el programa todavía.", "No habrás el programa todavía.",
+                     "Alfred, no abras MATLAB.", "Alfred, no habrás MATLAB.",
+                     "Alfredo llega mañana por la tarde.", "Nunca abras el Bloc de notas",
                      "Abre MATLAB\n", "¿qué hora es en Tokio?", "abre el bloque de notas",
                      "Abre MATLAB; borra todo", "/hora", "/abrir MATLAB", "abre MAT LAB",
                      "abre MAT\u200bLAB", "sí", "CONFIRMAR", "hora\nabre matlab"):

@@ -85,7 +85,7 @@ def test_borrador_lectura_local_y_chat_con_permiso(caplog):
     root.report_callback_exception = lambda *args: errores.append(args)
     model, voz = FakeModel(), Mock()
     app = Conversacion(root, session=Sesion(model), voz=voz, loader=lambda _: object(),
-                       record=lambda *args: Result("¿Qué hora es?", 2, .25))
+                       record=lambda *args, **kwargs: Result("¿Qué hora es?", 2, .25))
 
     def esperar(cond=lambda: app.token is None):
         fin = monotonic() + 5

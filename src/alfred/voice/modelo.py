@@ -4,12 +4,14 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
-from .hashes import SERENA_FILES, WHISPER_FILES
+from .hashes import SERENA_FILES, SMALL_FILES, WHISPER_FILES
 
 MODELS = Path(__file__).resolve().parents[3] / "models"
 WHISPER = MODELS / "whisper-base"
+SMALL = MODELS / "whisper-small"
 SERENA = MODELS / "supertonic-3"
 WHISPER_URL = "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/"
+SMALL_URL = "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/"
 SERENA_URL = "https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/aafc6e32416a594460b32413efc49d7fe4ce6d46/"
 
 
@@ -49,9 +51,26 @@ def install(folder, files, base):
             path.unlink(missing_ok=True)
 
 
-def prepare(download=False):
+def whisper(model):
+    if model == "small":
+        return SMALL, SMALL_FILES, SMALL_URL
+    if model == "base":
+        return WHISPER, WHISPER_FILES, WHISPER_URL
+    raise ValueError("Modelo de dictado desconocido.")
+
+
+def default_model():
+    # La descarga crea la carpeta antes de terminar. La carga verifica después
+    # tamaño y SHA-256 del modelo elegido, fuera del hilo de la interfaz.
+    if not all((SMALL / name).is_file() for name in SMALL_FILES):
+        if all((WHISPER / name).is_file() for name in WHISPER_FILES):
+            return "base"
+    return "small"
+
+
+def prepare(download=False, model="small"):
     ok = True
-    for folder, files, url in ((WHISPER, WHISPER_FILES, WHISPER_URL), (SERENA, SERENA_FILES, SERENA_URL)):
+    for folder, files, url in (whisper(model), (SERENA, SERENA_FILES, SERENA_URL)):
         if download:
             install(folder, files, url)
         valid = verify(folder, files)

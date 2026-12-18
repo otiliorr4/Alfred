@@ -39,6 +39,7 @@ def test_descarga_incorrecta_no_sustituye_ni_deja_temporales(tmp_path, monkeypat
 
 
 def test_verificar_sin_modelos_no_inicia_la_descarga(tmp_path, monkeypatch):
+    monkeypatch.setattr(modelo, "SMALL", tmp_path / "small")
     monkeypatch.setattr(modelo, "WHISPER", tmp_path / "stt")
     monkeypatch.setattr(modelo, "SERENA", tmp_path / "tts")
     download = Mock(side_effect=AssertionError)
@@ -46,3 +47,54 @@ def test_verificar_sin_modelos_no_inicia_la_descarga(tmp_path, monkeypatch):
     assert not modelo.prepare()
     download.assert_not_called()
     assert not list(tmp_path.iterdir())
+
+
+def test_instalacion_anterior_y_modelo_preferido(tmp_path, monkeypatch):
+    monkeypatch.setattr(modelo, "SMALL", tmp_path / "small")
+    monkeypatch.setattr(modelo, "WHISPER", tmp_path / "base")
+    assert modelo.default_model() == "small"
+    modelo.WHISPER.mkdir()
+    for name in modelo.WHISPER_FILES:
+        (modelo.WHISPER / name).touch()
+    assert modelo.default_model() == "base"
+    modelo.SMALL.mkdir()
+    assert modelo.default_model() == "base"
+    for name in modelo.SMALL_FILES:
+        (modelo.SMALL / name).touch()
+    # Un modelo completo pero dañado debe fallar la verificación, sin ocultarlo.
+    assert modelo.default_model() == "small"
+    assert not modelo.verify(modelo.SMALL, modelo.SMALL_FILES)
+    for name in modelo.SMALL_FILES:
+        (modelo.SMALL / name).unlink()
+        assert modelo.default_model() == "base"
+        (modelo.SMALL / name).touch()
+    with pytest.raises(ValueError):
+        modelo.whisper("../otro")
+
+
+def test_descarga_interrumpida_conserva_base(tmp_path, monkeypatch):
+    monkeypatch.setattr(modelo, "SMALL", tmp_path / "small")
+    monkeypatch.setattr(modelo, "WHISPER", tmp_path / "base")
+    monkeypatch.setattr(modelo, "WHISPER_FILES", {"model.bin": (3, sha256(b"abc").hexdigest())})
+    modelo.WHISPER.mkdir()
+    (modelo.WHISPER / "model.bin").write_bytes(b"abc")
+    download = Mock(side_effect=OSError)
+    monkeypatch.setattr(modelo, "urlopen", download)
+    with pytest.raises(OSError):
+        modelo.prepare(download=True)
+    assert modelo.SMALL.is_dir()
+    assert modelo.default_model() == "base"
+    assert modelo.verify(*modelo.whisper("base")[:2])
+    assert download.call_count == 1
+
+
+@pytest.mark.parametrize("name", ["base", "small"])
+def test_descarga_solo_eleccion_y_serena(name, monkeypatch):
+    install = Mock()
+    monkeypatch.setattr(modelo, "install", install)
+    monkeypatch.setattr(modelo, "verify", Mock(return_value=True))
+    assert modelo.prepare(True, name)
+    expected = ((modelo.SMALL, modelo.SMALL_FILES, modelo.SMALL_URL) if name == "small"
+                else (modelo.WHISPER, modelo.WHISPER_FILES, modelo.WHISPER_URL))
+    assert [call.args for call in install.call_args_list] == [
+        expected, (modelo.SERENA, modelo.SERENA_FILES, modelo.SERENA_URL)]

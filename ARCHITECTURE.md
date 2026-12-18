@@ -54,8 +54,16 @@ F8 → capture → reconocer (Whisper) → borrador editable ← teclado
 - El parámetro opcional `stop` de `Assistant.submit` conserva la cancelación previa al envío. El hilo de consulta vuelve a comprobarla antes de invocar al proveedor.
 - El chat nunca activa lectura automática. El botón local permite escuchar resultados reconocidos de hora, estado y disco si se habilita la casilla. F9 reproduce el último texto permitido, sin volver a consultar. La entrada y la salida se excluyen mutuamente.
 - [Modelo y preparación](src/alfred/voice/modelo.py) separa las descargas explícitas de la inferencia local. El comparador de dictado es una herramienta de prueba que no interviene al conversar.
+- La entrada elige un único Whisper al arrancar. Small emplea el ajuste Glosario de la práctica 09. Base conserva el dictado sin pistas. La selección explícita tiene prioridad. Sin selección explícita se usa Base si faltan archivos de Small y están presentes todos los de Base. La carga verifica el modelo escogido.
+- [Glosario](src/alfred/voice/glosario.py) valida las pistas y sustituye el archivo local al guardar. Es una preferencia de la cuenta de Windows separada del historial y la memoria. Tk toma una copia del texto al pulsar F8 y la pasa a `recognize` como `hotwords`. No se añaden herramientas, correcciones de texto ni permisos. El borrador sí puede incluir términos sugeridos.
 
 Las órdenes directas de memoria se reconocen con `memory_request` tanto en la ventana como en el núcleo. La ventana las deriva a `Assistant.submit` por el canal local, sin preparar el proveedor. La autorización para compartir el dato es independiente de la autorización de envío del chat. El agente aplica el estilo al preparar el primer envío sin perder las instrucciones de la interfaz.
+
+## Medición de dictado
+
+`src/practica08.py` reutiliza la captura y el reconocimiento sin crear una sesión de Alfred. `voice/medicion.py` evalúa por turnos ambos modelos sobre los mismos recortes en memoria. Una toma válida que no genera texto cuenta como omisión. Una falla de captura admite repetir la toma. Los resultados agregados solo se copian por decisión de la persona.
+
+`src/practica09.py` especializa esa ventana. `voice/ajustes.py` carga Small una vez por bloque con actividad y rota tres configuraciones sobre cada toma. Los controles sin voz admiten `NoActivity` como resultado filtrado. Una señal nula sigue siendo un error. El glosario y el ancho de búsqueda se pasan por llamada, sin estado global que afecte al dictado normal.
 
 ## Recorrido de un turno
 
