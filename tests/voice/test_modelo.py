@@ -54,11 +54,38 @@ def test_instalacion_anterior_y_modelo_preferido(tmp_path, monkeypatch):
     monkeypatch.setattr(modelo, "WHISPER", tmp_path / "base")
     assert modelo.default_model() == "small"
     modelo.WHISPER.mkdir()
+    for name in modelo.WHISPER_FILES:
+        (modelo.WHISPER / name).touch()
     assert modelo.default_model() == "base"
     modelo.SMALL.mkdir()
+    assert modelo.default_model() == "base"
+    for name in modelo.SMALL_FILES:
+        (modelo.SMALL / name).touch()
+    # Un modelo completo pero dañado debe fallar la verificación, sin ocultarlo.
     assert modelo.default_model() == "small"
+    assert not modelo.verify(modelo.SMALL, modelo.SMALL_FILES)
+    for name in modelo.SMALL_FILES:
+        (modelo.SMALL / name).unlink()
+        assert modelo.default_model() == "base"
+        (modelo.SMALL / name).touch()
     with pytest.raises(ValueError):
         modelo.whisper("../otro")
+
+
+def test_descarga_interrumpida_conserva_base(tmp_path, monkeypatch):
+    monkeypatch.setattr(modelo, "SMALL", tmp_path / "small")
+    monkeypatch.setattr(modelo, "WHISPER", tmp_path / "base")
+    monkeypatch.setattr(modelo, "WHISPER_FILES", {"model.bin": (3, sha256(b"abc").hexdigest())})
+    modelo.WHISPER.mkdir()
+    (modelo.WHISPER / "model.bin").write_bytes(b"abc")
+    download = Mock(side_effect=OSError)
+    monkeypatch.setattr(modelo, "urlopen", download)
+    with pytest.raises(OSError):
+        modelo.prepare(download=True)
+    assert modelo.SMALL.is_dir()
+    assert modelo.default_model() == "base"
+    assert modelo.verify(*modelo.whisper("base")[:2])
+    assert download.call_count == 1
 
 
 @pytest.mark.parametrize("name", ["base", "small"])

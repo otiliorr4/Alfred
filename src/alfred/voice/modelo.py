@@ -60,8 +60,12 @@ def whisper(model):
 
 
 def default_model():
-    # Instalaciones de voz anteriores a Small. Un Small dañado debe dar aviso.
-    return "base" if not SMALL.exists() and WHISPER.is_dir() else "small"
+    # La descarga crea la carpeta antes de terminar. La carga verifica después
+    # tamaño y SHA-256 del modelo elegido, fuera del hilo de la interfaz.
+    if not all((SMALL / name).is_file() for name in SMALL_FILES):
+        if all((WHISPER / name).is_file() for name in WHISPER_FILES):
+            return "base"
+    return "small"
 
 
 def prepare(download=False, model="small"):

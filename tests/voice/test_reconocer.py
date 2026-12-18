@@ -1,5 +1,6 @@
 """Pruebas sin claves, red, micrófono, modelo ni ventanas."""
 import unittest
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -22,6 +23,20 @@ class OfflineTests(unittest.TestCase):
         self.cancel = Event()
         self.model = Mock()
         self.audio = np.ones(16_000, dtype=np.float32)
+
+    def test_carga_offline_cpu_int8_cuatro_hilos(self):
+        constructor = Mock()
+        fake = SimpleNamespace(WhisperModel=constructor)
+        with (patch.dict(sys.modules, {"faster_whisper": fake}),
+              patch.dict(stt.os.environ, {}), patch.object(stt, "verify", return_value=True) as check):
+            folder, files = Path("small"), {"pesos": (1, "hash")}
+            self.assertIs(stt.load(folder, files), constructor.return_value)
+            check.assert_called_once_with(folder, files)
+            constructor.assert_called_once_with(
+                str(folder.resolve()), local_files_only=True, device="cpu", compute_type="int8",
+                cpu_threads=4, num_workers=1,
+            )
+            self.assertEqual(stt.os.environ["HF_HUB_OFFLINE"], "1")
 
     def test_local_model_missing_or_changed(self):
         with TemporaryDirectory() as folder:
