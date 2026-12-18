@@ -1,11 +1,16 @@
 # Historial de cambios
 
-## Dictado con Small · En revisión
+## Práctica 10 · En evaluación
+
+- Ventana independiente para medir el cierre por pausa. Distingue tiempo de escucha, cálculo, tiempo total y percepción de corte en seis frases y dos controles sin voz.
+- La conversación conserva la toma fija de seis segundos.
+
+## Dictado con Small · PR 6 integrada
 
 - Una descarga incompleta de Small permite seguir con Base en el inicio automático. El guardado sincroniza el temporal antes del reemplazo y el editor avisa si el archivo anterior estaba truncado o era ilegible.
 
 - Whisper Small con glosario editable y local. Base se puede elegir con `--modelo base` y sigue disponible en instalaciones anteriores.
-- F8 mantiene el borrador editable. Se probaron la cancelación, las negaciones, los nombres parecidos y la gestión de errores al guardar el vocabulario. Falta la prueba humana de la ventana integrada.
+- F8 mantiene el borrador editable. Se probaron la cancelación, las negaciones, los nombres parecidos y la gestión de errores al guardar el vocabulario. La prueba personal de la ventana integrada se completó con Small y Base.
 
 ## Práctica 09 · Medición inicial completada
 

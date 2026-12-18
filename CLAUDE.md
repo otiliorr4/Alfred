@@ -19,9 +19,13 @@ Esa guía es la fuente común con Codex: escribe allí lo que deban saber ambos.
 
 Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que el modelo las cumpla lo muestran `evals/` y el uso real.
 
+## Práctica 10
+
+Lee [la guía](docs/PRACTICA10.md). Revisa el cierre de `capture._record` con y sin detector, la llegada de audio en bloques irregulares y Esc durante captura o inferencia. Distingue la decisión de cierre por muestras, el tiempo de pared y el corte percibido. Comprueba que el resumen no exporte transcripciones. Usa los dobles de `tests/voice/test_final_frase.py`, `test_ensayo.py` y `test_practica10.py`.
+
 ## Integración del dictado
 
-Compara toda la rama con `origin/main` para incluir las prácticas 08 y 09. Sigue `src/voz.py` hasta F8 y el borrador. Verifica la selección de pesos, el modo Base, el archivo de preferencias, la cancelación y las negaciones. Consulta [VOZ.md](docs/VOZ.md), `tests/voice/test_dictado.py` y `tests/voice/test_glosario.py`. Mantén las pruebas aisladas de credenciales, dispositivos, red y del glosario real.
+La PR 6 integró el dictado con Small. Sigue `src/voz.py` hasta F8 y el borrador. Verifica la selección de pesos, el modo Base, el archivo de preferencias, la cancelación y las negaciones. Consulta [VOZ.md](docs/VOZ.md), `tests/voice/test_dictado.py` y `tests/voice/test_glosario.py`. Mantén las pruebas aisladas de credenciales, dispositivos, red y del glosario real.
 
 ## Práctica 09
 

@@ -11,17 +11,17 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 - [x] Interrupción con Esc y pruebas de regresión. El cambio a audífonos Bluetooth funcionó en el prototipo.
 - [x] Revisión independiente y seis [comprobaciones manuales](docs/VOZ.md) de la versión integrada. Se observaron errores ocasionales al transcribir algunas frases.
 
-### Dictado en revisión
+### Dictado con Small integrado en la PR 6
 
 - [x] [Práctica 08](docs/PRACTICA08.md). Comparar Base y Small en cuatro bloques con voz real.
 - [x] [Práctica 09](docs/PRACTICA09.md). Medir pistas de vocabulario, latencia y controles sin voz.
 - [x] Integrar Small con glosario editable y mantener Base opcional. Probar con audio sintético y dobles.
 - [x] Revisión independiente del dictado y correcciones de instalación y guardado.
-- [ ] Validación de la ventana integrada con voz real, frases nuevas y negaciones.
+- [x] Validación de la ventana integrada con voz real, frases nuevas, negaciones, glosario y alternativa Base.
 
 ### Siguientes prácticas
 
-1. Práctica 10. Medir el final de frase para reducir la espera fija de seis segundos sin recortar pausas o sílabas.
+1. [Práctica 10](docs/PRACTICA10.md) en evaluación. Medir el final de frase para reducir la espera fija de seis segundos. Comprobar cortes, negaciones y controles sin voz antes de cambiar la ventana principal.
 2. Medir las esperas antes de cambiar el flujo o introducir audio por partes. Afinar la expresividad de Serena.
 3. Probar la interrupción por voz y evitar que Alfred se escuche a sí mismo. Mantener las autorizaciones en pantalla.
 4. Evaluar una palabra de activación local con indicador y control del micrófono.

@@ -21,6 +21,8 @@ Para comparar el dictado de Whisper Base y Small, abre la [práctica 08](docs/PR
 
 La [práctica 09](docs/PRACTICA09.md) usa Small en CPU para comparar vocabulario técnico, tiempo de respuesta y falsos positivos con silencio y teclado. Se ejecuta localmente con `python src/practica09.py`.
 
+La [práctica 10](docs/PRACTICA10.md) mide el final de frase en ocho tomas con `python src/practica10.py`. El micrófono se abre con F8 y se cierra tras una pausa o a los seis segundos. Este experimento está separado de la conversación.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

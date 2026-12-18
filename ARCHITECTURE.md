@@ -65,6 +65,8 @@ Las órdenes directas de memoria se reconocen con `memory_request` tanto en la v
 
 `src/practica09.py` especializa esa ventana. `voice/ajustes.py` carga Small una vez por bloque con actividad y rota tres configuraciones sobre cada toma. Los controles sin voz admiten `NoActivity` como resultado filtrado. Una señal nula sigue siendo un error. El glosario y el ancho de búsqueda se pasan por llamada, sin estado global que afecte al dictado normal.
 
+`src/practica10.py` abre una ventana independiente. `voice/final_frase.py` observa el prefijo ya recibido por `capture._record` fuera del callback de audio. Evalúa tramas de 20 ms antes de recortar. El cierre por pausa se solicita solo tras actividad. En ausencia de observador se conserva la captura fija. El trabajador de `voice/ensayo.py` espera a que se cierre la entrada antes de transcribir. Tk descarta resultados cancelados, recoge la valoración y permite copiar las métricas sin texto. Véase [Práctica 10](docs/PRACTICA10.md).
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
