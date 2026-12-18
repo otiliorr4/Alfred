@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
 
-from alfred.voice.capture import CaptureCancelled, CaptureError, capture
+from alfred.voice.capture import CaptureCancelled, CaptureError, NoActivity, capture
 from alfred.voice.medicion import BLOCKS, MODELS_AB, compare, prepare, summary
 from alfred.voice.modelo import verify
 
@@ -16,6 +16,13 @@ GREEN, MINT, WHITE, GOLD = "#00654e", "#89ecc8", "#ffffff", "#ffdb91"
 
 
 class Practica:
+    number = "08"
+    description = "Una toma para Base y Small. Solo transcribe, sin ejecutar las frases."
+    blocks = BLOCKS
+    names = tuple(MODELS_AB)
+    report = staticmethod(summary)
+    control = None
+
     def __init__(self, root, record=capture, evaluate=compare):
         self.root, self.record, self.evaluate = root, record, evaluate
         self.block = 0
@@ -24,7 +31,7 @@ class Practica:
         self.job = None
         self.events = SimpleQueue()
         self.closed = False
-        root.title("Alfred   ·   Práctica 08")
+        root.title(f"Alfred   ·   Práctica {self.number}")
         root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<F8>", lambda e: self.grabar())
@@ -44,8 +51,8 @@ class Practica:
             w.pack(side="left", padx=(0, 6))
             return w
 
-        label(page, "Alfred    /    08    ·    Prueba de dictado", GREEN, 14, "bold")
-        label(page, "Una toma para Base y Small. Solo transcribe, sin ejecutar las frases.", MUTED, 10)
+        label(page, f"Alfred    /    {self.number}    ·    Prueba de dictado", GREEN, 14, "bold")
+        label(page, self.description, MUTED, 10)
         panel = tk.Frame(page, bg=INK, padx=15, pady=10)
         panel.pack(fill="x", pady=9)
         self.title = label(panel, "", MINT, 10, "bold")
@@ -74,31 +81,37 @@ class Practica:
         self.root.after(40, self.poll)
 
     def refresh(self, status=""):
-        name, refs = BLOCKS[self.block]
+        name, refs = self.blocks[self.block]
         count = len(self.clips)
         done = self.block in self.history
         ready = count == len(refs)
         busy = self.job is not None
-        self.title["text"] = f"BLOQUE {self.block+1} / {len(BLOCKS)}    ·    {name.upper()}"
+        self.title["text"] = f"BLOQUE {self.block+1} / {len(self.blocks)}    ·    {name.upper()}"
         if done:
             self.phrase["text"] = "Resultados del bloque"
             hint = "Copia el resumen antes de cerrar. Puedes continuar con otro bloque."
             guide = "WER mide errores por palabra. Menor es mejor. El resumen acumula los bloques terminados."
         elif ready:
-            self.phrase["text"] = "Cinco tomas listas"
+            self.phrase["text"] = f"{count} tomas listas"
             hint = "Pulsa Comparar. El micrófono está cerrado."
-            guide = "Ambos modelos recibirán las mismas tomas. El cálculo puede tardar un poco."
+            guide = "Se reutiliza cada toma. El cálculo puede tardar un poco."
         else:
             self.phrase["text"] = f"{count+1} / {len(refs)}    {refs[count]}"
             hint = "Pulsa F8 y espera a «Habla ahora»."
             guide = "Guarda silencio 1.5 s y luego lee la frase una vez a tu ritmo. Tienes 4.5 s para hablar."
+            if self.block == self.control:
+                hint = "Pulsa F8. No hables durante los seis segundos."
+                guide = "Espera 1.5 s en silencio. Sigue la consigna cuando aparezca la señal."
+        if done and self.block == self.control:
+            hint = "Copia el resumen de todos los bloques antes de cerrar."
+            guide = "Filtrada = el detector descartó la toma. Texto = Small transcribió algo sin voz."
         self.guide["text"] = guide
         self.state["text"] = status or hint
         self.bar["value"] = 0
         for b, enabled in ((self.start, not busy and not ready and not done),
                            (self.undo, not busy and count > 0),
                            (self.run, not busy and ready),
-                           (self.next, done and self.block + 1 < len(BLOCKS)),
+                           (self.next, done and self.block + 1 < len(self.blocks)),
                            (self.copy, bool(self.history) and not busy),
                            (self.stop, busy and not self.job.is_set())):
             b["state"] = "normal" if enabled else "disabled"
@@ -109,18 +122,22 @@ class Practica:
         out = self.output
         out.configure(state="normal")
         out.delete("1.0", "end")
-        refs = BLOCKS[self.block][1]
+        refs = self.blocks[self.block][1]
         if self.block in self.history:
             scores = self.history[self.block]
-            lines = summary({self.block: scores}).splitlines()
+            lines = self.report({self.block: scores}).splitlines()
             for line in lines[2:]:
                 out.insert("end", line.split(" · CPU")[0] + "\n", "head")
             for i, ref in enumerate(refs):
                 out.insert("end", f"\n{i+1}. {ref}\n", "head")
-                for name in MODELS_AB:
-                    out.insert("end", f"{name}    {scores[name].texts[i] or 'Sin texto claro'}\n")
+                for name in self.names:
+                    score = scores[name]
+                    empty = "Sin texto claro"
+                    if self.block == self.control:
+                        empty = "Filtrada antes de Small" if score.skipped[i] else "Sin texto"
+                    out.insert("end", f"{name}    {score.texts[i] or empty}\n")
         else:
-            out.insert("end", "Frases del bloque\n", "head")
+            out.insert("end", "Tomas del bloque\n", "head")
             for i, ref in enumerate(refs):
                 mark = "✓" if i < len(self.clips) else str(i+1)
                 out.insert("end", f"{mark}    {ref}\n", "head" if i == len(self.clips) else ())
@@ -134,13 +151,20 @@ class Practica:
         block, clips = self.block, tuple(self.clips)
         events, record, evaluate = self.events, self.record, self.evaluate
 
+        control = block == self.control
+
         def emit(key, value):
             events.put((token, key, value))
 
         def work():
             try:
                 if kind == "record":
-                    result = record(token, lambda sec, level: emit("progress", sec))
+                    try:
+                        result = record(token, lambda sec, level: emit("progress", sec))
+                    except NoActivity:
+                        if not control:
+                            raise
+                        result = None
                 else:
                     result = evaluate(block, clips, token, lambda s: emit("status", s))
             except CaptureCancelled:
@@ -156,27 +180,28 @@ class Practica:
         Thread(target=work, daemon=True).start()
 
     def grabar(self):
-        if not self.job and not self.closed and self.block not in self.history and len(self.clips) < len(BLOCKS[self.block][1]):
+        if (not self.job and not self.closed and self.block not in self.history
+                and len(self.clips) < len(self.blocks[self.block][1])):
             self.begin("record")
 
     def repetir(self):
         if not self.job and self.clips:
             self.clips.pop()
-            self.refresh("Repite esta frase con F8.")
+            self.refresh("Repite esta toma con F8.")
 
     def comparar(self):
-        if not self.job and len(self.clips) == len(BLOCKS[self.block][1]):
+        if not self.job and len(self.clips) == len(self.blocks[self.block][1]):
             self.begin("compare")
 
     def siguiente(self):
-        if self.block in self.history and self.block + 1 < len(BLOCKS) and not self.job:
+        if self.block in self.history and self.block + 1 < len(self.blocks) and not self.job:
             self.block += 1
             self.refresh()
 
     def copiar(self):
         if self.history:
             self.root.clipboard_clear()
-            self.root.clipboard_append(summary(self.history))
+            self.root.clipboard_append(self.report(self.history))
             self.info["text"] = "Resumen copiado. Puedes pegarlo en el chat con Ctrl + V."
 
     def cancel(self):
@@ -200,8 +225,11 @@ class Practica:
                 if not token.is_set():
                     if key == "progress":
                         self.bar["value"] = value
+                        cue = "Habla ahora"
+                        if self.block == self.control:
+                            cue = "Sigue en silencio" if not self.clips else "Teclea ahora sin hablar"
                         self.state["text"] = ("Guarda silencio…" if value < 1.5 else
-                                              f"Habla ahora   ·   {max(0, 6-value):.1f} s")
+                                              f"{cue}   ·   {max(0, 6-value):.1f} s")
                     else:
                         self.state["text"] = value
                 continue

@@ -13,7 +13,7 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 
 ### Siguientes prácticas
 
-1. [Práctica 08](docs/PRACTICA08.md) en curso. Medir Base y Small con las mismas tomas de uso cotidiano, mecatrónica, conversación y números. Falta evaluar voz real antes de elegir un motor. Dejar las pistas de nombre, el silencio y el teclado como controles separados.
+1. La [práctica 08](docs/PRACTICA08.md) mostró menos errores y mayor latencia con Small en cuatro bloques de voz real. En la [práctica 09](docs/PRACTICA09.md) comparar pistas de vocabulario y ancho de búsqueda con Small. Revisar silencio, teclado y palabras añadidas antes de elegir el ajuste para la conversación.
 2. Medir las esperas antes de cambiar el flujo o introducir audio por partes. Afinar la expresividad de Serena.
 3. Probar la interrupción por voz y evitar que Alfred se escuche a sí mismo. Mantener las autorizaciones en pantalla.
 4. Evaluar una palabra de activación local con indicador y control del micrófono.
