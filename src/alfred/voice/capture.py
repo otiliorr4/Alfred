@@ -17,6 +17,10 @@ class CaptureError(Exception):
     """Fallo cuya descripción se puede mostrar sin incluir datos del dispositivo."""
 
 
+class NoActivity(CaptureError):
+    """Entrada válida sin actividad. No equivale a un micrófono sin señal."""
+
+
 class CaptureCancelled(Exception):
     """La persona interrumpió la toma. Descartar cualquier resultado."""
 
@@ -66,7 +70,7 @@ def trim(audio: np.ndarray, rate: int) -> np.ndarray:
     if start is not None:
         close(start, frames - low)
     if not clips:
-        raise CaptureError("Sin actividad clara. Espera la señal y habla más cerca.")
+        raise NoActivity("Sin actividad clara. Espera la señal y habla más cerca.")
     return np.concatenate([audio[a:b] for a, b in clips])
 
 
