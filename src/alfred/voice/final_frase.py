@@ -12,11 +12,20 @@ from .capture import (
 
 CALIBRATION = 0.5
 SILENCE = 0.8
+VALIDATION_SILENCE = 1.0
 MAX_SECONDS = SECONDS
 MARGINS = (600, 800, 1000, 1200)
 REFERENCE_MS = MAX_SECONDS * 1000
 _BACKGROUND = round(CALIBRATION * FPS)
-_QUIET = round(SILENCE * FPS)
+
+
+@dataclass(frozen=True)
+class Gate:
+    """Medidas de apertura sin conservar el audio ni los niveles por trama."""
+    background_db: float
+    threshold_db: float
+    peak_db: float
+    max_run_ms: int
 
 
 @dataclass(frozen=True)
@@ -25,6 +34,7 @@ class Endpoint:
     seconds: float
     reason: str
     posterior: bool = False
+    gate: Gate | None = None
 
 
 def _edge(frame: int, rate: int) -> int:
@@ -34,13 +44,17 @@ def _edge(frame: int, rate: int) -> int:
 class _Detector:
     """Recibe prefijos crecientes y procesa cada trama completa una sola vez."""
 
-    def __init__(self, cancel: Event, progress: Callable[[float, str], None] | None = None):
+    def __init__(self, cancel: Event, progress: Callable[[float, str], None] | None = None,
+                 silence: float = SILENCE):
         self.cancel = cancel
+        self.quiet = round(silence * FPS)
         self.progress = progress
         self.background = []
         self.frame = self.high = 0
         self.start = self.end = None
-        self.threshold = 0.0
+        self.floor = self.threshold = 0.0
+        self.peak = -120.0
+        self.max_high = 0
 
     def frames(self, audio: np.ndarray, rate: int):
         """Avanza el mismo detector tanto para la captura real como para la simulación."""
@@ -52,14 +66,18 @@ class _Detector:
                 raise CaptureError("La entrada de audio no es válida. Revisa el micrófono.")
             level = _db(chunk)
             self.frame += 1
+            if self.frame > _BACKGROUND:
+                self.peak = max(self.peak, level)
             if self.frame <= _BACKGROUND:
                 self.background.append(level)
                 phase = "fondo"
                 if self.frame == _BACKGROUND:
-                    self.threshold = max(-65.0, float(np.median(self.background)) + 10)
+                    self.floor = float(np.median(self.background))
+                    self.threshold = max(-65.0, self.floor + 10)
                     phase = "espera"
             elif self.start is None:
                 self.high = self.high + 1 if level >= self.threshold else 0
+                self.max_high = max(self.max_high, self.high)
                 phase = "espera"
                 if self.high == OPEN:
                     self.start = self.frame - OPEN
@@ -76,7 +94,7 @@ class _Detector:
         for phase, _ in self.frames(audio, rate):
             if self.progress is not None:
                 self.progress(self.frame / FPS, phase)
-            if self.end is not None and self.frame - self.end >= _QUIET:
+            if self.end is not None and self.frame - self.end >= self.quiet:
                 return True
         return False
 
@@ -112,15 +130,19 @@ def _clip(audio, rate, start, end, cancel):
     return clip
 
 
-def capture_auto(cancel: Event, progress: Callable[[float, str], None]) -> Endpoint:
+def capture_auto(cancel: Event, progress: Callable[[float, str], None], *,
+                 silence: float = SILENCE) -> Endpoint:
     """Mide el tiempo de audio hasta decidir, sin contar apertura, cierre ni dictado."""
-    detector = _Detector(cancel, progress)
+    if silence not in (SILENCE, VALIDATION_SILENCE):
+        raise ValueError("Margen de pausa en vivo desconocido.")
+    detector = _Detector(cancel, progress, silence)
     audio, rate = _capture(cancel, None, detector.update)
     seconds = detector.frame / FPS
+    gate = Gate(detector.floor, detector.threshold, detector.peak, detector.max_high * 1000 // FPS)
     if detector.start is None:
-        return Endpoint(None, seconds, "sin actividad")
+        return Endpoint(None, seconds, "sin actividad", gate=gate)
     clip = _clip(audio, rate, detector.start - PRE, min(detector.end + POST, detector.frame), cancel)
-    return Endpoint(clip, seconds, "límite" if seconds >= MAX_SECONDS else "pausa")
+    return Endpoint(clip, seconds, "límite" if seconds >= MAX_SECONDS else "pausa", gate=gate)
 
 
 def capture_margins(cancel: Event, progress: Callable[[float, str], None]) -> dict[int, Endpoint]:

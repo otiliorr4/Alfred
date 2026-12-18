@@ -1,4 +1,6 @@
 """Práctica 10. Fin de frase en vivo, solo con F8 y sin despachar órdenes."""
+import argparse
+from functools import partial
 from queue import Empty, SimpleQueue
 from threading import Event, Thread
 from time import monotonic
@@ -7,8 +9,8 @@ from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
 
 from alfred.voice.capture import CaptureCancelled, CaptureError
-from alfred.voice.ensayo import PROMPTS, load_small, measure, summary
-from alfred.voice.final_frase import CALIBRATION, MAX_SECONDS, SILENCE
+from alfred.voice.ensayo import PROMPTS, VALIDATION, load_small, measure, summary
+from alfred.voice.final_frase import CALIBRATION, MAX_SECONDS, SILENCE, VALIDATION_SILENCE, capture_auto
 
 BG, NAVY, GREEN, WHITE = "#eff4f5", "#102d40", "#00654e", "#ffffff"
 MUTED, RED, MINT, GOLD = "#425f73", "#9d3636", "#90f0cb", "#ffdd93"
@@ -245,9 +247,25 @@ class Practica10:
         self.root.destroy()
 
 
+class Validacion(Practica10):
+    prompts = VALIDATION
+    heading = "Validación en vivo"
+    subtitle = (f"Small local    ·    Cierre tras {VALIDATION_SILENCE:.1f} s de pausa    ·    "
+                f"Máximo {MAX_SECONDS:g} s    ·    Sin ejecutar acciones")
+    report = staticmethod(partial(summary, prompts=VALIDATION, silence=VALIDATION_SILENCE))
+
+    def __init__(self, root, loader=load_small):
+        run = partial(measure, record=partial(capture_auto, silence=VALIDATION_SILENCE))
+        super().__init__(root, loader, run)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--validar", action="store_true", help="Tres frases en vivo con pausa de un segundo.")
+    args = parser.parse_args()
     root = tk.Tk()
-    Practica10(root)
+    window = Validacion if args.validar else Practica10
+    window(root)
     root.mainloop()
 
 
