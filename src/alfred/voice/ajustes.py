@@ -7,7 +7,8 @@ import unicodedata
 
 from .capture import CaptureCancelled
 from .hashes import SMALL_FILES
-from .medicion import DIGITS, SMALL, errors
+from .medicion import DIGITS, errors
+from .modelo import SMALL
 from .reconocer import NoTranscript, load, recognize
 
 GLOSSARY = "Alfred, MATLAB, Simulink, Arduino, ESP32, STM32"

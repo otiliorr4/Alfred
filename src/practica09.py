@@ -5,8 +5,7 @@ from tkinter import messagebox
 from alfred.voice import ajustes
 from alfred.voice.capture import capture
 from alfred.voice.hashes import SMALL_FILES
-from alfred.voice.medicion import SMALL
-from alfred.voice.modelo import verify
+from alfred.voice.modelo import SMALL, verify
 from practica08 import Practica
 
 

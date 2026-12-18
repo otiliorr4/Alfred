@@ -10,11 +10,9 @@ import psutil
 
 from .capture import CaptureCancelled
 from .hashes import SMALL_FILES, WHISPER_FILES
-from .modelo import MODELS, WHISPER, WHISPER_URL, install
+from .modelo import SMALL, SMALL_URL, WHISPER, WHISPER_URL, install
 from .reconocer import NoTranscript, load, recognize
 
-SMALL = MODELS / "whisper-small"
-SMALL_URL = "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/"
 MODELS_AB = {"Base": (WHISPER, WHISPER_FILES), "Small": (SMALL, SMALL_FILES)}
 
 BLOCKS = (
