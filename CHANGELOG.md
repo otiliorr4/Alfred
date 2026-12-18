@@ -1,6 +1,10 @@
 # Historial de cambios
 
-## Práctica 08 · En evaluación
+## Práctica 09 · Pendiente de validación personal
+
+- Tres configuraciones de Small en CPU con las mismas tomas, vocabulario de mecatrónica, frases de control y detección de transcripciones sin voz. Sin cambios de motor en la conversación.
+
+## Práctica 08 · Medición inicial completada
 
 - Comparación opcional de Whisper Base y Small con cuatro bloques de cinco frases, errores por palabra, latencia y recursos. La conversación sigue en Base.
 

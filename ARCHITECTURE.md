@@ -61,6 +61,8 @@ Las órdenes directas de memoria se reconocen con `memory_request` tanto en la v
 
 `src/practica08.py` reutiliza la captura y el reconocimiento sin crear una sesión de Alfred. `voice/medicion.py` evalúa por turnos ambos modelos sobre los mismos recortes en memoria. Una toma válida que no genera texto cuenta como omisión. Una falla de captura admite repetir la toma. Los resultados agregados solo se copian por decisión de la persona.
 
+`src/practica09.py` especializa esa ventana. `voice/ajustes.py` carga Small una vez por bloque con actividad y rota tres configuraciones sobre cada toma. Los controles sin voz admiten `NoActivity` como resultado filtrado. Una señal nula sigue siendo un error. El glosario y el ancho de búsqueda se pasan por llamada, sin estado global que afecte al dictado normal.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.

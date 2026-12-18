@@ -19,6 +19,10 @@ Esa guía es la fuente común con Codex: escribe allí lo que deban saber ambos.
 
 Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que el modelo las cumpla lo muestran `evals/` y el uso real.
 
+## Práctica 09
+
+Consulta [la guía](docs/PRACTICA09.md) y `tests/voice/test_ajustes.py`. Revisa el orden rotatorio, que los términos sugeridos sean fijos y la separación entre una entrada sin señal, una toma filtrada y una omisión. Confirma que las tres configuraciones solo afectan al experimento. Usa dobles, sin dispositivos, servicios ni descargas.
+
 ## Práctica 08
 
 Revisa que ambos motores reciban los mismos recortes, que una transcripción vacía cuente como omisión y que el resumen excluya los textos. Usa los dobles de `tests/voice/test_medicion.py`. No actives el micrófono ni descargues modelos para la revisión.

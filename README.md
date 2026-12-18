@@ -17,6 +17,8 @@ En la ventana puedes escribir «Recuerda que prefiero respuestas breves» y puls
 
 Para comparar el dictado de Whisper Base y Small, abre la [práctica 08](docs/PRACTICA08.md). Es independiente de la conversación y no requiere clave de API.
 
+La [práctica 09](docs/PRACTICA09.md) usa Small en CPU para comparar vocabulario técnico, tiempo de respuesta y falsos positivos con silencio y teclado. Se ejecuta localmente con `python src/practica09.py`.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:
