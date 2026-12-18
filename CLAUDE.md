@@ -21,6 +21,8 @@ Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que
 
 ## Práctica 10
 
+Verifica que `--validar` aplique un segundo de espera y que el inicio sin argumentos siga en 800 ms. En `test_validacion_pausa.py` se distingue actividad débil de actividad breve. Ningún diagnóstico debe copiar texto reconocido.
+
 En la 10B comprueba que el cierre de 800 ms coincida con el detector en vivo para el mismo audio, que la referencia no corte prematuramente y que el resumen excluya el texto dictado. Revisa `test_margenes.py` y `test_pausas.py`.
 
 Lee [la guía](docs/PRACTICA10.md). Revisa el cierre de `capture._record` con y sin detector, la llegada de audio en bloques irregulares y Esc durante captura o inferencia. Distingue la decisión de cierre por muestras, el tiempo de pared y el corte percibido. Comprueba que el resumen no exporte transcripciones. Usa los dobles de `tests/voice/test_final_frase.py`, `test_ensayo.py` y `test_practica10.py`.

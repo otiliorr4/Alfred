@@ -1,6 +1,10 @@
 # Historial de cambios
 
-## Práctica 10B · En evaluación
+## Validación en vivo · En evaluación
+
+- Tres frases con cierre tras un segundo de pausa. Métricas de apertura para investigar tomas sin actividad detectada.
+
+## Práctica 10B · Primera medición completada
 
 - Cinco tomas de seis segundos con cuatro cierres simulados y una referencia. Se comparan las negaciones, los finales de frase y la actividad posterior sin modificar el dictado habitual.
 

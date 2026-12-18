@@ -25,6 +25,8 @@ La [práctica 10](docs/PRACTICA10.md) mide el final de frase en ocho tomas con `
 
 La [práctica 10B](docs/PRACTICA10.md#práctica-10b) compara cuatro márgenes de pausa con las mismas cinco grabaciones de seis segundos. Inicia con `python src/practica10b.py`.
 
+La [validación en vivo](docs/PRACTICA10.md#validación-en-vivo) prueba un segundo de pausa y mide la apertura en tres frases. Ejecuta `python src/practica10.py --validar`.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

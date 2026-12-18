@@ -1,5 +1,7 @@
 # Práctica 10 · ¿Cuándo terminé de hablar?
 
+Para la prueba breve de tres frases, abre [Validación en vivo](#validación-en-vivo).
+
 Para comparar varios márgenes con la misma grabación, pasa a la [práctica 10B](#práctica-10b).
 
 La ventana de conversación graba seis segundos. Aquí medimos si podemos cerrar antes sin perder palabras. La práctica solo transcribe localmente con Small en CPU y las pistas fijas de [la práctica 09](PRACTICA09.md). No usa el glosario personal, el chat, las herramientas ni la voz de Serena.
@@ -52,3 +54,13 @@ Cada fila indica el instante en que se habría cerrado el micrófono. La referen
 En el resumen, **actividad posterior**, **final distinto** y **variante con h** enumeran las tomas afectadas, empezando en 1. La variante con h se registra cuando se esperaba «abras» y apareció «habrás» o «habras». Se comprueba el «no» inicial por separado, sin sustituir palabras ni cambiar acciones. Los tiempos y errores por frase siguen el orden de las tomas.
 
 Compara primero con la referencia. Si también falla, el cierre anticipado por sí solo no explica el error. Si una pausa corta deja actividad posterior y pierde el final que sí se recupera con un margen mayor, conviene probar ese margen en vivo. Estos tiempos simulados no miden la espera real de la interfaz ni garantizan que 1000 ms sean suficientes.
+
+## Validación en vivo
+
+En la primera serie de la 10B, las cuatro esperas dieron los mismos errores que la referencia. Las medianas simuladas fueron 3.06, 3.26, 3.46 y 3.66 s. En la segunda toma no se detectó actividad sostenida, así que Small no recibió audio. Las seis palabras de esa frase se contabilizaron como omitidas. Se conservaron las dos negaciones. Se eligió probar un segundo por comodidad, con 200 ms más de margen que en la 10 original.
+
+Abre **Alfred - Validar 1 segundo** o ejecuta `python src/practica10.py --validar`. Esta variante sí cierra el micrófono al detectar un segundo de pausa tras el inicio, con un máximo de seis segundos. No cambia la aplicación habitual.
+
+1. Pulsa F8 por cada una de las tres frases. Espera «Habla ahora». Lee la primera a volumen normal, haz una pausa algo menor de un segundo después de «abras» en la segunda y di la última a tu ritmo.
+2. Marca **Terminé**, **Me cortó** o **No sé** según el momento del cierre. Conserva el intento si la transcripción falla o el detector no reconoce actividad.
+3. Pulsa **Copiar resumen**. Las métricas incluyen el nivel de fondo, el umbral de apertura y el nivel máximo de una trama después de la calibración en dBFS. **Apertura** indica cuánto duró la mayor racha por encima del umbral hasta alcanzar los 80 ms requeridos. Por ejemplo, 60/80 ms significa que faltó una trama de 20 ms. Una racha de 0 ms significa que ninguna trama alcanzó el umbral. Estos datos no identifican por sí solos si el sonido era voz o ruido.

@@ -69,6 +69,8 @@ Las órdenes directas de memoria se reconocen con `memory_request` tanto en la v
 
 `src/practica10b.py` comparte la ventana de la 10, pero graba seis segundos fijos. `capture_margins` recorre las tramas una vez y guarda la primera decisión de cada margen. La referencia usa la última actividad disponible. Los recortes con los mismos bordes comparten un único array. `voice/pausas.py` reutiliza su transcripción únicamente dentro de esa toma. La actividad posterior se calcula a partir de la señal, independientemente del texto.
 
+La opción `--validar` de la práctica 10 cambia solo el intervalo de cierre a un segundo y la lista de frases. El detector agrega métricas de nivel y duración del inicio. Una toma sin actividad no pasa a Small. La comparación 10B y el arranque normal de la práctica 10 mantienen sus parámetros.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
