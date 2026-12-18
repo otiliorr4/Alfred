@@ -1,12 +1,17 @@
 # Historial de cambios
 
-## Práctica 09 · Pendiente de validación personal
+## Dictado con Small · En revisión
 
-- Tres configuraciones de Small en CPU con las mismas tomas, vocabulario de mecatrónica, frases de control y detección de transcripciones sin voz. Sin cambios de motor en la conversación.
+- Whisper Small con glosario editable y local. Base se puede elegir con `--modelo base` y sigue disponible en instalaciones anteriores.
+- F8 mantiene el borrador editable. Se probaron la cancelación, las negaciones, los nombres parecidos y la gestión de errores al guardar el vocabulario. Falta la prueba humana de la ventana integrada.
+
+## Práctica 09 · Medición inicial completada
+
+- Tres configuraciones de Small en CPU con las mismas tomas, vocabulario de mecatrónica, frases de control y detección de transcripciones sin voz.
 
 ## Práctica 08 · Medición inicial completada
 
-- Comparación opcional de Whisper Base y Small con cuatro bloques de cinco frases, errores por palabra, latencia y recursos. La conversación sigue en Base.
+- Comparación opcional de Whisper Base y Small con cuatro bloques de cinco frases, errores por palabra, latencia y recursos.
 
 ## Mantenimiento posterior a la PR 2
 

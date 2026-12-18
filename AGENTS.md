@@ -58,9 +58,9 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 ## Relevo
 
-Las PR 2 y 3 integraron la voz y el mantenimiento en main. Consulta [docs/VOZ.md](docs/VOZ.md). La [práctica 08](docs/PRACTICA08.md) completó cuatro bloques con voz real. La [práctica 09](docs/PRACTICA09.md) evalúa ajustes de Small antes de cambiar Base en la conversación. Se probó con voz sintética y una ventana con dobles. Falta la prueba personal de la 09.
+Las PR 2 y 3 integraron la voz y el mantenimiento en main. Las prácticas [08](docs/PRACTICA08.md) y [09](docs/PRACTICA09.md) se midieron con voz real. Esta rama integra Small con glosario y conserva Base. Consulta [docs/VOZ.md](docs/VOZ.md). Los experimentos mantienen sus propios ajustes fijos. Prueba el glosario en una carpeta temporal. No leas ni publiques el archivo personal.
 
 - Para la suite completa instala `requirements-voice.txt`, que incluye las dependencias de texto. Ejecuta `python -m pytest -q -rs`. Las pruebas con Tk necesitan pantalla. No descargues pesos para la suite.
 - La ventana usa solo memoria temporal. No mezcles su almacenamiento con la consola. El dictado crea un borrador, el chat requiere elección explícita y las autorizaciones se contestan en pantalla.
 - Mantén los modelos en `models/` fuera de Git. No publiques grabaciones ni rutas personales. La rama no depende de los experimentos locales.
-- Se verificaron en Windows las pruebas automáticas y la integración con motores locales, dispositivos simulados y proveedor simulado. Bluetooth se probó físicamente en el prototipo. Las seis pruebas manuales pasaron en la versión integrada. Sigue pendiente medir y mejorar la transcripción.
+- Se verificaron ambos reconocedores con audio sintético en la ventana y proveedor simulado. Bluetooth se probó en el prototipo. Falta repetir el dictado con voz real en la ventana con Small y probar la edición del glosario en uso cotidiano.

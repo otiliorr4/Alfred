@@ -1,6 +1,8 @@
 # Práctica 08 · Dictado en español
 
-**Objetivo.** Medir si Whisper Small entiende mejor las mismas tomas que Base y cuánto cuesta en tiempo y memoria en la laptop. La ventana de conversación sigue usando Base.
+**Objetivo.** Medir si Whisper Small entiende mejor las mismas tomas que Base y cuánto cuesta en tiempo y memoria en la laptop. Esta práctica funciona independientemente de la [ventana de conversación](VOZ.md).
+
+En la primera serie de 20 tomas se registraron 20 errores de 105 palabras para Base y 6 para Small. Las medianas por bloque fueron de 0.54 a 0.57 s y de 1.74 a 1.78 s respectivamente. La [práctica 09](PRACTICA09.md) evalúa el vocabulario con Small.
 
 ## Primera vuelta
 

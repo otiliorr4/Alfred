@@ -1,6 +1,16 @@
 # Práctica 09 · ¿Reconoce MATLAB sin inventarlo?
 
-La práctica 08 mostró menos errores con Small a cambio de mayor espera. Esta prueba mide si unas pistas de vocabulario ayudan y si podemos reducir la espera con una búsqueda más sencilla. La conversación de Alfred sigue usando Base.
+La práctica 08 mostró menos errores con Small a cambio de mayor espera. Esta prueba mide si unas pistas de vocabulario ayudan y si podemos reducir la espera con una búsqueda más sencilla. La [conversación](VOZ.md) adopta el ajuste Glosario. La práctica usa siempre la lista original para poder repetir la comparación.
+
+## Primera serie con voz real
+
+| Ajuste | Errores en 48 palabras | Frases exactas | Términos | Medianas técnica / cotidiana |
+| --- | --- | --- | --- | --- |
+| Normal | 9 | 6/10 | 2/7 | 1.82 / 1.77 s |
+| Glosario | 1 | 9/10 | 7/7 | 1.82 / 1.76 s |
+| Rápido | 4 | 8/10 | 6/7 | 1.77 / 1.74 s |
+
+Los tres conservaron la negación en la segunda frase cotidiana, con una sustitución de verbo. Ninguno añadió términos del glosario en el bloque cotidiano. El detector filtró ambas tomas sin voz antes de la inferencia. El resultado solo caracteriza estas tomas.
 
 ## Cómo probar
 
@@ -34,4 +44,4 @@ Small trabaja en español en CPU int8 con cuatro hilos. Los tres ajustes reciben
 - **Términos** cuenta las coincidencias de vocabulario por frase, incluido Alfred. **Términos extra** cuenta los términos distintos sugeridos que aparecen fuera de lugar en cada frase. Revisa si «Alfredo» cambió a «Alfred».
 - **Sin voz** se evalúa aparte. «Filtrada» indica que el detector descartó la toma antes de Small. «Sin texto» indica que el reconocedor no devolvió texto útil. «Texto» es un falso positivo. Una entrada completamente nula exige revisar el micrófono. Dos tomas filtradas solo validan el detector en esas condiciones.
 
-Prioriza conservar el sentido, las negaciones y los nombres. Revisa los falsos positivos y el dictado cotidiano antes de aceptar una mejora técnica. Si dos ajustes son similares, compara la espera y confirma con frases nuevas antes de cambiar la conversación. Esta muestra corta no mide la frecuencia de fallos en uso diario.
+Prioriza conservar el sentido, las negaciones y los nombres. Revisa los falsos positivos y el dictado cotidiano. Confirma el resultado con frases nuevas en la ventana integrada. Esta muestra corta no mide la frecuencia de fallos en uso diario.

@@ -13,6 +13,8 @@ Conversar requiere una clave de la API de OpenAI y genera costes. Sin clave func
 
 La [guía de voz](docs/VOZ.md) incluye el mapa de carpetas. F8 graba un borrador, F9 reproduce y Esc interrumpe. La voz es opcional. Los archivos de modelos y el entorno de Python permanecen en el equipo.
 
+El dictado usa Whisper Small en CPU. **Glosario** permite editar las pistas de vocabulario y guardarlas localmente. Para un consumo menor usa `python src/voz.py --modelo base` con Base instalado. Las instalaciones anteriores con solo Base lo conservan hasta preparar Small.
+
 En la ventana puedes escribir «Recuerda que prefiero respuestas breves» y pulsar **Recordar en sesión** sin configurar una clave. Decide si permites compartir ese recuerdo con el chat. Se descarta al cerrar o reiniciar la sesión.
 
 Para comparar el dictado de Whisper Base y Small, abre la [práctica 08](docs/PRACTICA08.md). Es independiente de la conversación y no requiere clave de API.

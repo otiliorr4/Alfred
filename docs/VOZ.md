@@ -12,7 +12,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip check
 ~~~
 
-La descarga se inicia solo al pedirla. Contacta con Hugging Face y descarga unos 550 MB de archivos públicos. Los archivos válidos se reutilizan. Consulta las fichas y condiciones de [Whisper Base](https://huggingface.co/Systran/faster-whisper-base/tree/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66) y [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3/tree/aafc6e32416a594460b32413efc49d7fe4ce6d46). Se usa únicamente el perfil M5.
+La descarga se inicia solo al pedirla. Contacta con Hugging Face y reutiliza los archivos válidos. Por defecto prepara [Whisper Small](https://huggingface.co/Systran/faster-whisper-small/tree/536b0662742c02347bc0e980a01041f333bce120) y [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3/tree/aafc6e32416a594460b32413efc49d7fe4ce6d46) con el perfil M5 de Serena, unos 890 MB en total. Si ya usas Serena y completaste las prácticas 08 y 09, basta con verificar.
 
 ~~~powershell
 .\.venv\Scripts\python.exe src\voz.py --descargar
@@ -26,6 +26,30 @@ Si ya tienes los modelos, puedes copiar los archivos indicados en [hashes.py](..
 ~~~powershell
 .\.venv\Scripts\python.exe src\voz.py
 ~~~
+
+El encabezado muestra **SMALL** o **BASE**. El dictado recomendado es Small con el glosario de la práctica 09, en español, CPU int8, cuatro hilos y ancho de búsqueda 3. Si solo está la carpeta de Base de una instalación anterior, el inicio sin argumentos conserva Base. Si hay una carpeta Small dañada, verás un aviso. Puedes seguir escribiendo o abrir Base explícitamente.
+
+### Usar menos memoria con Base
+
+Para usar [Whisper Base](https://huggingface.co/Systran/faster-whisper-base/tree/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66) sin pistas, cierra la ventana anterior y ejecuta la última línea. La primera solo hace falta si faltan archivos. Base y Serena ocupan unos 550 MB en total. Tanto la descarga como la verificación seleccionan Small salvo que indiques Base.
+
+~~~powershell
+.\.venv\Scripts\python.exe src\voz.py --modelo base --descargar
+.\.venv\Scripts\python.exe src\voz.py --modelo base --verificar
+.\.venv\Scripts\python.exe src\voz.py --modelo base
+~~~
+
+### Personalizar Small
+
+Pulsa **Glosario** para editar las pistas iniciales de Alfred, MATLAB, Simulink, Arduino, ESP32 y STM32. Separa términos con comas o saltos de línea. Admite hasta 24 términos, 40 caracteres por término y 240 en total. Quita duplicados sin distinguir mayúsculas. Las pistas pueden influir en el reconocimiento, incluso cuando no las pronuncias.
+
+- **Guardar** aplica los cambios a partir de la siguiente toma y los conserva en `%LOCALAPPDATA%\Alfred\glosario.txt` en texto plano, incluso tras **Nueva sesión**. Evita datos sensibles. El glosario se usa localmente. Revisa el borrador porque una palabra sugerida puede acabar en el chat si decides enviarlo.
+- Para desactivar las pistas, vacía la lista y guarda. Para recuperarlas, pulsa **Sin glosario → Predeterminado → Guardar**. **Cancelar** descarta los cambios sin guardar.
+- Si el archivo es ilegible o inválido, la ventana avisa y sigue sin pistas. El archivo permanece intacto hasta que guardes. Base y las prácticas ignoran la lista personal.
+
+### Comprobación manual
+
+Prueba antes «Alfredo llega tarde», «No abras MATLAB» y una frase nueva con un término del glosario. Verifica que F8 solo rellene el borrador. Las dos primeras frases no deben ofrecer apertura si la transcripción conserva el texto. Revisa especialmente la negación. Ante un error, corrige o borra el borrador.
 
 | Paso | Resultado esperado |
 | --- | --- |
@@ -65,7 +89,8 @@ Alfred/
 ├─ tests/voice/                 pruebas sin hardware ni modelos
 ├─ docs/VOZ.md                  esta guía
 └─ models/                      datos locales excluidos de Git
-   ├─ whisper-base/
+   ├─ whisper-small/
+   ├─ whisper-base/             alternativa opcional
    └─ supertonic-3/
 ~~~
 

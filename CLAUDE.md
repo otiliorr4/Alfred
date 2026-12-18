@@ -19,6 +19,10 @@ Esa guía es la fuente común con Codex: escribe allí lo que deban saber ambos.
 
 Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que el modelo las cumpla lo muestran `evals/` y el uso real.
 
+## Integración del dictado
+
+Compara toda la rama con `origin/main` para incluir las prácticas 08 y 09. Sigue `src/voz.py` hasta F8 y el borrador. Verifica la selección de pesos, el modo Base, el archivo de preferencias, la cancelación y las negaciones. Consulta [VOZ.md](docs/VOZ.md), `tests/voice/test_dictado.py` y `tests/voice/test_glosario.py`. Mantén las pruebas aisladas de credenciales, dispositivos, red y del glosario real.
+
 ## Práctica 09
 
 Consulta [la guía](docs/PRACTICA09.md) y `tests/voice/test_ajustes.py`. Revisa el orden rotatorio, que los términos sugeridos sean fijos y la separación entre una entrada sin señal, una toma filtrada y una omisión. Confirma que las tres configuraciones solo afectan al experimento. Usa dobles, sin dispositivos, servicios ni descargas.
