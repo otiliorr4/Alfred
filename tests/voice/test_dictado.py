@@ -1,4 +1,6 @@
 """Del botón F8 a un borrador. Tk oculto, sin micrófono, pesos ni proveedor."""
+import logging
+from contextlib import contextmanager
 from threading import Event
 from time import monotonic, sleep
 from unittest.mock import Mock, patch
@@ -78,6 +80,49 @@ def test_frases_dictadas_solo_crean_borrador(window, model):
     assert app.voz.hablar.call_count == 0
 
 
+def test_dictado_correcto_no_aparece_en_registros(window, caplog):
+    create, wait, _, engine, provider, _ = window
+    app = create()
+    private = "Borrador confidencial 67391"
+    engine.transcribe.return_value = ([segment(private)], None)
+    with caplog.at_level(logging.DEBUG):
+        app.rec.invoke()
+        wait(app)
+    assert app.text() == private and not provider.requests
+    assert private not in caplog.text + app.log.get("1.0", "end")
+
+
+@pytest.mark.parametrize("fixed", [False, True])
+def test_cerrar_durante_la_toma_libera_la_entrada(window, fixed):
+    from alfred.voice.final_frase import capture_auto
+
+    create, wait, _, engine, provider, _ = window
+    app = create()
+    app.fixed.set(fixed)
+    context, fake = device(16000)
+    opened, closed = Event(), Event()
+
+    @contextmanager
+    def stream(**kwargs):
+        opened.set()
+        try:
+            yield
+        finally:
+            closed.set()
+
+    fake.InputStream = stream
+    with (context, patch("alfred.voice.reconocer.capture_auto", wraps=capture_auto),
+          patch.object(app.root, "destroy") as destroy):
+        app.rec.invoke()
+        assert opened.wait(2)
+        app.close()
+        assert closed.wait(1)
+        wait(app)
+        destroy.assert_called_once()
+    engine.transcribe.assert_not_called()
+    assert not provider.requests
+
+
 def test_edicion_inmediata_sin_modificar_borrador(window, caplog):
     create, wait, loader, engine, provider, path = window
     app = create()
@@ -147,6 +192,7 @@ def test_esc_descarta_inferencia_tardia(window):
         release.set()
     wait(app)
     assert app.text() == "Texto anterior" and not app.ticket and not provider.requests
+    assert "Se conserva el borrador anterior" in app.state["text"]
 
 
 @pytest.mark.parametrize("model", ["small", "base"])
@@ -162,6 +208,8 @@ def test_f8_automatico_y_fijo_misma_ventana(window, model):
         for fixed, seconds in [(False, "4.60"), (True, "6.00"), (False, "4.60")]:
             if app.fixed.get() != fixed:
                 app.fixed_option.invoke()
+                assert ("1.5 s" if fixed else "0.5 s") in app.state["text"]
+                assert "perder el inicio" in app.state["text"]
             context, fake = device(44100, samples)
             with context:
                 app.rec.invoke()
@@ -185,6 +233,7 @@ def test_limite_y_sin_actividad_no_generan_acciones(window):
         app.rec.invoke()
         wait(app)
         assert app.text() == "Borrador pendiente" and "voz sostenida" in app.log.get("1.0", "end")
+        assert "Se conserva el borrador anterior" in app.state["text"]
         engine.transcribe.assert_not_called()
         engine.transcribe.return_value = ([segment("Abre MATLAB")], None)
         app.rec.invoke()
@@ -216,4 +265,5 @@ def test_cancelar_antes_de_whisper_no_reabre_la_entrada(window):
         wait(app)
         auto.assert_called_once()
     assert app.text() == "Borrador anterior" and not provider.requests
+    assert "Se conserva el borrador anterior" in app.state["text"]
     engine.transcribe.assert_not_called()

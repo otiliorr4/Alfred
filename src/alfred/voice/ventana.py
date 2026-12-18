@@ -17,8 +17,8 @@ from alfred.logging_config import origin
 from alfred.model import ModelError
 from alfred.text import visible
 from alfred.voice.atajos import match
-from alfred.voice.capture import SECONDS, CaptureCancelled, CaptureError
-from alfred.voice.final_frase import DICTATION_SILENCE
+from alfred.voice.capture import FPS, REFERENCE, SECONDS, CaptureCancelled, CaptureError
+from alfred.voice.final_frase import CALIBRATION, DICTATION_SILENCE
 from alfred.voice.reconocer import load, take
 from alfred.voice.sesion import Sesion, TextoInvalido, local_label, validated
 
@@ -106,6 +106,7 @@ class Conversacion:
         self.fixed = tk.BooleanVar(root, False)
         self.fixed_option = tk.Checkbutton(
             row, text=f"Grabación fija · {SECONDS} s", variable=self.fixed, cursor="hand2",
+            command=self.mode_notice,
             bg=BG, fg=NAVY, activebackground=BG, activeforeground=GREEN, selectcolor=PAPER,
             font=("Segoe UI", 10), bd=0, highlightthickness=0)
         self.fixed_option.pack(side="right")
@@ -295,6 +296,12 @@ class Conversacion:
                 emit("end", result)
         Thread(target=work, daemon=True).start()
 
+    def calibration_seconds(self):
+        return REFERENCE / FPS if self.fixed.get() else CALIBRATION
+
+    def mode_notice(self):
+        self.state.configure(text=f"Espera la señal ({self.calibration_seconds():g} s) para no perder el inicio")
+
     def listen(self):
         if self.token or self.engine is None or self.closing:
             return
@@ -407,7 +414,7 @@ class Conversacion:
             sec, phase = value
             self.mic.configure(text="●  GRABANDO", fg=GOLD)
             self.progress.configure(value=sec)
-            status = {"fondo": "Guarda silencio", "espera": "Habla ahora",
+            status = {"fondo": f"Guarda silencio hasta {self.calibration_seconds():g} s", "espera": "Habla ahora",
                       "voz": "Escuchando", "pausa": "Pausa"}[phase]
             self.state.configure(text=f"{status}   ·   {sec:.1f} / {SECONDS} s")
             return
@@ -431,12 +438,13 @@ class Conversacion:
         self.mic.configure(text="●  MICRÓFONO CERRADO", fg=MINT)
         self.progress.configure(value=0)
         self.state.configure(text="Listo para otra pregunta")
+        retained = " · Se conserva el borrador anterior" if mode == "capture" and self.text().strip() else ""
         if cancelled:
-            self.state.configure(text="Toma descartada" if mode == "capture" else "Turno cancelado")
+            self.state.configure(text="Toma descartada" + retained if mode == "capture" else "Turno cancelado")
             if mode in ("local", "chat"):
                 self.append("Aviso", "Cancelar no revierte mensajes ni acciones ya iniciadas.")
         elif key == "error":
-            self.state.configure(text="Revisa el aviso")
+            self.state.configure(text="Revisa el aviso" + retained)
             self.append("Aviso", value)
         elif mode == "load":
             self.engine = value
