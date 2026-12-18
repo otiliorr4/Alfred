@@ -43,4 +43,6 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
+Para el cierre por pausa, la revisión inicial llegó a `b109811`. Prueba con señales sintéticas que se mantienen los tiempos de calibración (0.5 s y 1.5 s), que Esc o un error identifican el borrador previo y que solo se toleran pérdidas de muestras posteriores a la decisión de cierre. Comprueba también la liberación de la entrada al cerrar y la ausencia del dictado en los registros.
+
 Lee [docs/VOZ.md](docs/VOZ.md). En una revisión de solo lectura compara con `origin/main`. Sigue F8 hasta el borrador y las dos rutas de despacho, después F9 y Esc. Examina permisos caducados, cambios de sesión, resultados tardíos y el límite entre texto local y proveedor. Se validaron los seis pasos manuales de la PR 2. La prueba de Bluetooth corresponde al prototipo. En mantenimiento comprueba el permiso de recuerdos de sesión, el estilo diferido y la privacidad del diagnóstico. No accedas a credenciales, dispositivos ni servicios para reproducirla. La suite de voz usa el entorno opcional y dobles de prueba.

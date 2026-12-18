@@ -13,7 +13,7 @@ Conversar requiere una clave de la API de OpenAI y genera costes. Sin clave func
 
 La [guía de voz](docs/VOZ.md) incluye el mapa de carpetas. F8 graba un borrador, F9 reproduce y Esc interrumpe. La voz es opcional. Los archivos de modelos y el entorno de Python permanecen en el equipo.
 
-Al pulsar F8, espera «Habla ahora». Después de detectar actividad, el micrófono se cierra tras un segundo de pausa o al alcanzar seis segundos de grabación. Puedes marcar **Grabación fija · 6 s** si necesitas pausas largas.
+Al pulsar F8, espera «Habla ahora» para que se conserve el inicio de la frase. La calibración dura 0.5 s. Después de detectar actividad, el micrófono se cierra tras un segundo de pausa o al alcanzar seis segundos de grabación. Puedes marcar **Grabación fija · 6 s** si necesitas pausas largas. En ese modo la calibración dura 1.5 s.
 
 El dictado usa Whisper Small en CPU. **Glosario** permite editar las pistas de vocabulario y guardarlas localmente. Para un consumo menor usa `python src/voz.py --modelo base` con Base instalado. Las instalaciones anteriores con solo Base lo conservan hasta preparar Small.
 

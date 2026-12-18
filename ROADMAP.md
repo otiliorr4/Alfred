@@ -21,7 +21,7 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 
 ### Siguientes prácticas
 
-1. [Un segundo de pausa](docs/PRACTICA10.md#validación-en-vivo) validado en tres frases. Revisar la integración y probar el cambio entre cierre automático y captura fija en la ventana principal con el micrófono real.
+1. [Un segundo de pausa](docs/PRACTICA10.md#validación-en-vivo) validado en tres frases. Tras la revisión independiente, falta [probar con micrófono](docs/VOZ.md#dictado-con-f8) una negación en ambos modos y cancelar una toma con borrador previo en la ventana principal.
 2. Medir las esperas antes de cambiar el flujo o introducir audio por partes. Afinar la expresividad de Serena.
 3. Probar la interrupción por voz y evitar que Alfred se escuche a sí mismo. Mantener las autorizaciones en pantalla.
 4. Evaluar una palabra de activación local con indicador y control del micrófono.

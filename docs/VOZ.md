@@ -56,6 +56,8 @@ Con Small o Base, pulsa F8 una vez y guarda silencio durante medio segundo hasta
 
 Si sueles hacer pausas más largas, marca **Grabación fija · 6 s** antes de pulsar F8. Recupera la captura anterior, con 1.5 s iniciales de calibración. La casilla se bloquea durante las operaciones, conserva su valor al pulsar Nueva sesión y se desmarca al volver a abrir la ventana.
 
+Al cambiar de modo, la ventana indica cuánto tarda la señal. **Espera «Habla ahora»** en cada toma. Si hablas durante la calibración, Alfred puede confundir tu voz con el fondo o perder el inicio de una frase como «No abras MATLAB». El aviso reduce el riesgo, pero el detector no recupera las palabras perdidas.
+
 **Escucha** mide la duración de audio hasta la decisión de cierre. **Cálculo** mide la transcripción local. Ninguna cifra incluye la respuesta del chat ni la síntesis. Si en automático se alcanza el límite, revisa el final de la frase. Esc o una toma fallida conservan el borrador anterior. Revisa el texto, especialmente las negaciones, antes de elegir un destino.
 
 ### Comprobación manual
@@ -68,7 +70,8 @@ Prueba antes «Alfredo llega tarde», «No abras MATLAB» y una frase nueva con 
 | Marca «Leer hora, estado y disco» | Se habilita la lectura de estas consultas hasta desmarcarla o empezar otra sesión |
 | Pulsa F8, espera «Habla ahora» y pregunta «¿Qué hora es?» | La pausa cierra la entrada y aparece un borrador editable. No se envía solo |
 | Marca «Grabación fija · 6 s» y repite la pregunta tras la señal | Escucha indica 6 s. Desmarca la casilla para volver al cierre por pausa |
-| Con el borrador visible, pulsa F8 y cancela con Esc | Se conserva el borrador anterior sin iniciar acciones |
+| Dicta «No abras MATLAB» después de la señal en ambos modos | Comprueba que el borrador conserva el «no» y que no se ofrece abrir el programa |
+| Con el borrador visible, pulsa F8 y cancela con Esc | El estado indica «Se conserva el borrador anterior». Ese texto sigue disponible y no se inicia ninguna acción |
 | Revisa el borrador y pulsa «Fecha y hora · Local» | La hora aparece en pantalla y Serena la lee |
 | Consulta «Estado del equipo» y pulsa Esc durante la lectura | Se detiene el sonido. F9 repite el resultado sin volver a consultar |
 | Solicita «Abre MATLAB» y elige «No» | Se deniega la apertura |

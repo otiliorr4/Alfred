@@ -3,6 +3,8 @@
 ## Dictado por pausa · En revisión
 
 - F8 con Small y Base cierra tras un segundo de pausa una vez detectada actividad. La casilla de grabación fija recupera el modo anterior. La ventana indica escucha y cálculo por separado y advierte al alcanzar el límite en automático.
+- Al cambiar de modo se indica cuánto esperar antes de hablar. Si se cancela una toma o falla, la ventana avisa cuando queda un borrador previo.
+- Una pérdida de muestras posterior a la decisión de cierre por pausa ya no descarta la frase capturada. Se siguen rechazando pérdidas anteriores.
 
 ## Validación en vivo · Primera medición completada
 

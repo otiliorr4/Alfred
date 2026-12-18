@@ -63,6 +63,8 @@ Las órdenes directas de memoria se reconocen con `memory_request` tanto en la v
 
 Al pulsar F8, Tk toma el valor de la casilla de grabación fija y las pistas de dictado. El trabajador de `reconocer.take` usa `final_frase.capture_auto` con el mismo segundo de pausa de la validación o la captura fija anterior. Ambas cierran la entrada antes de inferir. Ni la falta de actividad ni la cancelación abren otra toma. El resultado distingue la duración del recorte, la escucha y el cálculo. El diagnóstico de niveles de las prácticas queda fuera del borrador y de los registros.
 
+La señal para hablar depende de la calibración del modo activo. La captura automática acepta el prefijo de audio si el detector confirma la pausa sin pérdidas de muestras. Las pérdidas posteriores durante el cierre del flujo quedan fuera de ese prefijo. La cancelación sigue descartando el resultado. Si queda texto de la toma anterior, la interfaz lo señala al cancelar o fallar.
+
 ## Medición de dictado
 
 `src/practica08.py` reutiliza la captura y el reconocimiento sin crear una sesión de Alfred. `voice/medicion.py` evalúa por turnos ambos modelos sobre los mismos recortes en memoria. Una toma válida que no genera texto cuenta como omisión. Una falla de captura admite repetir la toma. Los resultados agregados solo se copian por decisión de la persona.
