@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Práctica 13 · Pendiente de prueba física
+
+- Ventana independiente para interrumpir una lectura según el nivel sostenido del micrófono. Calibración con Serena, controles de silencio y teclado, dos intervenciones y resumen sin audio. Sin cambios en la conversación habitual.
+- Las prácticas 11 y 12 se integraron en las PR 8 y 9. La síntesis por oraciones permanece como experimento.
+
 ## Práctica 12 · Comparación completada
 
 - Cuatro lecturas locales de un mismo guion. Se alterna el orden de las variantes entre pares y se muestran los resultados tras valorar la continuidad. Sin cambios en la conversación principal.
