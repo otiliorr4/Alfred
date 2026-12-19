@@ -43,6 +43,8 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
+En la [práctica 15](docs/PRACTICA15.md), simula una entrada de 60 s y un reconocimiento lento. Verifica el inicio manual, los dos límites de captura, la segunda llamada durante el cálculo y los descartes por saturación. Prueba Esc, minimizar, cierre tardío y fallo del controlador al cerrar. Comprueba que las métricas se atribuyan al inicio del tramo y que el resumen no incluya contenido privado. Mantén los dispositivos físicos desactivados en las pruebas.
+
 En la [práctica 14](docs/PRACTICA14.md), comprueba «Alfredo», menciones, palabras dudosas, silencio, límite de captura y cancelación tardía. El indicador es el único efecto de una detección. Revisa que no se incluyan las transcripciones en el resumen y que el dictado de conversación conserve su configuración.
 
 En la 13B comprueba que Silero se ejecuta después de cerrar el flujo, que el análisis solo usa ventanas completas hasta cada instante y que el audio se descarta. Verifica que las tres reglas comparten la toma y que la práctica 13 sigue cortando en vivo.

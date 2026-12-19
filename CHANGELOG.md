@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Práctica 15 · Un minuto manos libres
+
+- Se integró la práctica 14 en la PR 11. Las dos prácticas comparten la clasificación local del nombre aislado.
+- La nueva ventana experimental mantiene una entrada de hasta 60 s, permite llamadas durante el reconocimiento y muestra latencia, consumo y descartes. Se cancela con Esc, al minimizar o al cerrar.
+- Se probaron el ciclo de captura, los fallos y la cancelación con dobles. Con Small y entrada sintética se detectaron cuatro llamadas sin extras. Está pendiente el ensayo físico.
+
 ## Práctica 14 · Primera medición con voz real
 
 - Tres llamadas detectadas y cero falsas activaciones en cinco controles manuales. Mediana de reconocimiento de 1.67 s para las llamadas. La toma de teclado llegó al límite y se descartó antes de transcribir.
