@@ -35,6 +35,20 @@ Las medianas separan respuestas breves y largas y excluyen el primer uso del mot
 
 Solo se sintetizan las dos frases del guion. El audio y el texto permanecen en memoria durante la prueba y no se escriben en archivos. El resumen se copia a petición y contiene métricas y valoraciones, sin transcripciones.
 
-## Estado
+## Primera medición con voz real
 
-Pruebas con reloj y dispositivos simulados, recorrido de cinco tomas en Tk oculto y comprobación local de ambas longitudes con Small y Serena reales, entrada sintética y salida simulada. Pendiente de medición con voz humana y salida física. El objetivo es elegir qué optimizar antes de cambiar la conversación principal.
+Se completaron las cinco tomas con voz humana y salida física. Los tiempos están en segundos. Se usan las medianas del resumen para la espera y se calculan las demás columnas a partir de los valores redondeados de cada toma.
+
+| Condición | Tomas | Cierre | Small | Carga | Síntesis | Salida | Espera | Valoración |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Breve al arrancar | 1 | 1.04 | 1.80 | 1.53 | 1.21 | 0.04 | 5.62 | Aceptable |
+| Breve con Serena cargada | 2 | 1.06 | 1.73 | 0 | 0.74 | 0.02 | 3.55 | Fluida en ambas |
+| Larga con Serena cargada | 2 | 1.05 | 1.89 | 0 | 1.79 | 0.03 | 4.75 | Aceptable en ambas |
+
+Small fue la etapa más larga en las respuestas breves. Entre respuestas breves y largas con el motor cargado, unos 1.06 s de los 1.20 s adicionales correspondieron a la síntesis. La carga inicial de 1.53 s solo apareció una vez. El primer intento también tuvo una síntesis más lenta que los demás intentos breves.
+
+Con dos muestras por longitud y textos fijos, los resultados orientan el siguiente experimento. No establecen un umbral general de fluidez ni predicen la latencia del chat. La salida mide el arranque del flujo y excluye el retardo acústico.
+
+### Comparación propuesta
+
+Conservar Small, el segundo de pausa y la misma respuesta completa. Comparar sintetizarla entera con reproducir una primera oración informativa mientras se prepara el resto. Alternar el orden de las variantes con Serena ya cargada. Medir la espera inicial, el hueco entre oraciones y la duración total. Valorar continuidad y comprobar Esc durante la segunda síntesis. Esta variante sigue pendiente.

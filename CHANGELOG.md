@@ -1,8 +1,9 @@
 # Historial de cambios
 
-## Práctica 11 · En medición
+## Práctica 11 · Primera medición completada
 
 - Ventana independiente con cinco tomas y dos respuestas fijas. Separa pausa y cierre, transcripción, carga de Serena, síntesis y arranque de salida. El resumen incluye cómo se sintió la espera.
+- [Medición con voz real](docs/PRACTICA11.md). La síntesis concentró la mayor parte de la diferencia entre las dos longitudes. La conversación principal mantiene su comportamiento.
 
 ## Dictado por pausa · Integrado en la PR 7
 
