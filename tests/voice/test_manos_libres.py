@@ -1,0 +1,104 @@
+"""Sesión con entrada controlada, sin abrir el micrófono ni usar pesos."""
+from threading import Event
+from time import monotonic
+from unittest.mock import Mock
+
+import pytest
+
+pytest.importorskip("numpy")
+from alfred.voice import manos_libres as lab
+from alfred.voice.capture import CaptureCancelled, CaptureError
+from .test_escucha import blocks
+from .test_reconocer import segment
+
+
+def feed(consume, levels):
+    for block in blocks(levels):
+        consume(block, monotonic(), 16000)
+
+
+def test_una_llamada_durante_el_calculo_y_saturacion_explicita():
+    entered, release = Event(), Event()
+    calls, emitted = [], []
+
+    def decode(model, samples, token):
+        calls.append(len(samples))
+        entered.set()
+        assert release.wait(3)
+        return lab.Decision.CALL
+
+    def source(cancel, consume):
+        try:
+            feed(consume, [0]*75 + [1]*20 + [0]*50)
+            assert entered.wait(2)
+            feed(consume, ([1]*20 + [0]*50)*2)
+            assert len(calls) == 1
+            return 6
+        finally:
+            release.set()
+
+    report = lab.run(None, Event(), lambda k,v: emitted.append(k), source=source, decode=decode)
+    assert report.busy == 1 and len(report.events) == len(calls) == 2
+    assert not report.events[0].overlap and report.events[1].overlap
+    assert "durante cálculo anterior" in lab.summary(report)
+    assert emitted.index("closed") < emitted.index("result")
+    assert report.ram_mib > 0 and report.cpu_seconds >= 0
+
+
+def test_esc_durante_inferencia_descarta_tambien_la_cola():
+    entered, emit, calls = Event(), Mock(), []
+
+    def decode(model, samples, token):
+        calls.append(1)
+        entered.set()
+        assert token.wait(3)
+        return lab.Decision.CALL
+
+    def source(cancel, consume):
+        feed(consume, [0]*75 + [1]*20 + [0]*50)
+        assert entered.wait(2)
+        feed(consume, [1]*20 + [0]*50)
+        cancel.set()
+        return 5
+
+    with pytest.raises(CaptureCancelled):
+        lab.run(None, Event(), emit, source=source, decode=decode)
+    assert len(calls) == 1
+    assert not any(c.args[0] == "result" for c in emit.call_args_list)
+
+
+def test_recortes_omitidos_y_privacidad(caplog):
+    def source(cancel, consume):
+        feed(consume, [0]*70+[1]*20+[0]*50+[1]*400+[0]*55+[1]*25)
+        return 12.4
+
+    engine = Mock()
+    engine.transcribe.return_value = [segment("dato confidencial")], None
+    emit = Mock()
+    report = lab.run(engine, Event(), emit, source=source)
+    assert report.long == 1 and report.partial and len(report.events) == 1
+    assert report.events[0].decision is lab.Decision.OTHER
+    assert "confidencial" not in lab.summary(report) + repr(emit.call_args_list) + caplog.text
+    engine.transcribe.assert_called_once()
+
+
+def test_senal_nula_no_se_cuenta_como_control_correcto():
+    def source(cancel, consume):
+        for block in blocks([0]*80):
+            consume(block*0, monotonic(), 16000)
+        return 1.6
+
+    with pytest.raises(CaptureError, match="señal"):
+        lab.run(None, Event(), Mock(), source=source)
+
+
+def test_puntuacion_usa_inicio_sin_duplicar_y_cuenta_extras():
+    events = tuple(lab.Observation(t, lab.Decision.CALL, 3, 2, False)
+                   for t in (4.5, 6.0, 12, 34, 35.7, 54))
+    report = lab.Report(60, events, 0, 0, False, 9, 1.5, 310)
+    text = lab.summary(report)
+    assert "llamadas 4/4" in text and "activaciones extra 2" in text
+    assert "3.00 s" in text
+    assert lab.instruction(35) == "Guarda silencio"
+    assert "Segunda" in lab.instruction(35.5)
+    assert "ASDF" in lab.instruction(25)
