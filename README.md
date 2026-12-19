@@ -31,6 +31,8 @@ La [validación en vivo](docs/PRACTICA10.md#validación-en-vivo) prueba un segun
 
 La [práctica 11](docs/PRACTICA11.md) mide la espera hasta que empieza la salida de Serena. Ejecuta `python src/practica11.py` con Small y Serena instalados. Las cinco tomas usan respuestas de prueba en voz alta, sin chat ni herramientas.
 
+La [práctica 12](docs/PRACTICA12.md) compara dos modos de síntesis de Serena en cuatro escuchas. Ejecuta `python src/practica12.py`. Solo requiere salida de audio y el modelo local de Serena.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

@@ -27,13 +27,13 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 ### Espera local
 
 - [x] [Práctica 11](docs/PRACTICA11.md). Cinco tomas con voz real. Con Serena cargada, las medianas fueron de 3.55 s para la respuesta breve y 4.75 s para la larga.
+- [x] [Práctica 12](docs/PRACTICA12.md). La variante por oraciones comenzó 0.87 s antes. En ambas escuchas se percibió una pausa rara. Se conserva la lectura habitual.
 
 ### Siguientes prácticas
 
-1. Comparar en una prueba local la síntesis completa y la reproducción por oraciones. Medir también los silencios intermedios y probar la cancelación.
-2. Medir el chat por separado antes de cambiar la conversación principal. Afinar la expresividad de Serena.
-3. Probar la interrupción por voz y evitar que Alfred se escuche a sí mismo. Mantener las autorizaciones en pantalla.
-4. Evaluar una palabra de activación local con indicador y control del micrófono.
+1. Probar la interrupción de Serena por voz en una sesión iniciada manualmente. Medir falsas interrupciones por eco y ruido. Mantener Esc y las autorizaciones en pantalla.
+2. Evaluar una palabra de activación local con indicador y control del micrófono.
+3. Medir el chat por separado antes de cambiar la conversación principal. Afinar la expresividad de Serena.
 
 ## Después
 

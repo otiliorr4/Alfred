@@ -79,6 +79,8 @@ La opción `--validar` de la práctica 10 cambia solo el intervalo de cierre a u
 
 `src/practica11.py` reutiliza los controles y el trabajador de la 10. `voice/latencia.py` cronometra desde la última trama activa observada hasta el aviso de arranque de `serena.reproducir`. Usa Small y una única instancia del motor de síntesis por ventana. El índice de la toma elige una respuesta fija. El dictado solo se muestra en la ventana. No intervienen el proveedor, el despachador ni las herramientas. Véase [Práctica 11](docs/PRACTICA11.md).
 
+`src/practica12.py` mantiene una sola prueba activa. En [la comparación por oraciones](docs/PRACTICA12.md), `voice/continuidad.py` inicia la segunda síntesis al recibir el aviso de arranque de la primera salida. El hilo auxiliar solo sintetiza. El trabajador de la prueba reproduce en orden y espera al auxiliar antes de admitir un nuevo intento. Ambos consultan la misma señal de cancelación. La ventana principal sigue usando la lectura habitual.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.

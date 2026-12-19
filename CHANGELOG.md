@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Práctica 12 · Comparación completada
+
+- Cuatro lecturas locales de un mismo guion. Se alterna el orden de las variantes entre pares y se muestran los resultados tras valorar la continuidad. Sin cambios en la conversación principal.
+- [Resultados con salida física](docs/PRACTICA12.md). La lectura completa sonó natural en ambas escuchas. Se aplaza la integración por oraciones por la pausa percibida.
+
 ## Práctica 11 · Primera medición completada
 
 - Ventana independiente con cinco tomas y dos respuestas fijas. Separa pausa y cierre, transcripción, carga de Serena, síntesis y arranque de salida. El resumen incluye cómo se sintió la espera.

@@ -43,6 +43,8 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
+Para la [práctica 12](docs/PRACTICA12.md), compara con la rama de la 11. Usa dobles de audio para comprobar el orden de reproducción, Esc durante la segunda síntesis, cierre, fallos de salida y reintentos. Revisa si la medición del hueco refleja sus límites. No actives dispositivos.
+
 Para la [práctica 11](docs/PRACTICA11.md), revisa `test_latencia.py` y `test_practica11.py`. Comprueba que la espera excluye la duración de la reproducción, la primera carga se identifica aunque se descarte una toma y la transcripción no se envía, sintetiza ni copia. Usa reloj y audio simulados.
 
 Para el cierre por pausa, la revisión inicial llegó a `b109811`. Prueba con señales sintéticas que se mantienen los tiempos de calibración (0.5 s y 1.5 s), que Esc o un error identifican el borrador previo y que solo se toleran pérdidas de muestras posteriores a la decisión de cierre. Comprueba también la liberación de la entrada al cerrar y la ausencia del dictado en los registros.
