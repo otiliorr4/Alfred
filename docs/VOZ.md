@@ -50,6 +50,16 @@ Pulsa **Glosario** para editar las pistas iniciales de Alfred, MATLAB, Simulink,
 - Si el archivo es ilegible, inválido o tiene cero bytes, la ventana avisa y sigue sin pistas. El editor advierte antes de reemplazarlo. Al desactivar las pistas se guarda una línea en blanco para distinguir esta elección de un archivo truncado. Si las desactivaste en una versión previa y aparece el aviso, puedes guardar la lista vacía de nuevo. Base y las prácticas ignoran la lista personal.
 - El guardado sincroniza el archivo temporal antes de reemplazar el anterior. Esto reduce el riesgo de pérdida ante un apagado brusco, sin garantizar recuperación ante todo fallo de disco o de energía.
 
+### Dictado con F8
+
+Con Small o Base, pulsa F8 una vez y guarda silencio durante medio segundo hasta «Habla ahora». Tras detectar actividad, la ventana cierra el micrófono al acumular un segundo de pausa. Si reanudas antes de ese segundo, la toma continúa. El máximo sigue siendo seis segundos desde que empieza la grabación. La detección depende del nivel de sonido y un ruido sostenido puede alargar la toma.
+
+Si sueles hacer pausas más largas, marca **Grabación fija · 6 s** antes de pulsar F8. Recupera la captura anterior, con 1.5 s iniciales de calibración. La casilla se bloquea durante las operaciones, conserva su valor al pulsar Nueva sesión y se desmarca al volver a abrir la ventana.
+
+Al cambiar de modo, la ventana indica cuánto tarda la señal. **Espera «Habla ahora»** en cada toma. Si hablas durante la calibración, Alfred puede confundir tu voz con el fondo o perder el inicio de una frase como «No abras MATLAB». El aviso reduce el riesgo, pero el detector no recupera las palabras perdidas.
+
+**Escucha** mide la duración de audio hasta la decisión de cierre. **Cálculo** mide la transcripción local. Ninguna cifra incluye la respuesta del chat ni la síntesis. Si en automático se alcanza el límite, revisa el final de la frase. Esc o una toma fallida conservan el borrador anterior. Revisa el texto, especialmente las negaciones, antes de elegir un destino.
+
 ### Comprobación manual
 
 Prueba antes «Alfredo llega tarde», «No abras MATLAB» y una frase nueva con un término del glosario. Verifica que F8 solo rellene el borrador. Las dos primeras frases no deben ofrecer apertura si la transcripción conserva el texto. Revisa especialmente la negación. Ante un error, corrige o borra el borrador.
@@ -58,7 +68,10 @@ Prueba antes «Alfredo llega tarde», «No abras MATLAB» y una frase nueva con 
 | --- | --- |
 | Pulsa F9 al abrir | Serena dice el saludo. La primera carga tarda unos segundos |
 | Marca «Leer hora, estado y disco» | Se habilita la lectura de estas consultas hasta desmarcarla o empezar otra sesión |
-| Pulsa F8, espera 1.5 s y pregunta «¿Qué hora es?» | Tras una toma de 6 s aparece un borrador editable. También puedes escribir |
+| Pulsa F8, espera «Habla ahora» y pregunta «¿Qué hora es?» | La pausa cierra la entrada y aparece un borrador editable. No se envía solo |
+| Marca «Grabación fija · 6 s» y repite la pregunta tras la señal | Escucha indica 6 s. Desmarca la casilla para volver al cierre por pausa |
+| Dicta «No abras MATLAB» después de la señal en ambos modos | Comprueba que el borrador conserva el «no» y que no se ofrece abrir el programa |
+| Con el borrador visible, pulsa F8 y cancela con Esc | El estado indica «Se conserva el borrador anterior». Ese texto sigue disponible y no se inicia ninguna acción |
 | Revisa el borrador y pulsa «Fecha y hora · Local» | La hora aparece en pantalla y Serena la lee |
 | Consulta «Estado del equipo» y pulsa Esc durante la lectura | Se detiene el sonido. F9 repite el resultado sin volver a consultar |
 | Solicita «Abre MATLAB» y elige «No» | Se deniega la apertura |

@@ -82,11 +82,24 @@ class OfflineTests(unittest.TestCase):
         with self.assertRaises(stt.CaptureCancelled):
             stt.recognize(self.model, self.audio, self.cancel)
 
+    def test_senal_fija_espera_un_segundo_y_medio(self):
+        def recording(cancel, progress):
+            for sec in (0.5, 1.49, 1.5):
+                progress(sec, -40)
+            return self.audio
+
+        self.model.transcribe.return_value = [segment()], None
+        events = []
+        with patch.object(stt, "capture", side_effect=recording):
+            stt.take(self.model, self.cancel, lambda key, value: events.append((key, value)), fixed=True)
+        self.assertEqual([value for key, value in events if key == "progress"],
+                         [(0.5, "fondo"), (1.49, "fondo"), (1.5, "espera")])
+
     def test_no_inference_after_failed_or_cancelled_recording(self):
         with patch("alfred.voice.reconocer.capture", side_effect=stt.CaptureError("Silencio")):
             with self.assertRaises(stt.CaptureError):
-                stt.take(self.model, self.cancel, Mock())
+                stt.take(self.model, self.cancel, Mock(), fixed=True)
         with patch("alfred.voice.reconocer.capture", return_value=self.audio):
             with self.assertRaises(stt.CaptureCancelled):
-                stt.take(self.model, self.cancel, lambda *_: self.cancel.set())
+                stt.take(self.model, self.cancel, lambda *_: self.cancel.set(), fixed=True)
         self.model.transcribe.assert_not_called()

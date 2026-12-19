@@ -19,9 +19,19 @@ Esa guía es la fuente común con Codex: escribe allí lo que deban saber ambos.
 
 Las pruebas de instrucciones solo comprueban que las reglas estén escritas. Que el modelo las cumpla lo muestran `evals/` y el uso real.
 
+## Práctica 10
+
+La ventana principal adopta el cierre por pausa de un segundo con una opción para captura fija. Revisa `voice/reconocer.py`, `voice/ventana.py` y `test_dictado.py`. Comprueba F8, Esc, falta de actividad, límite, selección de modo y conservación del borrador previo con Small y Base. El cambio de captura no debe alterar permisos ni permitir envíos automáticos.
+
+Verifica que `--validar` aplique un segundo de espera y que el inicio sin argumentos siga en 800 ms. En `test_validacion_pausa.py` se distingue actividad débil de actividad breve. Ningún diagnóstico debe copiar texto reconocido.
+
+En la 10B comprueba que el cierre de 800 ms coincida con el detector en vivo para el mismo audio, que la referencia no corte prematuramente y que el resumen excluya el texto dictado. Revisa `test_margenes.py` y `test_pausas.py`.
+
+Lee [la guía](docs/PRACTICA10.md). Revisa el cierre de `capture._record` con y sin detector, la llegada de audio en bloques irregulares y Esc durante captura o inferencia. Distingue la decisión de cierre por muestras, el tiempo de pared y el corte percibido. Comprueba que el resumen no exporte transcripciones. Usa los dobles de `tests/voice/test_final_frase.py`, `test_ensayo.py` y `test_practica10.py`.
+
 ## Integración del dictado
 
-Compara toda la rama con `origin/main` para incluir las prácticas 08 y 09. Sigue `src/voz.py` hasta F8 y el borrador. Verifica la selección de pesos, el modo Base, el archivo de preferencias, la cancelación y las negaciones. Consulta [VOZ.md](docs/VOZ.md), `tests/voice/test_dictado.py` y `tests/voice/test_glosario.py`. Mantén las pruebas aisladas de credenciales, dispositivos, red y del glosario real.
+La PR 6 integró el dictado con Small. Sigue `src/voz.py` hasta F8 y el borrador. Verifica la selección de pesos, el modo Base, el archivo de preferencias, la cancelación y las negaciones. Consulta [VOZ.md](docs/VOZ.md), `tests/voice/test_dictado.py` y `tests/voice/test_glosario.py`. Mantén las pruebas aisladas de credenciales, dispositivos, red y del glosario real.
 
 ## Práctica 09
 
@@ -32,5 +42,7 @@ Consulta [la guía](docs/PRACTICA09.md) y `tests/voice/test_ajustes.py`. Revisa 
 Revisa que ambos motores reciban los mismos recortes, que una transcripción vacía cuente como omisión y que el resumen excluya los textos. Usa los dobles de `tests/voice/test_medicion.py`. No actives el micrófono ni descargues modelos para la revisión.
 
 ## Revisión de voz
+
+Para el cierre por pausa, la revisión inicial llegó a `b109811`. Prueba con señales sintéticas que se mantienen los tiempos de calibración (0.5 s y 1.5 s), que Esc o un error identifican el borrador previo y que solo se toleran pérdidas de muestras posteriores a la decisión de cierre. Comprueba también la liberación de la entrada al cerrar y la ausencia del dictado en los registros.
 
 Lee [docs/VOZ.md](docs/VOZ.md). En una revisión de solo lectura compara con `origin/main`. Sigue F8 hasta el borrador y las dos rutas de despacho, después F9 y Esc. Examina permisos caducados, cambios de sesión, resultados tardíos y el límite entre texto local y proveedor. Se validaron los seis pasos manuales de la PR 2. La prueba de Bluetooth corresponde al prototipo. En mantenimiento comprueba el permiso de recuerdos de sesión, el estilo diferido y la privacidad del diagnóstico. No accedas a credenciales, dispositivos ni servicios para reproducirla. La suite de voz usa el entorno opcional y dobles de prueba.

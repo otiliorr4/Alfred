@@ -13,6 +13,8 @@ Conversar requiere una clave de la API de OpenAI y genera costes. Sin clave func
 
 La [guía de voz](docs/VOZ.md) incluye el mapa de carpetas. F8 graba un borrador, F9 reproduce y Esc interrumpe. La voz es opcional. Los archivos de modelos y el entorno de Python permanecen en el equipo.
 
+Al pulsar F8, espera «Habla ahora» para que se conserve el inicio de la frase. La calibración dura 0.5 s. Después de detectar actividad, el micrófono se cierra tras un segundo de pausa o al alcanzar seis segundos de grabación. Puedes marcar **Grabación fija · 6 s** si necesitas pausas largas. En ese modo la calibración dura 1.5 s.
+
 El dictado usa Whisper Small en CPU. **Glosario** permite editar las pistas de vocabulario y guardarlas localmente. Para un consumo menor usa `python src/voz.py --modelo base` con Base instalado. Las instalaciones anteriores con solo Base lo conservan hasta preparar Small.
 
 En la ventana puedes escribir «Recuerda que prefiero respuestas breves» y pulsar **Recordar en sesión** sin configurar una clave. Decide si permites compartir ese recuerdo con el chat. Se descarta al cerrar o reiniciar la sesión.
@@ -20,6 +22,12 @@ En la ventana puedes escribir «Recuerda que prefiero respuestas breves» y puls
 Para comparar el dictado de Whisper Base y Small, abre la [práctica 08](docs/PRACTICA08.md). Es independiente de la conversación y no requiere clave de API.
 
 La [práctica 09](docs/PRACTICA09.md) usa Small en CPU para comparar vocabulario técnico, tiempo de respuesta y falsos positivos con silencio y teclado. Se ejecuta localmente con `python src/practica09.py`.
+
+La [práctica 10](docs/PRACTICA10.md) mide el final de frase en ocho tomas con `python src/practica10.py`. El micrófono se abre con F8 y se cierra tras una pausa o a los seis segundos. Este experimento está separado de la conversación.
+
+La [práctica 10B](docs/PRACTICA10.md#práctica-10b) compara cuatro márgenes de pausa con las mismas cinco grabaciones de seis segundos. Inicia con `python src/practica10b.py`.
+
+La [validación en vivo](docs/PRACTICA10.md#validación-en-vivo) prueba un segundo de pausa y mide la apertura en tres frases. Ejecuta `python src/practica10.py --validar`.
 
 ## Inicio de la consola en Windows
 

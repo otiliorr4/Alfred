@@ -1,11 +1,29 @@
 # Historial de cambios
 
-## Dictado con Small · En revisión
+## Dictado por pausa · En revisión
+
+- F8 con Small y Base cierra tras un segundo de pausa una vez detectada actividad. La casilla de grabación fija recupera el modo anterior. La ventana indica escucha y cálculo por separado y advierte al alcanzar el límite en automático.
+- Al cambiar de modo se indica cuánto esperar antes de hablar. Si se cancela una toma o falla, la ventana avisa cuando queda un borrador previo.
+- Una pérdida de muestras posterior a la decisión de cierre por pausa ya no descarta la frase capturada. Se siguen rechazando pérdidas anteriores.
+
+## Validación en vivo · Primera medición completada
+
+- Tres frases con cierre tras un segundo de pausa. Métricas de apertura para investigar tomas sin actividad detectada.
+
+## Práctica 10B · Primera medición completada
+
+- Cinco tomas de seis segundos con cuatro cierres simulados y una referencia. Se comparan las negaciones, los finales de frase y la actividad posterior sin modificar el dictado habitual.
+
+## Práctica 10 · En evaluación
+
+- Ventana independiente para medir el cierre por pausa. Distingue tiempo de escucha, cálculo, tiempo total y percepción de corte en seis frases y dos controles sin voz.
+
+## Dictado con Small · PR 6 integrada
 
 - Una descarga incompleta de Small permite seguir con Base en el inicio automático. El guardado sincroniza el temporal antes del reemplazo y el editor avisa si el archivo anterior estaba truncado o era ilegible.
 
 - Whisper Small con glosario editable y local. Base se puede elegir con `--modelo base` y sigue disponible en instalaciones anteriores.
-- F8 mantiene el borrador editable. Se probaron la cancelación, las negaciones, los nombres parecidos y la gestión de errores al guardar el vocabulario. Falta la prueba humana de la ventana integrada.
+- F8 mantiene el borrador editable. Se probaron la cancelación, las negaciones, los nombres parecidos y la gestión de errores al guardar el vocabulario. La prueba personal de la ventana integrada se completó con Small y Base.
 
 ## Práctica 09 · Medición inicial completada
 

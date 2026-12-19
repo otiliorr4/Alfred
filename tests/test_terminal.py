@@ -112,7 +112,11 @@ def run_in_console(tmp_path):
     )
     command = [sys.executable, "-X", "utf8", str(script), SRC, str(result)]
     if windows:
-        child = subprocess.Popen(command, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        # Conservar la consola real sin robar el foco ni recibir teclas de la persona.
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = subprocess.SW_HIDE
+        child = subprocess.Popen(command, creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=startup)
         try:
             code, screen = child.wait(timeout=60), ""
         finally:

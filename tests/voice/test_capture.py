@@ -49,6 +49,10 @@ def device(rate, samples=None, status=False):
 
 
 class CaptureTests(unittest.TestCase):
+    def test_recorte_fijo_ignora_actividad_durante_la_calibracion(self):
+        samples = signal(16000, (.8, 1.1, .08), (1.5, 2, .08))
+        np.testing.assert_array_equal(trim(samples, 16000), samples[20800:36800])
+
     def test_signal_converted_to_mono_16k(self):
         for rate in (44100, 48000, 16000):
             context, fake = device(rate, signal(rate, (2.32, 3.56, 0.06)))

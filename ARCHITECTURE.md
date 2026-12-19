@@ -59,11 +59,23 @@ F8 → capture → reconocer (Whisper) → borrador editable ← teclado
 
 Las órdenes directas de memoria se reconocen con `memory_request` tanto en la ventana como en el núcleo. La ventana las deriva a `Assistant.submit` por el canal local, sin preparar el proveedor. La autorización para compartir el dato es independiente de la autorización de envío del chat. El agente aplica el estilo al preparar el primer envío sin perder las instrucciones de la interfaz.
 
+### Cierre de la entrada
+
+Al pulsar F8, Tk toma el valor de la casilla de grabación fija y las pistas de dictado. El trabajador de `reconocer.take` usa `final_frase.capture_auto` con el mismo segundo de pausa de la validación o la captura fija anterior. Ambas cierran la entrada antes de inferir. Ni la falta de actividad ni la cancelación abren otra toma. El resultado distingue la duración del recorte, la escucha y el cálculo. El diagnóstico de niveles de las prácticas queda fuera del borrador y de los registros.
+
+La señal para hablar depende de la calibración del modo activo. La captura automática acepta el prefijo de audio si el detector confirma la pausa sin pérdidas de muestras. Las pérdidas posteriores durante el cierre del flujo quedan fuera de ese prefijo. La cancelación sigue descartando el resultado. Si queda texto de la toma anterior, la interfaz lo señala al cancelar o fallar.
+
 ## Medición de dictado
 
 `src/practica08.py` reutiliza la captura y el reconocimiento sin crear una sesión de Alfred. `voice/medicion.py` evalúa por turnos ambos modelos sobre los mismos recortes en memoria. Una toma válida que no genera texto cuenta como omisión. Una falla de captura admite repetir la toma. Los resultados agregados solo se copian por decisión de la persona.
 
 `src/practica09.py` especializa esa ventana. `voice/ajustes.py` carga Small una vez por bloque con actividad y rota tres configuraciones sobre cada toma. Los controles sin voz admiten `NoActivity` como resultado filtrado. Una señal nula sigue siendo un error. El glosario y el ancho de búsqueda se pasan por llamada, sin estado global que afecte al dictado normal.
+
+`src/practica10.py` abre una ventana independiente. `voice/final_frase.py` observa el prefijo ya recibido por `capture._record` fuera del callback de audio. Evalúa tramas de 20 ms antes de recortar. El cierre por pausa se solicita solo tras actividad. En ausencia de observador se conserva la captura fija. El trabajador de `voice/ensayo.py` espera a que se cierre la entrada antes de transcribir. Tk descarta resultados cancelados, recoge la valoración y permite copiar las métricas sin texto. Véase [Práctica 10](docs/PRACTICA10.md).
+
+`src/practica10b.py` comparte la ventana de la 10, pero graba seis segundos fijos. `capture_margins` recorre las tramas una vez y guarda la primera decisión de cada margen. La referencia usa la última actividad disponible. Los recortes con los mismos bordes comparten un único array. `voice/pausas.py` reutiliza su transcripción únicamente dentro de esa toma. La actividad posterior se calcula a partir de la señal, independientemente del texto.
+
+La opción `--validar` de la práctica 10 cambia solo el intervalo de cierre a un segundo y la lista de frases. El detector agrega métricas de nivel y duración del inicio. Una toma sin actividad no pasa a Small. La comparación 10B y el arranque normal de la práctica 10 mantienen sus parámetros.
 
 ## Recorrido de un turno
 

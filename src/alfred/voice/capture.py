@@ -86,10 +86,18 @@ def _resample(audio: np.ndarray, rate: int) -> np.ndarray:
     return np.concatenate([f.to_ndarray()[0] for f in frames])
 
 
-def _record(cancel: Event, progress: Callable[[float, float], None]) -> tuple[np.ndarray, int]:
+def _record(
+    cancel: Event,
+    progress: Callable[[float, float], None] | None,
+    *,
+    stop_when: Callable[[np.ndarray, int], bool] | None = None,
+) -> tuple[np.ndarray, int]:
+    """El hilo que abre la entrada puede evaluar el prefijo ya escrito y cerrarla antes."""
     import sounddevice as sd
 
     rate = round(sd.query_devices(kind="input")["default_samplerate"])
+    if rate < 8_000:
+        raise CaptureError("Frecuencia de entrada no compatible. Revisa el micrófono.")
     audio = np.empty(SECONDS * rate, dtype=np.float32)
     count = 0
     failed = False
@@ -110,7 +118,8 @@ def _record(cancel: Event, progress: Callable[[float, float], None]) -> tuple[np
     with sd.InputStream(samplerate=rate, channels=1, dtype="float32", callback=receive):
         deadline = monotonic() + SECONDS + 3
         reported = 0
-        progress(0.0, -120.0)
+        if progress is not None:
+            progress(0.0, -120.0)
         while reported < len(audio):
             if cancel.is_set():
                 raise CaptureCancelled
@@ -120,11 +129,20 @@ def _record(cancel: Event, progress: Callable[[float, float], None]) -> tuple[np
                 raise CaptureError("El micrófono no respondió a tiempo. Revisa la entrada de Windows.")
             end = count
             if end > reported:
-                progress(end / rate, _db(audio[reported:end]))
+                if progress is not None:
+                    progress(end / rate, _db(audio[reported:end]))
                 reported = end
+                if stop_when is not None and stop_when(audio[:end], rate):
+                    # El prefijo ya está completo. Una pérdida durante el cierre
+                    # del flujo solo afecta a muestras posteriores a la decisión.
+                    if not failed:
+                        return audio[:reported], rate
+                    break
             if reported < len(audio):
                 cancel.wait(0.04)
-    return audio, rate
+    if failed:
+        raise CaptureError("Se perdieron muestras. Cierra otras aplicaciones de audio y repite.")
+    return audio[:reported], rate
 
 
 def capture(cancel: Event, progress: Callable[[float, float], None]) -> np.ndarray:
