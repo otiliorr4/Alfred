@@ -32,7 +32,7 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 ### Siguientes prácticas
 
 1. [Prácticas 13 y 13B](docs/PRACTICA13.md). Comparación completada con voz real. Mantener 6/8 como referencia experimental. El falso corte por teclado fue intermitente. Revisar su frecuencia antes de integrar la interrupción en la conversación. Mantener Esc y las autorizaciones en pantalla.
-2. [Práctica 14](docs/PRACTICA14.md). Comprobar «Alfred» aislado con tres llamadas y cinco controles antes de probar una sesión manos libres de duración limitada.
+2. [Práctica 14](docs/PRACTICA14.md). Serie manual completada con tres llamadas detectadas y cero falsas activaciones en cinco controles. Se propone probar una sesión local de 60 s con inicio manual, indicador de micrófono, Esc y cierre automático. Medir tiempos de reacción, periodos sin escucha, uso de CPU y falsas activaciones.
 3. Medir el chat por separado antes de cambiar la conversación principal. Afinar la expresividad de Serena.
 
 ## Después

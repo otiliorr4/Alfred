@@ -33,6 +33,20 @@ Se prueba la transcripción completa sin glosario ni pistas del guion. Solo se a
 
 ## Estado y límites
 
-En una comprobación con Serena sintética, Small sin pistas reconoció el nombre aislado, rechazó «Alfredo» y descartó la mención. En una comparación previa, sugerir los dos nombres hizo que interpretase la llamada como «Alfredo». El dictado habitual conserva su glosario. Queda pendiente la validación con voz real.
+En una comprobación con Serena sintética, Small sin pistas reconoció el nombre aislado, rechazó «Alfredo» y descartó la mención. En una comparación previa, sugerir los dos nombres hizo que interpretase la llamada como «Alfredo». El dictado habitual conserva su glosario.
+
+### Primera serie con voz real
+
+Se detectaron las tres llamadas y no hubo activaciones en los cinco controles. La mediana del cálculo de Small para las tres llamadas fue de 1.67 s después de cerrar la entrada. No incluye la espera de un segundo de pausa ni mide la latencia de una sesión manos libres.
+
+| Caso | Resultado observado |
+| --- | --- |
+| Llamada normal, pregunta y llamada a distancia | Tres detecciones. Cálculo de 1.69, 1.67 y 1.62 s, respectivamente |
+| Nombre parecido | Small devolvió «Alfredo» y el indicador quedó apagado |
+| Mención y conversación | Ambas se clasificaron como «otro texto». La mención no produjo una coincidencia con «Alfred» como palabra completa. El texto exacto no se conserva |
+| Silencio | No se detectó actividad y se omitió Small |
+| Teclado | Se alcanzó el límite de 6 s. La toma se descartó antes de transcribir |
+
+El resultado de la mención no confirma que Small reconociera el nombre dentro de la frase. El control de teclado verifica el descarte por duración. No resuelve el falso corte durante la reproducción de la práctica 13, que usa otro detector.
 
 Este ejercicio mide una primera referencia en tomas manuales. Para evaluar escucha manos libres habría que medir también falsas activaciones por tiempo de uso, consumo de recursos y tiempos de reacción con una sesión acotada y cancelable. No hay escucha permanente.
