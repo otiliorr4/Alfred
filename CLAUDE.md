@@ -43,6 +43,8 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
+Para la [práctica 13](docs/PRACTICA13.md), revisa el flujo de audio en `voice/interrupcion.py`, la ventana y sus pruebas. Simula silencio, eco, golpes, voz simultánea, fallos del dispositivo y Esc. Comprueba que solo se abre un flujo por petición manual, que el micrófono nunca alimenta las bocinas y que una toma cancelada no aporta métricas.
+
 Para la [práctica 12](docs/PRACTICA12.md), compara con la rama de la 11. Usa dobles de audio para comprobar el orden de reproducción, Esc durante la segunda síntesis, cierre, fallos de salida y reintentos. Revisa si la medición del hueco refleja sus límites. No actives dispositivos.
 
 Para la [práctica 11](docs/PRACTICA11.md), revisa `test_latencia.py` y `test_practica11.py`. Comprueba que la espera excluye la duración de la reproducción, la primera carga se identifica aunque se descarte una toma y la transcripción no se envía, sintetiza ni copia. Usa reloj y audio simulados.

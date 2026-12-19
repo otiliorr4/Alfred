@@ -31,7 +31,7 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 
 ### Siguientes prácticas
 
-1. Probar la interrupción de Serena por voz en una sesión iniciada manualmente. Medir falsas interrupciones por eco y ruido. Mantener Esc y las autorizaciones en pantalla.
+1. [Práctica 13](docs/PRACTICA13.md). Probar en cinco tomas la interrupción por nivel sostenido. Evaluar el eco, el teclado y las intervenciones omitidas antes de pensar en la integración. Mantener Esc y las autorizaciones en pantalla.
 2. Evaluar una palabra de activación local con indicador y control del micrófono.
 3. Medir el chat por separado antes de cambiar la conversación principal. Afinar la expresividad de Serena.
 
