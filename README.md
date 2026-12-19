@@ -37,6 +37,8 @@ La [práctica 13](docs/PRACTICA13.md) prueba la interrupción de Serena por soni
 
 En la [práctica 13B](docs/PRACTICA13.md#práctica-13b), `python src/practica13b.py` compara tres reglas en las mismas cinco tomas. Serena termina las lecturas. Los cortes se simulan localmente.
 
+La [práctica 14](docs/PRACTICA14.md) comprueba si Small reconoce «Alfred» como llamada aislada en ocho tomas con F8. Ejecuta `python src/practica14.py`. La detección solo enciende un indicador en pantalla y no abre otro turno.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:
