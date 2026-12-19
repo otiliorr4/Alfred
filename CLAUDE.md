@@ -43,6 +43,8 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
+En la 13B comprueba que Silero se ejecuta después de cerrar el flujo, que el análisis solo usa ventanas completas hasta cada instante y que el audio se descarta. Verifica que las tres reglas comparten la toma y que la práctica 13 sigue cortando en vivo.
+
 Para la [práctica 13](docs/PRACTICA13.md), revisa el flujo de audio en `voice/interrupcion.py`, la ventana y sus pruebas. Simula silencio, eco, golpes, voz simultánea, fallos del dispositivo y Esc. Comprueba que solo se abre un flujo por petición manual, que el micrófono nunca alimenta las bocinas y que una toma cancelada no aporta métricas.
 
 Para la [práctica 12](docs/PRACTICA12.md), compara con la rama de la 11. Usa dobles de audio para comprobar el orden de reproducción, Esc durante la segunda síntesis, cierre, fallos de salida y reintentos. Revisa si la medición del hueco refleja sus límites. No actives dispositivos.

@@ -1,6 +1,12 @@
 # Historial de cambios
 
-## Práctica 13 · Pendiente de prueba física
+## Práctica 13B · Pendiente de prueba física
+
+- Comparación de los cortes simulados por nivel, nivel con Silero VAD y ocho tramas seguidas. La 13 original mantiene los cortes en vivo.
+
+## Práctica 13 · Primera medición completada
+
+- Las dos intervenciones vocales detuvieron la lectura al empezar a hablar. El teclado provocó un falso corte y el control de silencio terminó sin interrupción.
 
 - Ventana independiente para interrumpir una lectura según el nivel sostenido del micrófono. Calibración con Serena, controles de silencio y teclado, dos intervenciones y resumen sin audio. Sin cambios en la conversación habitual.
 - Las prácticas 11 y 12 se integraron en las PR 8 y 9. La síntesis por oraciones permanece como experimento.
