@@ -18,6 +18,7 @@ MUTED, RED, MINT, GOLD = "#425f73", "#9d3636", "#90f0cb", "#ffdd93"
 
 class Practica10:
     number = "10"
+    trial_timeout = 45
     prompts = PROMPTS
     report = staticmethod(summary)
     heading = "Final de frase"
@@ -146,7 +147,7 @@ class Practica10:
 
     def begin(self, loading=False):
         token = self.job = Event()
-        self.deadline = monotonic() + (90 if loading else 45)
+        self.deadline = monotonic() + (90 if loading else self.trial_timeout)
         self.refresh("Cargando Small en CPU…" if loading else "Abriendo micrófono…")
         events, engine, loader, run = self.events, self.engine, self.loader, self.measure
 
@@ -217,10 +218,12 @@ class Practica10:
                 break
             if token is not self.job:
                 continue
-            if key in ("progress", "closed"):
+            if key in ("progress", "closed", "status"):
                 if not token.is_set():
                     if key == "progress":
                         self.progress(*value)
+                    elif key == "status":
+                        self.state["text"] = value
                     else:
                         self.bar["value"] = value
                         self.state["text"] = "Micrófono cerrado    ·    Procesando en tu equipo…"
