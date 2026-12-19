@@ -1,5 +1,18 @@
 # Historial de cambios
 
+## Práctica 13B · Primera comparación completada
+
+- En cinco lecturas con micrófono y bocinas, las decisiones simuladas de 6/8 y 6/8 con Silero coincidieron. La regla 8/8 omitió una intervención. El fallo de teclado de la 13 no se reprodujo en esta toma.
+
+- Comparación de los cortes simulados por nivel, nivel con Silero VAD y ocho tramas seguidas. La 13 original mantiene los cortes en vivo.
+
+## Práctica 13 · Primera medición completada
+
+- Las dos intervenciones vocales detuvieron la lectura al empezar a hablar. El teclado provocó un falso corte y el control de silencio terminó sin interrupción.
+
+- Ventana independiente para interrumpir una lectura según el nivel sostenido del micrófono. Calibración con Serena, controles de silencio y teclado, dos intervenciones y resumen sin audio. Sin cambios en la conversación habitual.
+- Las prácticas 11 y 12 se integraron en las PR 8 y 9. La síntesis por oraciones permanece como experimento.
+
 ## Práctica 12 · Comparación completada
 
 - Cuatro lecturas locales de un mismo guion. Se alterna el orden de las variantes entre pares y se muestran los resultados tras valorar la continuidad. Sin cambios en la conversación principal.

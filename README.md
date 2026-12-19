@@ -33,6 +33,10 @@ La [práctica 11](docs/PRACTICA11.md) mide la espera hasta que empieza la salida
 
 La [práctica 12](docs/PRACTICA12.md) compara dos modos de síntesis de Serena en cuatro escuchas. Ejecuta `python src/practica12.py`. Solo requiere salida de audio y el modelo local de Serena.
 
+La [práctica 13](docs/PRACTICA13.md) prueba la interrupción de Serena por sonido sostenido en cinco tomas manuales. Ejecuta `python src/practica13.py` y usa las bocinas y el micrófono integrados. F8 inicia una toma y Esc la cancela. No se reconocen palabras ni se ejecutan órdenes.
+
+En la [práctica 13B](docs/PRACTICA13.md#práctica-13b), `python src/practica13b.py` compara tres reglas en las mismas cinco tomas. Serena termina las lecturas. Los cortes se simulan localmente.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

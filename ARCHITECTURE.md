@@ -81,6 +81,12 @@ La opción `--validar` de la práctica 10 cambia solo el intervalo de cierre a u
 
 `src/practica12.py` mantiene una sola prueba activa. En [la comparación por oraciones](docs/PRACTICA12.md), `voice/continuidad.py` inicia la segunda síntesis al recibir el aviso de arranque de la primera salida. El hilo auxiliar solo sintetiza. El trabajador de la prueba reproduce en orden y espera al auxiliar antes de admitir un nuevo intento. Ambos consultan la misma señal de cancelación. La ventana principal sigue usando la lectura habitual.
 
+## Interrupción experimental
+
+En la [práctica 13](docs/PRACTICA13.md), `src/practica13.py` sintetiza el guion una vez y solo solicita audio al pulsar F8 o Iniciar. `voice/interrupcion.py` abre un flujo dúplex por toma con una frecuencia común. En cada bloque de 20 ms calcula el nivel del micrófono y entrega a la salida únicamente el guion. El detector mantiene niveles de fondo y una ventana de ocho tramas. La primera toma estima la referencia. En las demás, un nivel sostenido suficiente aborta la salida. El trabajador cierra el flujo antes de publicar el resultado. Esc descarta el intento, incluso si ya había un resultado en la cola. La ventana de conversación no usa este detector.
+
+La 13B reutiliza ese flujo sin cortarlo por nivel. `voice/interrupcion.py` reserva un búfer por toma y anota cuándo se cumple la regla original y cuándo hay ocho tramas consecutivas. Con el flujo cerrado, `voice/filtro_voz.py` evalúa la señal con el modelo local de Silero. Para cada candidato usa solo las ventanas de voz ya completas en ese punto. El búfer de entrada se limpia al salir. La ventana recibe métricas sin audio. En la 13 original no se reserva ese búfer ni se carga el modelo VAD.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
