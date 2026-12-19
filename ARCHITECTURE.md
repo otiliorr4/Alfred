@@ -87,6 +87,10 @@ En la [práctica 13](docs/PRACTICA13.md), `src/practica13.py` sintetiza el guion
 
 La 13B reutiliza ese flujo sin cortarlo por nivel. `voice/interrupcion.py` reserva un búfer por toma y anota cuándo se cumple la regla original y cuándo hay ocho tramas consecutivas. Con el flujo cerrado, `voice/filtro_voz.py` evalúa la señal con el modelo local de Silero. Para cada candidato usa solo las ventanas de voz ya completas en ese punto. El búfer de entrada se limpia al salir. La ventana recibe métricas sin audio. En la 13 original no se reserva ese búfer ni se carga el modelo VAD.
 
+## Llamada por nombre
+
+En la [práctica 14](docs/PRACTICA14.md), `src/practica14.py` reutiliza el trabajador, la cancelación y los controles de la 10. `voice/llamada.py` usa una toma por F8 y Small sin pistas. Se descartan tomas al límite y sin actividad. El modo opcional `require_all` de `reconocer.recognize` evita aceptar un nombre aislado tras eliminar palabras dudosas. El detector desconoce el resultado esperado. Solo devuelve una categoría y tiempos. La interfaz contrasta esa categoría con el guion y muestra un indicador. No hay ruta al despachador ni escucha continua.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.

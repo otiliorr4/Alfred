@@ -37,7 +37,7 @@ class Result:
     at_limit: bool = False
 
 
-def recognize(model, audio, cancel: Event, *, beam_size=3, hotwords=None) -> Result:
+def recognize(model, audio, cancel: Event, *, beam_size=3, hotwords=None, require_all=False) -> Result:
     if cancel.is_set():
         raise CaptureCancelled
     if not 0 < len(audio) <= MODEL_RATE * SECONDS:
@@ -56,6 +56,9 @@ def recognize(model, audio, cancel: Event, *, beam_size=3, hotwords=None) -> Res
         # Un ruido sostenido puede pasar el detector de energía.
         if item.no_speech_prob < 0.6 and item.avg_logprob >= -1.0:
             parts.append(item.text.strip())
+        elif require_all:
+            # Omitir palabras dudosas podría convertir una mención en una llamada.
+            raise NoTranscript("Hay un tramo de voz dudoso.")
     if cancel.is_set():
         raise CaptureCancelled
     text = " ".join(" ".join(parts).split())

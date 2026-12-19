@@ -43,6 +43,8 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
+En la [práctica 14](docs/PRACTICA14.md), comprueba «Alfredo», menciones, palabras dudosas, silencio, límite de captura y cancelación tardía. El indicador es el único efecto de una detección. Revisa que no se incluyan las transcripciones en el resumen y que el dictado de conversación conserve su configuración.
+
 En la 13B comprueba que Silero se ejecuta después de cerrar el flujo, que el análisis solo usa ventanas completas hasta cada instante y que el audio se descarta. Verifica que las tres reglas comparten la toma y que la práctica 13 sigue cortando en vivo.
 
 Para la [práctica 13](docs/PRACTICA13.md), revisa el flujo de audio en `voice/interrupcion.py`, la ventana y sus pruebas. Simula silencio, eco, golpes, voz simultánea, fallos del dispositivo y Esc. Comprueba que solo se abre un flujo por petición manual, que el micrófono nunca alimenta las bocinas y que una toma cancelada no aporta métricas.

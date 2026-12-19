@@ -58,6 +58,8 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 ## Relevo
 
+La PR 10 integró las prácticas 13 y 13B. La [práctica 14](docs/PRACTICA14.md) se probó con audio sintético y con ocho tomas manuales reales. Detectó las tres llamadas y no se activó en los cinco controles. No se ha medido la escucha continua. No pasarle la respuesta esperada al reconocedor. No conectar la detección a permisos, al chat ni a las herramientas.
+
 Las PR 2 y 3 integraron la voz y el mantenimiento en main. Las prácticas [08](docs/PRACTICA08.md) y [09](docs/PRACTICA09.md) se midieron con voz real. La PR 6 integró Small con glosario y conservó Base. Consulta [docs/VOZ.md](docs/VOZ.md). Los experimentos mantienen sus propios ajustes fijos. Prueba el glosario en una carpeta temporal. No leas ni publiques el archivo personal.
 
 - Para la suite completa instala `requirements-voice.txt`, que incluye las dependencias de texto. Ejecuta `python -m pytest -q -rs`. Las pruebas con Tk necesitan pantalla. No descargues pesos para la suite.

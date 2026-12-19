@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## Práctica 14 · Primera medición con voz real
+
+- Tres llamadas detectadas y cero falsas activaciones en cinco controles manuales. Mediana de reconocimiento de 1.67 s para las llamadas. La toma de teclado llegó al límite y se descartó antes de transcribir.
+
+- Ocho tomas para medir llamadas, omisiones y falsas activaciones con Small local. El indicador solo responde al nombre aislado. No hay acciones ni escucha en segundo plano.
+- Las prácticas 13 y 13B quedaron integradas en la PR 10 como experimentos independientes.
+
 ## Práctica 13B · Primera comparación completada
 
 - En cinco lecturas con micrófono y bocinas, las decisiones simuladas de 6/8 y 6/8 con Silero coincidieron. La regla 8/8 omitió una intervención. El fallo de teclado de la 13 no se reprodujo en esta toma.
