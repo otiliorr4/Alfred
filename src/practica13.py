@@ -13,12 +13,20 @@ CUES = {"Calibración": "Sigue en silencio", "Silencio": "Sigue en silencio",
 
 
 class Practica13:
+    number = "13"
+    heading = "Interrumpir a Serena"
+    report = staticmethod(summary)
+    instructions = ("Cinco tomas breves\n\nPrimero medimos cuánto se oye Serena en el micrófono. "
+                    "Luego probamos silencio, voz, teclado y voz.\n\n"
+                    "El detector reacciona al nivel del sonido. Conserva los cortes inesperados y "
+                    "las veces que siga hablando. Repite solo si hubo una distracción.")
+
     def __init__(self, root, loader=prepare, run=measure):
         self.root, self.loader, self.run = root, loader, run
         self.clip = self.job = None
         self.history = []
         self.events = SimpleQueue()
-        root.title("Alfred   ·   Práctica 13")
+        root.title(f"Alfred   ·   Práctica {self.number}")
         root.configure(bg=BG, padx=18, pady=14)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<F8>", lambda _: self.start())
@@ -37,7 +45,7 @@ class Practica13:
             widget.pack(side="left", padx=(0, 8))
             return widget
 
-        label(root, "Alfred    /    13    ·    Interrumpir a Serena", GREEN, 16, True)
+        label(root, f"Alfred    /    {self.number}    ·    {self.heading}", GREEN, 16, True)
         label(root, "Usa las bocinas de la laptop. Mantén el mismo volumen y distancia.", NAVY, 10)
         panel = tk.Frame(root, bg=NAVY, padx=15, pady=12)
         panel.pack(fill="x", pady=9)
@@ -83,11 +91,7 @@ class Practica13:
         self.copy["state"] = "normal" if done and not busy else "disabled"
         self.detail.configure(state="normal")
         self.detail.delete("1.0", "end")
-        self.detail.insert("end", summary(self.history) if i else
-                           "Cinco tomas breves\n\nPrimero medimos cuánto se oye Serena en el micrófono. "
-                           "Luego probamos silencio, voz, teclado y voz.\n\n"
-                           "El detector reacciona al nivel del sonido. Conserva los cortes inesperados y "
-                           "las veces que siga hablando. Repite solo si hubo una distracción.")
+        self.detail.insert("end", self.report(self.history) if i else self.instructions)
         self.detail.configure(state="disabled")
 
     def start(self):
@@ -119,7 +123,11 @@ class Practica13:
             except Empty:
                 break
             if isinstance(value, str):
-                if not self.job.is_set():
+                if value == "analysis":
+                    self.mic.configure(text="MICRÓFONO CERRADO", fg="#9ef4d3")
+                    if not self.job.is_set():
+                        self.state["text"] = "Comparando detectores en tu equipo…"
+                elif not self.job.is_set():
                     self.state["text"] = {"background": "Guarda silencio…", "playing": "Escucha a Serena…",
                                           "cue": CUES[STEPS[len(self.history)]]}[value]
                 continue
@@ -148,13 +156,14 @@ class Practica13:
     def copy_summary(self):
         if not self.job and len(self.history) == len(STEPS):
             self.root.clipboard_clear()
-            self.root.clipboard_append(summary(self.history))
+            self.root.clipboard_append(self.report(self.history))
             self.state["text"] = "Resumen copiado"
 
     def cancel(self):
         if self.job:
             self.job.set()
-            self.refresh("Cancelando…")
+            self.stop["state"] = "disabled"
+            self.state["text"] = "Cancelando…"
 
     def close(self):
         if self.job:
