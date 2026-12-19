@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Práctica 12 · Comparación pendiente de escucha
+
+- Cuatro lecturas locales de un mismo guion. Se alterna el orden de las variantes entre pares y se muestran los resultados tras valorar la continuidad. Sin cambios en la conversación principal.
+
 ## Práctica 11 · Primera medición completada
 
 - Ventana independiente con cinco tomas y dos respuestas fijas. Separa pausa y cierre, transcripción, carga de Serena, síntesis y arranque de salida. El resumen incluye cómo se sintió la espera.
