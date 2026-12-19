@@ -25,6 +25,7 @@ class Trial:
     sustained: float
     threshold: float
     stopped_at: float | None
+    consecutive_at: float | None = None
 
 
 def prepare(cancel):
@@ -45,7 +46,7 @@ class Detector:
         self.window = deque(maxlen=8)
         self.background = self.peak = self.maximum = -120.0
         self.frames = 0
-        self.stop = None
+        self.stop = self.consecutive = None
 
     @property
     def threshold(self):
@@ -68,12 +69,17 @@ class Detector:
             level = sorted(self.window)[2]
             self.maximum = max(self.maximum, level)
             if self.reference is not None and level >= self.threshold:
-                self.stop = self.frames / FPS
+                if self.stop is None:
+                    self.stop = self.frames / FPS
+                if self.consecutive is None and min(self.window) >= self.threshold:
+                    self.consecutive = self.frames / FPS
+                return True
+        return False
 
     def result(self):
         if self.peak <= -100 or self.frames < self.window.maxlen:
             raise TrialError("Sin señal de entrada. Revisa el micrófono y repite.")
-        return Trial(self.background, self.maximum, self.threshold, self.stop)
+        return Trial(self.background, self.maximum, self.threshold, self.stop, self.consecutive)
 
 
 def _settings(sd):
@@ -94,8 +100,8 @@ def _settings(sd):
     raise TrialError("La entrada y la salida necesitan una frecuencia de audio común.")
 
 
-def measure(clip, reference, cancel, notify):
-    """Una toma dúplex. Nunca se copia la entrada a la salida ni se guarda el audio del micrófono."""
+def measure(clip, reference, cancel, notify, *, compare=None):
+    """La 13 corta en vivo. La 13B compara en RAM tras cerrar la misma toma."""
     if cancel.is_set():
         raise InterruptedError
     import sounddevice as sd
@@ -104,6 +110,24 @@ def measure(clip, reference, cancel, notify):
     samples = convertir(*clip, rate)
     size = rate // FPS
     gate = Detector(reference)
+    if compare is None:
+        return _stream(sd, samples, rate, channels, gate, cancel, notify)
+    blocks = (len(samples) + size - 1) // size
+    mic = np.empty((blocks, size), dtype=np.float32)
+    hits = np.zeros(blocks, dtype=bool)
+    try:
+        result = _stream(sd, samples, rate, channels, gate, cancel, notify, mic, hits)
+        notify("analysis")
+        comparison = compare(result, mic.ravel(), rate, hits, cancel)
+        if cancel.is_set():
+            raise InterruptedError
+        return comparison
+    finally:
+        mic.fill(0)
+
+
+def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=None):
+    size = rate // FPS
     done = Event()
     failed = False
     pos = 0
@@ -121,13 +145,16 @@ def measure(clip, reference, cancel, notify):
             block = data[:, 0]
             if not np.isfinite(block).all():
                 raise ValueError
-            gate.frame(_db(block))
+            hit = gate.frame(_db(block))
+            if mic is not None and not calibrating:
+                mic[gate.frames - 1] = block
+                hits[gate.frames - 1] = hit
         except Exception:
             failed = True
             raise sd.CallbackAbort from None
         if calibrating:
             return
-        if gate.stop is not None or cancel.is_set():
+        if (mic is None and gate.stop is not None) or cancel.is_set():
             raise sd.CallbackAbort
         count = min(frames, len(samples) - pos)
         out[:count] = samples[pos:pos+count, None]
@@ -158,7 +185,7 @@ def measure(clip, reference, cancel, notify):
         stream.close()
     if cancel.is_set():
         raise InterruptedError
-    if failed or (gate.stop is None and pos != len(samples)):
+    if failed or (pos != len(samples) and (mic is not None or gate.stop is None)):
         raise TrialError("Se perdió audio. Cierra otras aplicaciones de audio y repite.")
     return gate.result()
 
