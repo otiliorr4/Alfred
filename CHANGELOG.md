@@ -1,6 +1,12 @@
 # Historial de cambios
 
-## Dictado por pausa · En revisión
+## Práctica 11 · En medición
+
+- Ventana independiente con cinco tomas y dos respuestas fijas. Separa pausa y cierre, transcripción, carga de Serena, síntesis y arranque de salida. El resumen incluye cómo se sintió la espera.
+
+## Dictado por pausa · Integrado en la PR 7
+
+- Se confirmaron las tres pruebas con micrófono en la ventana principal, incluidas la negación en ambos modos y la cancelación con borrador anterior.
 
 - F8 con Small y Base cierra tras un segundo de pausa una vez detectada actividad. La casilla de grabación fija recupera el modo anterior. La ventana indica escucha y cálculo por separado y advierte al alcanzar el límite en automático.
 - Al cambiar de modo se indica cuánto esperar antes de hablar. Si se cancela una toma o falla, la ventana avisa cuando queda un borrador previo.

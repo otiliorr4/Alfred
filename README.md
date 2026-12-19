@@ -29,6 +29,8 @@ La [práctica 10B](docs/PRACTICA10.md#práctica-10b) compara cuatro márgenes de
 
 La [validación en vivo](docs/PRACTICA10.md#validación-en-vivo) prueba un segundo de pausa y mide la apertura en tres frases. Ejecuta `python src/practica10.py --validar`.
 
+La [práctica 11](docs/PRACTICA11.md) mide la espera hasta que empieza la salida de Serena. Ejecuta `python src/practica11.py` con Small y Serena instalados. Las cinco tomas usan respuestas de prueba en voz alta, sin chat ni herramientas.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

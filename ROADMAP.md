@@ -19,10 +19,15 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 - [x] Revisión independiente del dictado y correcciones de instalación y guardado.
 - [x] Validación de la ventana integrada con voz real, frases nuevas, negaciones, glosario y alternativa Base.
 
+### Dictado por pausa integrado en la PR 7
+
+- [x] [Prácticas 10 y 10B](docs/PRACTICA10.md) y validación de un segundo de pausa en tres frases.
+- [x] Revisión independiente, ajustes de avisos y cierre, y tres pruebas manuales en la ventana principal con negación, cambio de modo y Esc.
+
 ### Siguientes prácticas
 
-1. [Un segundo de pausa](docs/PRACTICA10.md#validación-en-vivo) validado en tres frases. Tras la revisión independiente, falta [probar con micrófono](docs/VOZ.md#dictado-con-f8) una negación en ambos modos y cancelar una toma con borrador previo en la ventana principal.
-2. Medir las esperas antes de cambiar el flujo o introducir audio por partes. Afinar la expresividad de Serena.
+1. [Práctica 11](docs/PRACTICA11.md). Medir la espera local con cinco tomas y contrastar el primer arranque con respuestas breves y largas.
+2. Elegir qué espera reducir según los resultados. Medir el chat por separado antes de introducir audio por partes. Afinar la expresividad de Serena.
 3. Probar la interrupción por voz y evitar que Alfred se escuche a sí mismo. Mantener las autorizaciones en pantalla.
 4. Evaluar una palabra de activación local con indicador y control del micrófono.
 

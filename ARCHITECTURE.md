@@ -77,6 +77,8 @@ La señal para hablar depende de la calibración del modo activo. La captura aut
 
 La opción `--validar` de la práctica 10 cambia solo el intervalo de cierre a un segundo y la lista de frases. El detector agrega métricas de nivel y duración del inicio. Una toma sin actividad no pasa a Small. La comparación 10B y el arranque normal de la práctica 10 mantienen sus parámetros.
 
+`src/practica11.py` reutiliza los controles y el trabajador de la 10. `voice/latencia.py` cronometra desde la última trama activa observada hasta el aviso de arranque de `serena.reproducir`. Usa Small y una única instancia del motor de síntesis por ventana. El índice de la toma elige una respuesta fija. El dictado solo se muestra en la ventana. No intervienen el proveedor, el despachador ni las herramientas. Véase [Práctica 11](docs/PRACTICA11.md).
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
