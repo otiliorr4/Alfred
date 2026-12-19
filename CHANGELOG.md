@@ -1,6 +1,8 @@
 # Historial de cambios
 
-## Práctica 13B · Pendiente de prueba física
+## Práctica 13B · Primera comparación completada
+
+- En cinco lecturas con micrófono y bocinas, las decisiones simuladas de 6/8 y 6/8 con Silero coincidieron. La regla 8/8 omitió una intervención. El fallo de teclado de la 13 no se reprodujo en esta toma.
 
 - Comparación de los cortes simulados por nivel, nivel con Silero VAD y ocho tramas seguidas. La 13 original mantiene los cortes en vivo.
 

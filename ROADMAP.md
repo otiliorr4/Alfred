@@ -31,7 +31,7 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 
 ### Siguientes prácticas
 
-1. [Prácticas 13 y 13B](docs/PRACTICA13.md). La 13 reaccionó al inicio de ambas intervenciones y también al teclado. Probar la 13B para elegir un filtro y comprobarlo en vivo antes de considerar la integración. Mantener Esc y las autorizaciones en pantalla.
+1. [Prácticas 13 y 13B](docs/PRACTICA13.md). Comparación completada con voz real. Mantener 6/8 como referencia experimental. El falso corte por teclado fue intermitente. Revisar su frecuencia antes de integrar la interrupción en la conversación. Mantener Esc y las autorizaciones en pantalla.
 2. Evaluar una palabra de activación local con indicador y control del micrófono.
 3. Medir el chat por separado antes de cambiar la conversación principal. Afinar la expresividad de Serena.
 

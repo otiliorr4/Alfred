@@ -50,4 +50,18 @@ Desde la misma carpeta y con el mismo entorno, ejecuta `.\.venv\Scripts\python.e
 
 La 13B mantiene en RAM el audio del micrófono durante la lectura. Al cerrar el flujo, lo convierte a 16 kHz y aplica Silero VAD incluido en `faster-whisper`. No usa el reconocedor de texto. El resumen incluye la fracción de ventanas clasificadas como voz durante la lectura y el primer instante de corte simulado de cada regla. Un corte previo a la señal de las últimas tres tomas se marca como «previo». El porcentaje VAD incluye la voz que vuelve de las bocinas. No representa la probabilidad de que esté hablando una persona concreta. La comparación excluye los costes de ejecución en vivo.
 
-La simulación con el motor local y ruido intermitente permitió verificar los tres criterios. No reproduce la acústica del teclado real. Buscamos conservar las dos intervenciones de voz con poco retraso y evitar cortes por teclado o por la propia Serena. Falta la medición física de la 13B.
+### Resultados de la 13B con micrófono y bocinas
+
+Las cinco lecturas llegaron al final, como requiere la comparación. La primera fijó una referencia de −42.0 dBFS. La tabla muestra los cortes que se habrían producido, en segundos desde el inicio de la salida.
+
+| Toma | Ventanas con voz según Silero | 6/8 | 6/8 + VAD | 8/8 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 · Calibración | 83 % | — | — | — |
+| 2 · Silencio | 82 % | Sin corte | Sin corte | Sin corte |
+| 3 · Voz | 81 % | 2.00 s | 2.00 s | 2.04 s |
+| 4 · Teclado | 47 % | Sin corte | Sin corte | Sin corte |
+| 5 · Voz | 86 % | 2.02 s | 2.02 s | Sin corte |
+
+**Decisión provisional.** Conservar 6/8 como referencia del experimento en vivo. Silero coincidió con el criterio original en todas las decisiones. El 82 % de ventanas con voz cuando la persona guardó silencio es compatible con la voz de Serena captada por el micrófono. Exigir 8/8 retrasó la primera detección 40 ms y omitió la segunda.
+
+El falso corte por teclado de la 13 no se reprodujo en la 13B ni siquiera con el criterio original. Queda pendiente comprobarlo en distintas condiciones antes de integrar la interrupción en la conversación. No se justifica añadir Silero ni endurecer el umbral a partir de esta serie.
