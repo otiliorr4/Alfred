@@ -23,8 +23,15 @@ El ensayo usa solo un texto fijo de dos oraciones. La ventana no abre el micróf
 - **Hueco estimado** solo existe en el modo por oraciones. Es el tiempo entre ambos arranques menos la duración del primer búfer, con mínimo de cero. No mide el silencio dentro del audio ni el retardo real de las bocinas. La valoración al escuchar es fundamental.
 - **Total** termina cuando regresa la última reproducción. Incluye la duración de la voz, que puede variar al separar oraciones.
 
+## Primera comparación con salida física
+
+| Modo | Inicio mediano | Duraciones totales | Transición percibida |
+| --- | ---: | --- | --- |
+| Completa | 1.94 s | 9.20 s y 9.15 s | Natural en las dos escuchas |
+| Por oraciones | 1.07 s | 8.90 s y 8.55 s | Pausa rara en las dos escuchas |
+
+La reproducción por oraciones comenzó 0.87 s antes, aproximadamente un 45 % menos de espera para iniciar la salida. La diferencia entre las medianas de duración total fue de unos 0.45 s. La estimación del hueco entre flujos fue de 0.14 s en ambos intentos por oraciones. No se reportaron cortes. Los datos no permiten atribuir la pausa percibida a ese intervalo, al ritmo de la voz o a la combinación de ambos.
+
 ## Decisión
 
-Dos escuchas por modo dan una primera impresión. Si la mejora es difícil de percibir o aparecen cortes, conservar la lectura actual y aplazar la optimización. Si la mejora se percibe y la unión es natural, revisar cancelación y cierre antes de considerar la integración.
-
-En una comprobación local con el motor real y una salida simulada que esperó la duración de cada búfer, el inicio tardó 0.79 s por oraciones y 1.70 s en una sola síntesis. Fue un intento por modo. La continuidad con salida física queda pendiente.
+Mantener la lectura habitual y dejar la variante por oraciones como experimento. Dos escuchas por modo de un solo guion bastan para decidir la prioridad actual. Si se retoma, contrastar primero la continuidad con guiones distintos y la misma salida de audio. Esta medición solo cubre la voz de salida y no se puede restar directamente de la espera de la práctica 11.

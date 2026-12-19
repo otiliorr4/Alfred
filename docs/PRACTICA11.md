@@ -49,6 +49,6 @@ Small fue la etapa más larga en las respuestas breves. Entre respuestas breves 
 
 Con dos muestras por longitud y textos fijos, los resultados orientan el siguiente experimento. No establecen un umbral general de fluidez ni predicen la latencia del chat. La salida mide el arranque del flujo y excluye el retardo acústico.
 
-### Comparación propuesta
+### Seguimiento
 
-Conservar Small, el segundo de pausa y la misma respuesta completa. Comparar sintetizarla entera con reproducir una primera oración informativa mientras se prepara el resto. Alternar el orden de las variantes con Serena ya cargada. Medir la espera inicial, el hueco entre oraciones y la duración total. Valorar continuidad y comprobar Esc durante la segunda síntesis. Esta variante sigue pendiente.
+La [práctica 12](PRACTICA12.md) aisló la síntesis y la salida de Serena. Preparar la segunda oración mientras sonaba la primera adelantó el inicio, pero la transición resultó menos natural. Se aplazó la integración.
