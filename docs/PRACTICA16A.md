@@ -30,6 +30,14 @@ Pronuncia el nombre aislado. Si Alfred lo reconoce, oirás «¿Sí, señor?». E
 - «Alfredo» en la segunda fila indica que se reconoció el nombre parecido. «Sin actividad» o «voz dudosa» tampoco activan el saludo, pero no demuestran que Small distinguiera los dos nombres.
 - «Fuera de alcance» indica una frase distinta de las admitidas. Se explica el alcance en voz alta sin repetir la petición. «Cancela» durante la pregunta termina sin respuesta cuando se reconoce. Usa Esc para detener la reproducción.
 
+## Si falla el nombre o la fecha
+
+Cada escucha termina con el primer tramo completo. Si se rechaza, el resumen muestra el inicio y la duración de la actividad. El tiempo empieza en cero al abrir **cada escucha**. La del nombre incluye un segundo de calibración. La de la pregunta comienza tras el saludo. La duración incluye pausas internas y excluye los márgenes de audio y el silencio de cierre.
+
+Por ejemplo, «actividad (nombre) desde 1.20 s · duración 0.10 s» indica un sonido que empezó unos 200 ms después de la calibración. Si todavía no habías hablado, pudo adelantarse un ruido. Si ya hablabas, mira la vista temporal antes de pulsar F8. Los tiempos por sí solos no identifican la fuente. También aparecen para «Alfredo», un rechazo esperado. Sin tramo completo no hay tiempos de actividad.
+
+Activa la vista y haz los tres pasos de la guía. Al terminar puedes seguir usando F8. Haz dos llamadas más, una con «¿Qué día es hoy?» y otra con «¿Qué día era hoy?». Ambas deben dar la fecha. «¿Qué día soy?» se sigue rechazando. Copia el resumen y, si hubo fallos, indica si el sonido precedió a tu voz. Omite cualquier transcripción ajena a la prueba.
+
 ## Alcance y privacidad
 
 Una entrada dura como máximo ocho segundos de captura. La primera mide el fondo durante un segundo. Solo una llamada aislada aceptada permite reproducir el saludo. La captura queda cerrada durante la salida. Tras el saludo se esperan 250 ms y se abre una segunda entrada con el umbral del mismo intento. Evita hablar durante el saludo. No se puede interrumpir a Serena con la voz.
@@ -37,6 +45,8 @@ Una entrada dura como máximo ocho segundos de captura. La primera mide el fondo
 Small analiza el recorte completo sin pistas. No se aceptan finales incompletos. La segunda frase se compara con una lista cerrada. La única herramienta disponible es `obtener_fecha_hora`, sin argumentos, a través de `tools.execute`. La respuesta se construye a partir de la evidencia del reloj de Windows. No hay chat, memoria persistente, apertura de programas ni escucha permanente. Nadie obtiene permisos por pronunciar un nombre.
 
 ## Verificación
+
+En la segunda serie física hubo respuesta de hora, rechazo de «Alfredo», una llamada clasificada como «otro texto» y una pregunta fuera de alcance. Una prueba automática con dos señales separadas confirma que la 16A cierra tras la primera y la 15 procesa ambas. Queda por comprobar si este mecanismo explica los fallos reales.
 
 En la primera serie física, dos intentos terminaron en «otro texto». En el tercero hubo saludo y la pregunta quedó fuera de alcance. El resumen original no permite recuperar las palabras transcritas. En un ensayo sintético separado Small confundió «¿Qué día es hoy?» con «¿Qué día soy?». También se reprodujo un rechazo del analizador ante «¿Me puedes decir la fecha?» correctamente transcrito.
 

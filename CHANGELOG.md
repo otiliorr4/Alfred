@@ -2,6 +2,8 @@
 
 ## Práctica 16A · Primera conversación local
 
+- Se admite «¿Qué día era hoy?» como pregunta completa. El resumen indica el inicio y la duración de los tramos rechazados en cada escucha. Se mantienen los umbrales y la activación por nombre aislado.
+
 - La primera prueba física reveló omisiones del nombre y una consulta sin clasificar. Se amplió la lista de preguntas sin cambiar la regla de activación. F8 repite el paso fallido y una vista opcional permite inspeccionar la transcripción rechazada durante 15 segundos.
 
 - La PR 12 integró la práctica 15. Se añade una ventana independiente para llamar a Alfred, escuchar el saludo de Serena y preguntar la hora o fecha sin API.
