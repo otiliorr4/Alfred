@@ -1,4 +1,4 @@
-"""Práctica 15. Una entrada de duración acotada y recortes de voz en memoria."""
+"""Entrada de duración acotada para las prácticas 15 y 16A."""
 from collections import deque
 from dataclasses import dataclass
 from queue import Empty, Full, Queue
@@ -13,6 +13,7 @@ from .final_frase import DICTATION_SILENCE
 DURATION = 60
 QUIET = round(DICTATION_SILENCE * FPS)
 FRAMES = DURATION * FPS
+SINGLE_SECONDS = 8
 
 
 class CloseError(CaptureError):
@@ -24,11 +25,13 @@ def check(cancel):
         raise CaptureCancelled
 
 
-def listen(cancel, consume):
-    """Bucle propietario del micrófono. El callback nunca espera a Whisper."""
+def listen(cancel, consume, *, single=False):
+    """En modo breve, consume puede señalar que ya terminó la primera frase."""
     check(cancel)
     import sounddevice as sd
 
+    seconds = SINGLE_SECONDS if single else DURATION
+    limit = seconds * FPS
     rate = round(sd.query_devices(kind="input")["default_samplerate"])
     if not 8000 <= rate <= 192000 or rate % FPS:
         raise CaptureError("Prueba una frecuencia de entrada de 44.1 o 48 kHz.")
@@ -40,7 +43,7 @@ def listen(cancel, consume):
     def receive(data, frames, timing, status):
         nonlocal received
         now = monotonic()
-        if cancel.is_set() or now >= deadline or received >= FRAMES:
+        if cancel.is_set() or now >= deadline or received >= limit:
             raise sd.CallbackAbort
         if status or frames != size:
             failed.set()
@@ -51,7 +54,7 @@ def listen(cancel, consume):
             failed.set()
             raise sd.CallbackAbort from None
         received += 1
-        if received >= FRAMES:
+        if received >= limit:
             raise sd.CallbackStop
 
     check(cancel)
@@ -60,11 +63,12 @@ def listen(cancel, consume):
     try:
         check(cancel)
         started = monotonic()
-        deadline = started + DURATION
+        deadline = started + seconds
         stream.start()
         last = monotonic()
         count = 0
-        while count < FRAMES:
+        complete = False
+        while count < limit:
             check(cancel)
             if failed.is_set():
                 raise CaptureError("Se perdieron muestras. Cierra otras aplicaciones de audio y repite.")
@@ -80,15 +84,18 @@ def listen(cancel, consume):
             except Empty:
                 continue
             check(cancel)
-            consume(block, last, rate)
+            done = consume(block, last, rate)
             count += 1
+            if single and done is True:
+                complete = True
+                break
     finally:
         try:
             stream.close(ignore_errors=False)
         except Exception:
             raise CloseError("No se pudo confirmar el cierre del micrófono.") from None
     check(cancel)
-    if failed.is_set() or count < FRAMES - FPS:
+    if failed.is_set() or (not complete and count < limit - FPS):
         raise CaptureError("La captura quedó incompleta. Revisa la entrada de audio.")
     return count / FPS
 
@@ -103,13 +110,14 @@ class Segment:
 
 class Segmenter:
     """Fondo inicial de 1 s. Un tramo demasiado largo se ignora hasta la pausa."""
-    def __init__(self):
+    def __init__(self, *, threshold=None):
         self.frames = 0
         self.peak = -120.
         self.calibration = []
         self.long_count = self.long_frames = 0
         self.recent = deque(maxlen=PRE + OPEN)
-        self.background = self.threshold = None
+        self.threshold = threshold
+        self.background = None
         self.high = self.quiet = 0
         self.active = False
         self.parts = []

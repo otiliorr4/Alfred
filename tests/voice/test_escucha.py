@@ -195,3 +195,34 @@ def test_una_entrada_hasta_el_tope_aunque_el_reloj_no_avance():
     assert output == [44100] * 3000
     sd.InputStream.assert_called_once()
     stream.close.assert_called_once()
+
+
+def test_modo_breve_cierra_al_terminar_la_frase():
+    sd = fake_device()
+    stream = sd.InputStream.return_value
+    def start():
+        sd.InputStream.call_args.kwargs["callback"](np.ones((882, 1)), 882, None, False)
+    stream.start.side_effect = start
+    with patch.dict(sys.modules, {"sounddevice": sd}):
+        assert lab.listen(Event(), Mock(return_value=True), single=True) == .02
+    stream.close.assert_called_once_with(ignore_errors=False)
+
+
+def test_modo_breve_limita_a_ocho_segundos():
+    sd = fake_device()
+    stream = sd.InputStream.return_value
+    now = Mock(return_value=0)
+
+    def start():
+        sd.InputStream.call_args.kwargs["callback"](np.ones((882, 1)), 882, None, False)
+
+    def consume(*args):
+        now.return_value = 8
+        with pytest.raises(sd.CallbackAbort):
+            start()
+
+    stream.start.side_effect = start
+    with patch.dict(sys.modules, {"sounddevice": sd}), patch.object(lab, "monotonic", now):
+        with pytest.raises(CaptureError, match="incompleta"):
+            lab.listen(Event(), consume, single=True)
+    stream.close.assert_called_once()
