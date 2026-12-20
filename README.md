@@ -41,6 +41,8 @@ La [práctica 14](docs/PRACTICA14.md) comprueba si Small reconoce «Alfred» com
 
 La [práctica 15](docs/PRACTICA15.md) mide cuatro llamadas en un minuto, incluidas dos muy seguidas. Ejecuta `python src/practica15.py` con Small instalado. F8 inicia una sesión local de hasta 60 s. Sigue las indicaciones visuales. Esc, minimizar o cerrar cancelan la prueba.
 
+La [práctica 16A](docs/PRACTICA16A.md) permite llamar a Alfred, escuchar a Serena y pedir la hora o fecha del equipo. Ejecuta `python src/practica16a.py` con ambos modelos instalados. Cada F8 autoriza hasta dos escuchas breves. Espera «Pregunta ahora» tras el saludo. No requiere API.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

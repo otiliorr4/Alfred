@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Práctica 16A · Primera conversación local
+
+- La PR 12 integró la práctica 15. Se añade una ventana independiente para llamar a Alfred, escuchar el saludo de Serena y preguntar la hora o fecha sin API.
+- Se combinan dos escuchas de hasta ocho segundos por intento con cierre antes de reproducir, control por Esc y un resumen de categorías y latencias.
+- Tres intentos verificados con Small, Serena y dispositivos simulados. Falta comprobar la experiencia con micrófono y bocinas reales.
+
 ## Práctica 15 · Un minuto manos libres
 
 - Tras la revisión independiente se muestran fondo, umbral y duración de tramos largos, incluso sin pausa final. Se avisa de un arranque lento, se comunica el cierre sin esperar al reconocimiento y se bloquea el reinicio si el cierre queda sin confirmar.

@@ -97,6 +97,10 @@ En la [práctica 15](docs/PRACTICA15.md), `src/practica15.py` inicia una sesión
 
 Durante la práctica 15, la fuente informa del cierre al salir, antes de esperar al trabajador de Small. Tk mantiene la ventana al solicitar la salida hasta recibir confirmación. Si hay un error o vence el margen de dos segundos tras cancelar, muestra un aviso y bloquea nuevos intentos. El segmentador contabiliza el tramo perdido desde que supera la capacidad, incluso si termina el minuto sin otra pausa. Mide su duración desde la primera trama activa.
 
+La [práctica 16A](docs/PRACTICA16A.md) usa `src/practica16a.py` y `voice/dialogo.py`. Un trabajador por intento alterna entrada, reconocimiento, salida y una posible segunda entrada. `escucha.listen(single=True)` cierra tras una frase o a los ocho segundos y reutiliza el mismo ciclo de cierre de la 15. La segunda escucha hereda el umbral de la primera y solo comienza tras un saludo reproducido y un margen de 250 ms. Cancelar invalida los resultados de ambas fases.
+
+Serena prepara el saludo en memoria al cargar. Solo se sintetizan frases fijas o texto de `lectura.hora` tras validar la respuesta del reloj. El nombre aislado habilita una pregunta. Una lista cerrada de frases permite consultar únicamente `obtener_fecha_hora` con argumentos vacíos y permiso automático mediante `tools.execute`. El guion de la ventana nunca se pasa al reconocedor. La prueba no usa la interfaz de chat.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
