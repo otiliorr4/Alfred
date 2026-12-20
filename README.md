@@ -39,6 +39,8 @@ En la [práctica 13B](docs/PRACTICA13.md#práctica-13b), `python src/practica13b
 
 La [práctica 14](docs/PRACTICA14.md) comprueba si Small reconoce «Alfred» como llamada aislada en ocho tomas con F8. Ejecuta `python src/practica14.py`. La detección solo enciende un indicador en pantalla y no abre otro turno.
 
+La [práctica 15](docs/PRACTICA15.md) mide cuatro llamadas en un minuto, incluidas dos muy seguidas. Ejecuta `python src/practica15.py` con Small instalado. F8 inicia una sesión local de hasta 60 s. Sigue las indicaciones visuales. Esc, minimizar o cerrar cancelan la prueba.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

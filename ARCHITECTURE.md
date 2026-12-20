@@ -91,6 +91,12 @@ La 13B reutiliza ese flujo sin cortarlo por nivel. `voice/interrupcion.py` reser
 
 En la [práctica 14](docs/PRACTICA14.md), `src/practica14.py` reutiliza el trabajador, la cancelación y los controles de la 10. `voice/llamada.py` usa una toma por F8 y Small sin pistas. Se descartan tomas al límite y sin actividad. El modo opcional `require_all` de `reconocer.recognize` evita aceptar un nombre aislado tras eliminar palabras dudosas. El detector desconoce el resultado esperado. Solo devuelve una categoría y tiempos. La interfaz contrasta esa categoría con el guion y muestra un indicador. No hay ruta al despachador ni escucha continua.
 
+En la [práctica 15](docs/PRACTICA15.md), `src/practica15.py` inicia una sesión por petición manual. `voice/escucha.py` mantiene un flujo de entrada y limita la captura por reloj monotónico y por número de muestras. El callback entrega tramas de 20 ms a una cola de hasta un segundo. Una pérdida invalida la sesión. El segmentador calibra el fondo durante un segundo, abre tras 80 ms por encima del umbral y cierra con un segundo de pausa. Descarta el tramo completo si el búfer supera seis segundos y espera una pausa antes de admitir otro.
+
+`voice/manos_libres.py` separa el consumo de audio del cálculo de Small. Admite hasta dos trabajos pendientes con un solo trabajador, contabiliza los excesos y descarta el tramo final incompleto. Comparte `llamada.identify` con la 14. La ventana recibe solo métricas y categorías. Cada evento se asocia a una sesión para descartar respuestas tardías. La cancelación alcanza la captura, la cola y la publicación de resultados. Un error de cierre bloquea el reinicio. La práctica no importa el despachador.
+
+Durante la práctica 15, la fuente informa del cierre al salir, antes de esperar al trabajador de Small. Tk mantiene la ventana al solicitar la salida hasta recibir confirmación. Si hay un error o vence el margen de dos segundos tras cancelar, muestra un aviso y bloquea nuevos intentos. El segmentador contabiliza el tramo perdido desde que supera la capacidad, incluso si termina el minuto sin otra pausa. Mide su duración desde la primera trama activa.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.

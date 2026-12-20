@@ -60,6 +60,15 @@ def classify(text):
     return Decision.OTHER
 
 
+def identify(engine, audio, cancel):
+    """Las prácticas 14 y 15 comparten la misma regla sin pistas del guion."""
+    try:
+        result = recognize(engine, audio, cancel, require_all=True)
+    except NoTranscript:
+        return Decision.UNCLEAR
+    return classify(result.text)
+
+
 def measure(engine, cancel, emit, record=capture_auto):
     """El detector desconoce la frase que muestra la interfaz."""
     def check():
@@ -76,12 +85,7 @@ def measure(engine, cancel, emit, record=capture_auto):
     if end.reason != "pausa":
         return Trial(Decision.LIMIT, end.seconds, None)
     start = perf_counter()
-    try:
-        result = recognize(engine, end.audio, cancel, require_all=True)
-    except NoTranscript:
-        decision = Decision.UNCLEAR
-    else:
-        decision = classify(result.text)
+    decision = identify(engine, end.audio, cancel)
     check()
     return Trial(decision, end.seconds, perf_counter() - start)
 
