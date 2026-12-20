@@ -43,6 +43,8 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
+La revisión de `bfd451d` precede a las correcciones de la práctica 15. Para comprobarlas, simula ruido desde el segundo 10 hasta el final sin pausa. Espera un único tramo largo de 50 s. Al cancelar con Small ocupado, comprueba que se indique el cierre antes de terminar el cálculo y que una falta de confirmación durante dos segundos bloquee la reapertura.
+
 En la [práctica 15](docs/PRACTICA15.md), simula una entrada de 60 s y un reconocimiento lento. Verifica el inicio manual, los dos límites de captura, la segunda llamada durante el cálculo y los descartes por saturación. Prueba Esc, minimizar, cierre tardío y fallo del controlador al cerrar. Comprueba que las métricas se atribuyan al inicio del tramo y que el resumen no incluya contenido privado. Mantén los dispositivos físicos desactivados en las pruebas.
 
 En la [práctica 14](docs/PRACTICA14.md), comprueba «Alfredo», menciones, palabras dudosas, silencio, límite de captura y cancelación tardía. El indicador es el único efecto de una detección. Revisa que no se incluyan las transcripciones en el resumen y que el dictado de conversación conserve su configuración.

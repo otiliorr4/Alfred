@@ -2,6 +2,8 @@
 
 ## Práctica 15 · Un minuto manos libres
 
+- Tras la revisión independiente se muestran fondo, umbral y duración de tramos largos, incluso sin pausa final. Se avisa de un arranque lento, se comunica el cierre sin esperar al reconocimiento y se bloquea el reinicio si el cierre queda sin confirmar.
+
 - Se integró la práctica 14 en la PR 11. Las dos prácticas comparten la clasificación local del nombre aislado.
 - La nueva ventana experimental mantiene una entrada de hasta 60 s, permite llamadas durante el reconocimiento y muestra latencia, consumo y descartes. Se cancela con Esc, al minimizar o al cerrar.
 - Se probaron el ciclo de captura, los fallos y la cancelación con dobles. Con Small y entrada sintética se detectaron cuatro llamadas sin extras.
