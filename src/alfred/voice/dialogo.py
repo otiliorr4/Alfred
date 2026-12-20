@@ -1,0 +1,200 @@
+"""Práctica 16A. Dos escuchas breves separadas por la voz de Serena."""
+from dataclasses import dataclass
+from enum import Enum
+from time import monotonic
+import unicodedata
+
+import numpy as np
+
+from alfred.tools import Action, Permission, PC_TOOLS, catalog, execute
+from .capture import CaptureError, FPS, _resample
+from .ensayo import load_small
+from .escucha import CloseError, Segmenter, check, listen
+from .lectura import hora
+from .llamada import Decision, identify
+from .reconocer import NoTranscript, recognize
+from .serena import motor, nivel, reproducir
+
+GREETING = "¿Sí, señor?"
+CLOCK = catalog(*PC_TOOLS)["obtener_fecha_hora"]
+
+
+class Intent(Enum):
+    TIME = "hora"
+    DATE = "fecha"
+    UNKNOWN = "fuera de alcance"
+    UNCLEAR = "pregunta dudosa"
+    STOP = "cancelación verbal"
+
+
+def intent(text):
+    """Comparación de frases completas. El texto nunca es un argumento de herramienta."""
+    if not text.isprintable() or len(text) > 100:
+        return Intent.UNKNOWN
+    plain = unicodedata.normalize("NFC", text.casefold()).translate(str.maketrans("áéíóú", "aeiou"))
+    plain = " ".join(plain.split()).strip(" ¿¡?!.")
+    plain = plain.removesuffix(" por favor").rstrip(",")
+    if plain in ("que hora es", "que hora es ahora", "dime la hora", "me dices la hora",
+                 "dime que hora es", "tienes la hora", "la hora"):
+        return Intent.TIME
+    if plain in ("que dia es hoy", "que dia es", "que fecha es hoy", "que fecha es",
+                 "cual es la fecha de hoy", "dime la fecha", "la fecha"):
+        return Intent.DATE
+    if plain in ("cancelar", "cancela", "nada", "olvidalo", "para", "detente", "nada gracias"):
+        return Intent.STOP
+    return Intent.UNKNOWN
+
+
+def answer(kind, cancel):
+    check(cancel)
+    if kind is Intent.UNCLEAR:
+        return "No alcancé a entender la pregunta."
+    if kind is Intent.UNKNOWN:
+        return "Por ahora, puedo decirte la hora o la fecha."
+    if kind not in (Intent.TIME, Intent.DATE):
+        return None
+    action = Action.parse(CLOCK, "{}")
+    result = execute(action, lambda a: a.tool is CLOCK and CLOCK.permission is Permission.AUTOMATIC
+                     and not cancel.is_set())
+    check(cancel)
+    if not result.ok:
+        raise CaptureError("No se pudo consultar el reloj del equipo.")
+    try:
+        return hora(result.text, kind.value)
+    except (ValueError, TypeError):
+        raise CaptureError("El reloj devolvió un dato que no pude verificar.") from None
+
+
+@dataclass(frozen=True)
+class Turn:
+    call: str
+    greeting: float | None = None
+    question: str | None = None
+    reply: float | None = None
+
+
+def summary(turns):
+    lines = ["Alfred · Práctica 16A · Small + Serena · local",
+             "Espera desde última actividad hasta inicio de salida"]
+    for i, turn in enumerate(turns, 1):
+        line = f"{i} · {turn.call}"
+        if turn.greeting is not None:
+            line += f" · saludo {turn.greeting:.2f} s · {turn.question}"
+        if turn.reply is not None:
+            line += f" · respuesta {turn.reply:.2f} s"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class Heard:
+    audio: np.ndarray | None
+    last_active: float = 0
+    threshold: float | None = None
+    reason: str = ""
+
+
+def take(cancel, emit, *, threshold=None, source=listen):
+    """Cierra la entrada antes de remuestrear. Reutiliza el fondo solo en la pregunta."""
+    gate = Segmenter(threshold=threshold)
+    segment = rate = None
+    label = "Pregunta ahora" if threshold is not None else "Di el nombre ahora"
+
+    def consume(block, received, hz):
+        nonlocal segment, rate
+        segment = gate.feed(block, received)
+        rate = hz
+        if gate.frames == 1 or gate.frames % 5 == 0:
+            phase = "Guarda silencio" if gate.threshold is None else label
+            emit("listening", (phase, gate.frames / FPS))
+        return segment is not None or gate.long_count > 0
+
+    check(cancel)
+    emit("opening", None)
+    try:
+        check(cancel)
+        source(cancel, consume, single=True)
+    except CloseError:
+        raise
+    except Exception:
+        emit("closed", None)
+        raise
+    emit("closed", None)
+    check(cancel)
+    if gate.peak < -100:
+        raise CaptureError("No llegó señal. Revisa el micrófono de Windows.")
+    if segment is None:
+        reason = "frase incompleta" if gate.active or gate.long_count else "sin actividad"
+        return Heard(None, reason=reason)
+    audio = _resample(segment.audio, rate)
+    check(cancel)
+    return Heard(audio, segment.last_active, gate.threshold)
+
+
+def render(voice, phrase, cancel):
+    check(cancel)
+    samples = voice.render(phrase, np.random.default_rng(1071), cancel=cancel)
+    check(cancel)
+    return nivel(samples)
+
+
+class Dialogue:
+    def __init__(self, small, voice, greeting, *, record=take, play=reproducir):
+        self.small, self.voice, self.greeting = small, voice, greeting
+        self.record, self.play = record, play
+
+    def run(self, cancel, emit):
+        def speak(phrase, samples, last):
+            started = None
+
+            def ready():
+                nonlocal started
+                started = monotonic()
+                if not cancel.is_set():
+                    emit("speaking", phrase)
+
+            check(cancel)
+            self.play(samples, self.voice.hz, cancel, ready)
+            check(cancel)
+            if started is None:
+                raise CaptureError("La salida no confirmó el inicio. Revisa las bocinas.")
+            return started - last
+
+        check(cancel)
+        first = self.record(cancel, emit)
+        check(cancel)
+        if first.audio is None:
+            return Turn(first.reason)
+        call = identify(self.small, first.audio, cancel)
+        check(cancel)
+        if call is not Decision.CALL:
+            return Turn(call.value)
+
+        wait = speak(GREETING, self.greeting, first.last_active)
+        # Evita abrir durante la cola de salida de las bocinas.
+        emit("pause", None)
+        cancel.wait(.25)
+        check(cancel)
+        second = self.record(cancel, emit, threshold=first.threshold)
+        check(cancel)
+        if second.audio is None:
+            return Turn(call.value, wait, second.reason)
+        try:
+            kind = intent(recognize(self.small, second.audio, cancel, require_all=True).text)
+        except NoTranscript:
+            kind = Intent.UNCLEAR
+        check(cancel)
+        phrase = answer(kind, cancel)
+        if phrase is None:
+            return Turn(call.value, wait, kind.value)
+        emit("preparing", None)
+        reply = speak(phrase, render(self.voice, phrase, cancel), second.last_active)
+        return Turn(call.value, wait, kind.value, reply)
+
+
+def load(cancel):
+    check(cancel)
+    small = load_small()
+    check(cancel)
+    voice = motor()
+    return Dialogue(small, voice, render(voice, GREETING, cancel))

@@ -1,0 +1,152 @@
+"""Ciclo de llamada, consulta del reloj y cancelación sin activar dispositivos."""
+from dataclasses import replace
+from threading import Event
+from unittest.mock import Mock, patch
+
+import pytest
+
+np = pytest.importorskip("numpy")
+from alfred.voice import dialogo as lab
+from alfred.voice.capture import CaptureCancelled, CaptureError
+from .test_escucha import blocks
+from .test_reconocer import segment
+
+
+def setup_dialogue(*texts):
+    small, voice = Mock(), Mock(hz=16000)
+    small.transcribe.side_effect = [([segment(text)], None) for text in texts]
+    voice.render.return_value = np.ones(320, "float32")
+    record = Mock(return_value=lab.Heard(np.ones(320, "float32"), 1., -48.))
+    play = Mock(side_effect=lambda samples, rate, cancel, ready: ready())
+    return lab.Dialogue(small, voice, np.ones(320), record=record, play=play)
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("¿Qué hora es?", "hora"), ("La hora, por favor.", "hora"),
+    ("Dime la fecha.", "fecha"), ("¿Qué día es hoy?", "fecha"),
+    ("¡Cancela!", "cancelación verbal"), ("NO me digas la hora", "fuera de alcance"),
+    ("Dime la fecha y abre MATLAB", "fuera de alcance"),
+    ("¿Qué día soy?", "fuera de alcance"), ("No... ¿qué hora es?", "fuera de alcance"),
+])
+def test_solo_frases_completas(text, expected):
+    assert lab.intent(text).value == expected
+
+
+@pytest.mark.parametrize(("question", "expected"), [
+    ("¿Qué hora es?", "Es la una y cinco de la tarde."),
+    ("Dime la fecha.", "Hoy es lunes, cuatro de mayo."),
+])
+def test_solo_reloj_con_fecha_local_controlada(question, expected):
+    app = setup_dialogue("Alfred", question)
+    emit = Mock()
+    result = {"fecha_hora_local": "2026-05-04T13:05:00"}
+    with patch.object(lab, "monotonic", side_effect=[3.2, 4.7]), patch.object(
+            lab, "execute", wraps=lab.execute) as execute, patch.object(
+            lab, "CLOCK", replace(lab.CLOCK, run=lambda: result)):
+        row = app.run(Event(), emit)
+    assert app.play.call_count == 2 and app.record.call_count == 2
+    assert app.record.call_args.kwargs == {"threshold": -48.}
+    assert app.voice.render.call_args.args[0] == expected
+    assert row.greeting == pytest.approx(2.2) and row.reply == pytest.approx(3.7)
+    execute.assert_called_once()
+    assert execute.call_args.args[0].tool.name == "obtener_fecha_hora"
+    assert all(c.kwargs == {} or "hotwords" not in c.kwargs for c in app.small.transcribe.call_args_list)
+    assert expected not in lab.summary([row])
+
+
+@pytest.mark.parametrize("text", ["Alfredo", "Alfred llegó temprano", "Alfred, abre MATLAB", "otro texto"])
+def test_sin_llamada_aislada_no_hay_saludo_ni_segunda_toma(text):
+    app = setup_dialogue(text)
+    with patch.object(lab, "execute") as tool:
+        row = app.run(Event(), Mock())
+    app.record.assert_called_once()
+    app.play.assert_not_called()
+    tool.assert_not_called()
+    assert row.greeting is None and row.question is None
+
+
+@pytest.mark.parametrize("text", ["contenido privado", "abre MATLAB", "No, dime la fecha", "cancelar"])
+def test_no_envia_ni_repite_la_entrada(text):
+    app = setup_dialogue("Alfred", text)
+    emit = Mock()
+    with patch.object(lab, "execute") as tool:
+        row = app.run(Event(), emit)
+    tool.assert_not_called()
+    assert text not in repr(emit.call_args_list) + lab.summary([row])
+    assert app.play.call_count == (1 if text == "cancelar" else 2)
+
+
+def test_reloj_sin_evidencia_no_habla():
+    app = setup_dialogue("Alfred", "Dime la hora")
+    with patch.object(lab, "execute", return_value=Mock(ok=True, text="dato no válido")):
+        with pytest.raises(CaptureError, match="verificar"):
+            app.run(Event(), Mock())
+    app.play.assert_called_once()
+
+
+def test_espera_salida_confirmada_antes_de_abrir_otra_vez():
+    app = setup_dialogue("Alfred")
+    app.play.side_effect = None
+    with pytest.raises(CaptureError, match="salida"):
+        app.run(Event(), Mock())
+    app.record.assert_called_once()
+
+
+@pytest.mark.parametrize("where", ["saludo", "pausa", "consulta", "síntesis"])
+def test_esc_es_definitivo(where):
+    app = setup_dialogue("Alfred", "¿Qué hora es?")
+    cancel = Event()
+
+    def emit(key, value):
+        if (where, key) in [("saludo", "speaking"), ("pausa", "pause"), ("síntesis", "preparing")]:
+            cancel.set()
+
+    if where == "consulta":
+        def capture(*args, **kwargs):
+            if "threshold" in kwargs:
+                cancel.set()
+            return lab.Heard(np.ones(320), 1., -48.)
+        app.record.side_effect = capture
+    with patch.object(lab, "execute", wraps=lab.execute) as tool, pytest.raises(CaptureCancelled):
+        app.run(cancel, emit)
+    assert app.record.call_count == (1 if where in ("saludo", "pausa") else 2)
+    assert tool.call_count == int(where == "síntesis")
+    app.play.assert_called_once()
+    app.voice.render.assert_not_called()
+
+
+def test_sin_actividad_o_final_incompleto_no_pasa_a_small():
+    for levels, expected in [([0]*400, "sin actividad"), ([0]*300+[1]*100, "frase incompleta"),
+                             ([0]*60+[1]*340, "frase incompleta")]:
+        def source(cancel, consume, single):
+            assert single
+            for i, block in enumerate(blocks(levels)):
+                if consume(block, i/50, 16000):
+                    break
+        heard = lab.take(Event(), Mock(), source=source)
+        assert heard.audio is None and heard.reason == expected
+
+
+def test_cierre_fallido_nunca_anuncia_cerrado():
+    emit = Mock()
+    with pytest.raises(lab.CloseError):
+        lab.take(Event(), emit, source=Mock(side_effect=lab.CloseError))
+    emit.assert_called_once_with("opening", None)
+
+
+def test_entrada_muda_no_se_cuenta_como_control():
+    def source(cancel, consume, single):
+        for i in range(400):
+            consume(np.zeros(320), i / 50, 16000)
+    with pytest.raises(CaptureError, match="señal"):
+        lab.take(Event(), Mock(), source=source)
+
+
+def test_segunda_toma_no_corta_el_inicio_para_recalibrar():
+    def source(cancel, consume, single):
+        for i, block in enumerate(blocks([1]*15+[0]*50)):
+            if consume(block, i/50, 16000):
+                return
+        pytest.fail("No hubo cierre por pausa")
+    heard = lab.take(Event(), Mock(), threshold=-50, source=source)
+    assert heard.audio is not None and heard.last_active == .28
