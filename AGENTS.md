@@ -58,7 +58,7 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 ## Relevo
 
-La PR 11 integró la [práctica 14](docs/PRACTICA14.md). Detectó las tres llamadas y no se activó en los cinco controles reales. La [práctica 15](docs/PRACTICA15.md) tiene una simulación de 60 s con Small. Queda pendiente el ensayo físico. Mantén el inicio manual, el límite por tiempo y por muestras y las colas acotadas. En pruebas simula la entrada. No pases las respuestas esperadas al reconocedor ni conectes la detección a permisos, chat o herramientas.
+La PR 11 integró la [práctica 14](docs/PRACTICA14.md). Detectó las tres llamadas y no se activó en los cinco controles reales. La [práctica 15](docs/PRACTICA15.md) detectó las cuatro llamadas sin extras en una simulación y en un minuto guiado con voz real. Falta la revisión independiente. Mantén el inicio manual, el límite por tiempo y por muestras y las colas acotadas. En pruebas simula la entrada. No pases las respuestas esperadas al reconocedor ni conectes la detección a permisos, chat o herramientas.
 
 Las PR 2 y 3 integraron la voz y el mantenimiento en main. Las prácticas [08](docs/PRACTICA08.md) y [09](docs/PRACTICA09.md) se midieron con voz real. La PR 6 integró Small con glosario y conservó Base. Consulta [docs/VOZ.md](docs/VOZ.md). Los experimentos mantienen sus propios ajustes fijos. Prueba el glosario en una carpeta temporal. No leas ni publiques el archivo personal.
 

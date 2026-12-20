@@ -4,7 +4,8 @@
 
 - Se integró la práctica 14 en la PR 11. Las dos prácticas comparten la clasificación local del nombre aislado.
 - La nueva ventana experimental mantiene una entrada de hasta 60 s, permite llamadas durante el reconocimiento y muestra latencia, consumo y descartes. Se cancela con Esc, al minimizar o al cerrar.
-- Se probaron el ciclo de captura, los fallos y la cancelación con dobles. Con Small y entrada sintética se detectaron cuatro llamadas sin extras. Está pendiente el ensayo físico.
+- Se probaron el ciclo de captura, los fallos y la cancelación con dobles. Con Small y entrada sintética se detectaron cuatro llamadas sin extras.
+- La primera sesión física registró 4/4 llamadas sin extras ni descartes. La espera mediana fue de 2.65 s. El micrófono captó la segunda llamada de la pareja mientras Small analizaba la primera.
 
 ## Práctica 14 · Primera medición con voz real
 

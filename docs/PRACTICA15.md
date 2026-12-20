@@ -43,4 +43,12 @@ La práctica procesa los recortes en memoria, sin grabaciones en disco ni transc
 
 Small usa CPU int8 y cuatro hilos. Cada tramo pasa por la misma comprobación que en la [práctica 14](PRACTICA14.md), sin pistas. Una pausa larga tras el nombre puede separar una mención. Otra persona también puede decir «Alfred». La detección nunca autoriza acciones.
 
-En una sesión de 60 s con entrada simulada en tiempo real, voz sintética y Small local se detectaron las cuatro llamadas sin extras ni descartes. La segunda llamada de la pareja coincidió con un cálculo anterior. La mediana de espera fue de 2.84 s. Queda por validar con micrófono y voz humana. Un minuto guiado es insuficiente para estimar falsas activaciones por hora o justificar escucha permanente.
+En una sesión de 60 s con entrada simulada en tiempo real, voz sintética y Small local se detectaron las cuatro llamadas sin extras ni descartes. La segunda llamada de la pareja coincidió con un cálculo anterior. La mediana de espera fue de 2.84 s.
+
+## Primera sesión con micrófono y voz humana
+
+Se procesaron 59.92 s de audio. La guía registró 4/4 llamadas, cero activaciones extra y cero descartes. Las dos llamadas próximas comenzaron con 2.42 s de separación. La segunda coincidió con el cálculo de la anterior y ambas se detectaron. La espera mediana fue de 2.65 s, incluido un segundo de pausa. El proceso consumió 74.4 s de CPU acumulados entre núcleos, un 7.7 % de la capacidad del equipo, y alcanzó 512 MiB de memoria en las muestras.
+
+Además de las cuatro llamadas se analizaron seis tramos. Tres se clasificaron como voz dudosa y ninguno activó el indicador. Uno coincidió con la ventana del teclado. El resumen no permite identificar qué produjo esos sonidos. Un tramo clasificado como otro texto empezó antes de la señal de la mención, así que no se puede atribuir con certeza al control previsto.
+
+Falta valorar si la espera resultó cómoda. Un minuto guiado es insuficiente para estimar falsas activaciones por hora o justificar escucha permanente.
