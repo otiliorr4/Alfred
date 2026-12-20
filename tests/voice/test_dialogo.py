@@ -26,6 +26,11 @@ def setup_dialogue(*texts):
     ("Dime la fecha.", "fecha"), ("¿Qué día es hoy?", "fecha"),
     ("¡Cancela!", "cancelación verbal"), ("NO me digas la hora", "fuera de alcance"),
     ("Dime la fecha y abre MATLAB", "fuera de alcance"),
+    ("¿Me puedes decir la fecha?", "fecha"), ("La fecha.", "fecha"),
+    ("¿Cuál es la fecha?", "fecha"), ("Por favor, dame la fecha de hoy.", "fecha"),
+    ("¿Qué horas son?", "hora"), ("Alfred, ¿me dirías la hora, por favor?", "hora"),
+    ("la fecha de mañana", "fuera de alcance"), ("¿hora o fecha?", "fuera de alcance"),
+    ("No, la fecha", "fuera de alcance"), ("¿Me puedes decir la fecha de ayer?", "fuera de alcance"),
     ("¿Qué día soy?", "fuera de alcance"), ("No... ¿qué hora es?", "fuera de alcance"),
 ])
 def test_solo_frases_completas(text, expected):
@@ -82,6 +87,23 @@ def test_reloj_sin_evidencia_no_habla():
         with pytest.raises(CaptureError, match="verificar"):
             app.run(Event(), Mock())
     app.play.assert_called_once()
+
+
+@pytest.mark.parametrize("parts", [("al flow",), ("Alfred", "contenido privado")])
+def test_vista_opcional_de_fallos_separada_del_resultado(parts, caplog):
+    preview, emit = Mock(), Mock()
+    app = setup_dialogue(*parts)
+    row = app.run(Event(), emit, preview=preview)
+    preview.assert_called_once_with(parts[-1])
+    assert parts[-1] not in repr(row) + lab.summary([row]) + repr(emit.call_args_list) + caplog.text
+    assert app.record.call_count == len(parts)
+
+
+def test_sin_vista_si_se_reconoce_la_pregunta():
+    preview = Mock()
+    row = setup_dialogue("Alfred", "¿Me puedes decir la fecha?").run(Event(), Mock(), preview=preview)
+    assert row.question == "fecha"
+    preview.assert_not_called()
 
 
 def test_espera_salida_confirmada_antes_de_abrir_otra_vez():

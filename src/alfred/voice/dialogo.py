@@ -1,6 +1,7 @@
 """Práctica 16A. Dos escuchas breves separadas por la voz de Serena."""
 from dataclasses import dataclass
 from enum import Enum
+import re
 from time import monotonic
 import unicodedata
 
@@ -18,6 +19,23 @@ from .serena import motor, nivel, reproducir
 GREETING = "¿Sí, señor?"
 CLOCK = catalog(*PC_TOOLS)["obtener_fecha_hora"]
 
+# Prefijos y preguntas completos. Una negación, otro objeto o una segunda
+# instrucción dejan la frase fuera de esta gramática.
+REQUEST = re.compile(
+    r"(?:(?:dime|dame|me dices|me das|me dirias|me puedes decir|me podrias decir|"
+    r"puedes decirme|podrias decirme) )?(.+)"
+)
+TIME_QUESTIONS = {
+    "hora", "la hora", "que hora es", "que horas son", "que hora es ahora",
+    "que horas son ahora", "tienes la hora", "la hora actual", "cual es la hora",
+}
+DATE_QUESTIONS = {
+    "fecha", "la fecha", "la fecha de hoy", "que dia es hoy", "que dia es",
+    "que fecha es hoy", "que fecha es", "cual es la fecha", "cual es la fecha de hoy",
+    "cual es la fecha actual", "la fecha actual", "a que fecha estamos", "que dia estamos",
+    "a que dia estamos", "que dia de la semana es hoy",
+}
+
 
 class Intent(Enum):
     TIME = "hora"
@@ -32,16 +50,15 @@ def intent(text):
     if not text.isprintable() or len(text) > 100:
         return Intent.UNKNOWN
     plain = unicodedata.normalize("NFC", text.casefold()).translate(str.maketrans("áéíóú", "aeiou"))
-    plain = " ".join(plain.split()).strip(" ¿¡?!.")
-    plain = plain.removesuffix(" por favor").rstrip(",")
-    if plain in ("que hora es", "que hora es ahora", "dime la hora", "me dices la hora",
-                 "dime que hora es", "tienes la hora", "la hora"):
-        return Intent.TIME
-    if plain in ("que dia es hoy", "que dia es", "que fecha es hoy", "que fecha es",
-                 "cual es la fecha de hoy", "dime la fecha", "la fecha"):
-        return Intent.DATE
+    plain = " ".join(re.sub(r"[,¿¡?!…]", " ", plain).split()).strip(". ")
+    plain = plain.removeprefix("alfred ").removeprefix("por favor ").removesuffix(" por favor")
     if plain in ("cancelar", "cancela", "nada", "olvidalo", "para", "detente", "nada gracias"):
         return Intent.STOP
+    match = REQUEST.fullmatch(plain)
+    if match and match[1] in TIME_QUESTIONS:
+        return Intent.TIME
+    if match and match[1] in DATE_QUESTIONS:
+        return Intent.DATE
     return Intent.UNKNOWN
 
 
@@ -50,7 +67,7 @@ def answer(kind, cancel):
     if kind is Intent.UNCLEAR:
         return "No alcancé a entender la pregunta."
     if kind is Intent.UNKNOWN:
-        return "Por ahora, puedo decirte la hora o la fecha."
+        return "No entendí la pregunta. Prueba con la hora o la fecha."
     if kind not in (Intent.TIME, Intent.DATE):
         return None
     action = Action.parse(CLOCK, "{}")
@@ -143,7 +160,7 @@ class Dialogue:
         self.small, self.voice, self.greeting = small, voice, greeting
         self.record, self.play = record, play
 
-    def run(self, cancel, emit):
+    def run(self, cancel, emit, *, preview=None):
         def speak(phrase, samples, last):
             started = None
 
@@ -165,7 +182,7 @@ class Dialogue:
         check(cancel)
         if first.audio is None:
             return Turn(first.reason)
-        call = identify(self.small, first.audio, cancel)
+        call = identify(self.small, first.audio, cancel, on_miss=preview)
         check(cancel)
         if call is not Decision.CALL:
             return Turn(call.value)
@@ -180,7 +197,11 @@ class Dialogue:
         if second.audio is None:
             return Turn(call.value, wait, second.reason)
         try:
-            kind = intent(recognize(self.small, second.audio, cancel, require_all=True).text)
+            text = recognize(self.small, second.audio, cancel, require_all=True).text
+            kind = intent(text)
+            if preview is not None and kind is Intent.UNKNOWN and not cancel.is_set():
+                preview(text)
+            del text
         except NoTranscript:
             kind = Intent.UNCLEAR
         check(cancel)
