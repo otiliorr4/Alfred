@@ -33,8 +33,14 @@ def test_pausa_breve_no_separa_mencion_y_no_repite():
 
 def test_largo_no_convierte_cola_en_llamada():
     rows, gate = split([0]*70 + [1]*680 + [0]*60 + [1]*20 + [0]*55)
-    assert len(rows) == 2 and rows[0].audio is None
-    assert rows[1].audio is not None and not gate.active
+    assert len(rows) == 1 and rows[0].start == 16.2 and not gate.active
+    assert gate.long_count == 1 and gate.long_frames == 680 + lab.QUIET
+
+
+def test_desborde_se_cuenta_una_sola_vez_desde_el_inicio():
+    rows, gate = split([0]*70 + ([1]*310 + [0]*50)*2 + [1]*400)
+    assert not rows and gate.active
+    assert gate.long_count == 3 and gate.long_frames == 1120
 
 
 def test_sin_apertura_por_golpes_y_no_se_completa_al_final():
@@ -87,6 +93,36 @@ def test_no_abre_si_se_cancela_antes():
     with patch.dict(sys.modules, {"sounddevice": sd}), pytest.raises(CaptureCancelled):
         lab.listen(cancel, Mock())
     sd.InputStream.assert_not_called()
+
+
+@pytest.mark.parametrize("delay", [1.2, 2.2])
+def test_arranque_lento_se_rechaza_al_inicio(delay):
+    sd = fake_device()
+    stream = sd.InputStream.return_value
+    now = Mock(return_value=0)
+    stream.start.side_effect = lambda: setattr(now, "return_value", delay)
+    with patch.dict(sys.modules, {"sounddevice": sd}), patch.object(lab, "monotonic", now):
+        with pytest.raises(CaptureError, match="arrancar"):
+            lab.listen(Event(), Mock())
+    stream.close.assert_called_once()
+
+
+def test_callback_solo_encola_sin_esperar(monkeypatch):
+    sd = fake_device()
+    stream = sd.InputStream.return_value
+    queue = Mock(spec=lab.Queue)
+    cancel = Event()
+    monkeypatch.setattr(lab, "Queue", Mock(return_value=queue))
+
+    def start():
+        sd.InputStream.call_args.kwargs["callback"](np.ones((882, 1)), 882, None, False)
+        cancel.set()
+
+    stream.start.side_effect = start
+    with patch.dict(sys.modules, {"sounddevice": sd}), pytest.raises(CaptureCancelled):
+        lab.listen(cancel, Mock())
+    queue.put_nowait.assert_called_once()
+    queue.put.assert_not_called()
 
 
 def test_cierre_sin_confirmar_incluso_al_cancelar():

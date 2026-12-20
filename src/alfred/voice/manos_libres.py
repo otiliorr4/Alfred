@@ -31,6 +31,9 @@ class Report:
     cpu_seconds: float
     cpu_percent: float
     ram_mib: float
+    background: float
+    threshold: float
+    long_seconds: float
 
 
 def run(engine, cancel, emit, *, source=listen, decode=identify):
@@ -42,7 +45,7 @@ def run(engine, cancel, emit, *, source=listen, decode=identify):
     observations = []
     pending = deque()
     previous = []
-    long = busy = 0
+    busy = 0
     started, cpu = monotonic(), process_time()
 
     def analyze(segment, rate):
@@ -67,7 +70,7 @@ def run(engine, cancel, emit, *, source=listen, decode=identify):
             emit("result", item)
 
     def consume(block, received, rate):
-        nonlocal peak, long, busy
+        nonlocal peak, busy
         check(cancel)
         collect()
         segment = segmenter.feed(block, received)
@@ -77,9 +80,7 @@ def run(engine, cancel, emit, *, source=listen, decode=identify):
             emit("progress", (segmenter.frames / FPS, bool(pending)))
         if segment is None:
             return
-        if segment.audio is None:
-            long += 1
-        elif len(pending) >= 2:
+        if len(pending) >= 2:
             busy += 1
         else:
             check(cancel)
@@ -106,8 +107,9 @@ def run(engine, cancel, emit, *, source=listen, decode=identify):
                 future.cancel()
     check(cancel)
     percent = 100 * used / max(.001, elapsed) / (psutil.cpu_count() or 1)
-    return Report(seconds, tuple(observations), long, busy, segmenter.active,
-                  used, percent, peak / 2**20)
+    return Report(seconds, tuple(observations), segmenter.long_count, busy, bool(segmenter.parts),
+                  used, percent, peak / 2**20, segmenter.background, segmenter.threshold,
+                  segmenter.long_frames / FPS)
 
 
 @dataclass(frozen=True)
@@ -148,8 +150,13 @@ def summary(report):
         f"Alfred · Práctica 15 · Small · entrada {report.seconds:.2f}/{DURATION} s",
         f"Según la guía · llamadas {hits}/{len(targets)} · activaciones extra {len(calls)-hits}",
         f"Descartes · largos {report.long} · cola llena {report.busy} · final parcial {int(report.partial)}",
+        f"Fondo {report.background:.1f} dBFS · umbral {report.threshold:.1f} dBFS",
         f"Proceso · CPU {report.cpu_seconds:.1f} s ({report.cpu_percent:.1f} % del equipo) · RAM máx. muestreada {report.ram_mib:.0f} MiB",
     ]
+    if report.long:
+        lines.append(f"Sin reconocimiento por tramos largos · {report.long_seconds:.2f} s")
+    if not report.events:
+        lines.append("Ningún recorte llegó a Small. Repite con silencio al inicio y revisa el ruido de fondo.")
     if calls:
         lines.append(f"Mediana desde última actividad hasta detección {median(e.latency for e in calls):.2f} s")
     for e in report.events:

@@ -14,7 +14,7 @@ from alfred.voice.manos_libres import Observation, Report
 from practica15 import Practica15
 
 CALL = Observation(4.2, Decision.CALL, 2.7, 1.7, False)
-REPORT = Report(60, (CALL,), 0, 0, False, 20, 2, 300)
+REPORT = Report(60, (CALL,), 0, 0, False, 20, 2, 300, -50, -40, 0)
 
 
 @pytest.fixture

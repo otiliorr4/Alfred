@@ -59,9 +59,10 @@ def listen(cancel, consume):
                             blocksize=size, callback=receive)
     try:
         check(cancel)
-        last = monotonic()
-        deadline = last + DURATION
+        started = monotonic()
+        deadline = started + DURATION
         stream.start()
+        last = monotonic()
         count = 0
         while count < FRAMES:
             check(cancel)
@@ -70,6 +71,8 @@ def listen(cancel, consume):
             now = monotonic()
             if now >= deadline:
                 break
+            if not count and now - started > 1:
+                raise CaptureError("El micrófono tardó más de un segundo en arrancar. Vuelve a intentarlo.")
             if now - last > 2:
                 raise CaptureError("El micrófono dejó de responder.")
             try:
@@ -95,7 +98,7 @@ class Segment:
     start: float       # Posición en la guía, en segundos de audio.
     onset: float       # Reloj monotónico del primer bloque activo recibido.
     last_active: float
-    audio: np.ndarray | None
+    audio: np.ndarray
 
 
 class Segmenter:
@@ -103,9 +106,10 @@ class Segmenter:
     def __init__(self):
         self.frames = 0
         self.peak = -120.
-        self.background = []
+        self.calibration = []
+        self.long_count = self.long_frames = 0
         self.recent = deque(maxlen=PRE + OPEN)
-        self.threshold = None
+        self.background = self.threshold = None
         self.high = self.quiet = 0
         self.active = False
         self.parts = []
@@ -117,9 +121,10 @@ class Segmenter:
         db = _db(block)
         self.peak = max(self.peak, db)
         if self.threshold is None:
-            self.background.append(db)
-            if len(self.background) == FPS:
-                self.threshold = max(-65., float(np.median(self.background)) + 10)
+            self.calibration.append(db)
+            if len(self.calibration) == FPS:
+                self.background = float(np.median(self.calibration))
+                self.threshold = max(-65., self.background + 10)
             return
 
         self.recent.append((block, received))
@@ -127,7 +132,7 @@ class Segmenter:
             self.high = self.high + 1 if db >= self.threshold else 0
             if self.high == OPEN:
                 self.active = True
-                self.start = (self.frames - OPEN) / FPS
+                self.start_frame = self.frames - OPEN
                 self.onset = self.recent[-OPEN][1]
                 self.last_active = received
                 self.parts = [b for b, _ in self.recent]
@@ -138,6 +143,11 @@ class Segmenter:
             self.parts.append(block)
             if len(self.parts) > SECONDS * FPS:
                 self.parts.clear()
+                # Todo el tramo se perdió, incluso si ya no llega otra pausa.
+                self.long_count += 1
+                self.long_frames += self.frames - self.start_frame
+        else:
+            self.long_frames += 1
         if db >= self.threshold - 4:
             self.last_active = received
             self.quiet = 0
@@ -146,6 +156,8 @@ class Segmenter:
         if self.quiet < QUIET:
             return
         self.active = False
-        audio = np.concatenate(self.parts[:len(self.parts) - QUIET + POST]) if self.parts else None
+        if not self.parts:
+            return
+        audio = np.concatenate(self.parts[:len(self.parts) - QUIET + POST])
         self.parts.clear()
-        return Segment(self.start, self.onset, self.last_active, audio)
+        return Segment(self.start_frame / FPS, self.onset, self.last_active, audio)
