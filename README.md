@@ -43,6 +43,8 @@ La [práctica 15](docs/PRACTICA15.md) mide cuatro llamadas en un minuto, incluid
 
 La [práctica 16A](docs/PRACTICA16A.md) permite llamar a Alfred, escuchar a Serena y pedir la hora o fecha del equipo. Ejecuta `python src/practica16a.py` con ambos modelos instalados. Cada F8 autoriza hasta dos escuchas breves. Espera «Pregunta ahora» tras el saludo. No requiere API.
 
+En la 16A, F8 repite el paso que falló. Si quieres investigar «otro texto», marca **Mostrar lo que oyó Small si falla** antes de iniciar. El fragmento se muestra solo en la ventana durante 15 segundos y no se copia al resumen.
+
 ## Inicio de la consola en Windows
 
 Probado con Python 3.13. En PowerShell, desde la carpeta del repositorio:

@@ -6,21 +6,24 @@ Una pulsación de F8 permite llamar a Alfred y hacerle una pregunta. Usa el [ent
 .\.venv\Scripts\python.exe src\practica16a.py
 ```
 
-## Tres intentos
+## Tres pasos
 
-Comprueba que puedas oír las bocinas. Espera **Listo para empezar**. Al cargar se prepara el saludo en memoria con Serena sin activar los dispositivos. En cada fila pulsa **F8** una vez o usa **Iniciar**. Guarda silencio al principio y espera **Di el nombre ahora**.
+Comprueba que puedas oír las bocinas. Espera **Listo para empezar**. Al cargar se prepara el saludo en memoria con Serena sin activar los dispositivos. En cada fila pulsa **F8** una vez o usa **Iniciar**. Guarda silencio al principio y espera a que la pantalla te indique qué nombre decir.
 
-| Intento | Di el nombre | Al ver «Pregunta ahora» | Qué comprobar |
+| Paso | Di el nombre | Al ver «Pregunta ahora» | Qué comprobar |
 | --- | --- | --- | --- |
-| 1 | Alfred | ¿Qué hora es? | Serena saluda y dice la hora del equipo. |
+| 1 | Alfred | La hora. | Serena saluda y dice la hora del equipo. |
 | 2 | Alfredo | Guarda silencio | El intento debe terminar sin saludo ni segunda escucha. |
-| 3 | Alfred | Dime la fecha. | Serena saluda y dice el día de la semana, número y mes. |
+| 3 | Alfred | La fecha. | Serena saluda y dice el día de la semana, número y mes. |
 
-Pronuncia el nombre aislado. Si Alfred lo reconoce, oirás «¿Sí, señor?». Espera a que termine y aparezca la señal para preguntar, sin pulsar otra tecla. Una vez que aparece **Fin del intento**, lee la siguiente indicación. Si la pantalla pide repetir por un fallo de captura, vuelve a pulsar F8 para ese intento. Al completar los tres, pulsa **Copiar resumen** antes de cerrar.
+Pronuncia el nombre aislado. Si Alfred lo reconoce, oirás «¿Sí, señor?». Espera a que termine y aparezca la señal para preguntar, sin pulsar otra tecla. También se admiten «¿Qué hora es?», «Dime la fecha» o «¿Me puedes decir la fecha?». La guía avanza al recibir la categoría esperada. Si falla, **F8** repite ese paso desde el nombre y **Saltar paso** permite continuar. Al terminar pulsa **Copiar resumen** antes de cerrar.
 
 **Esc** con la ventana enfocada, minimizar o cerrar cancela todo el intento. Si se cancela durante el saludo, el micrófono no debe volver a abrirse para la pregunta. Si el controlador no confirma el cierre, se bloquea el reinicio. Cierra la ventana y revisa el indicador de Windows.
 
 ## Interpretación
+
+- **Otro texto** en la llamada significa que Small produjo palabras que no coincidieron con el nombre aislado ni con las otras categorías de nombre. No se abrió la segunda escucha.
+- Para diagnosticarlo, activa **Mostrar lo que oyó Small si falla** antes de F8 y usa solo frases de prueba. La opción empieza desactivada. Si se rechaza el nombre o la pregunta queda fuera de alcance, puede aparecer una vista de hasta 80 caracteres imprimibles durante 15 s. La etiqueta indica si era el nombre o la pregunta. Se borra al volver a iniciar, quitar la marca, pulsar Esc, minimizar o cerrar. La transcripción no pasa al historial, a la voz, a los registros ni al resumen. Si Small descarta el audio por baja confianza no hay texto que mostrar.
 
 - El resumen conserva las categorías y las esperas de hasta 20 intentos en esta ventana. Solo se copia al pulsar el botón. La frase reconocida, la hora y la fecha no aparecen en el resumen.
 - Cada espera empieza al recibir la última trama activa y termina al arrancar el flujo de salida de Serena. Incluye el segundo de pausa, Small y la preparación de audio que corresponda. No mide cuándo se oyó por las bocinas. Comprueba personalmente si el saludo sonó natural, si pudiste preguntar a tiempo y si la respuesta fue correcta.
@@ -35,4 +38,6 @@ Small analiza el recorte completo sin pistas. No se aceptan finales incompletos.
 
 ## Verificación
 
-Se reprodujo la serie con Tk oculto, los dos motores locales, voz sintética y entrada y salida simuladas a 44.1 kHz. Se abrieron cinco entradas y cuatro salidas sin solapamiento. La hora y la fecha siguieron las rutas esperadas y «Alfredo» terminó en silencio. En ensayos separados Small confundió «¿Qué día es hoy?» con «¿Qué día soy?». Se mantuvo el rechazo de frases ambiguas y se eligió «Dime la fecha» para la guía. Queda pendiente comprobar el sonido, los tiempos percibidos y el micrófono reales.
+En la primera serie física, dos intentos terminaron en «otro texto». En el tercero hubo saludo y la pregunta quedó fuera de alcance. El resumen original no permite recuperar las palabras transcritas. En un ensayo sintético separado Small confundió «¿Qué día es hoy?» con «¿Qué día soy?». También se reprodujo un rechazo del analizador ante «¿Me puedes decir la fecha?» correctamente transcrito.
+
+Tras ampliar las preguntas y añadir la vista opcional, se probó con Tk oculto, Small, Serena y dispositivos simulados a 44.1 kHz. Una frase ajena al nombre mantuvo el primer paso y mostró el diagnóstico. Luego «La hora» y «La fecha» produjeron las respuestas esperadas y «Alfredo» terminó en silencio. Falta identificar qué transcribe Small cuando omite una llamada real.

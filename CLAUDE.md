@@ -43,6 +43,8 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
+En 16A comprueba que la vista de fallos sea opcional, que se borre al minimizar o cancelar y que el texto no pase a `Turn`, al portapapeles ni a la voz. El paso de la guía no debe sesgar la decisión sobre la frase reconocida.
+
 En la [práctica 16A](docs/PRACTICA16A.md), simula dos entradas con un saludo intermedio. Comprueba la exclusión entre captura y reproducción, Esc durante el saludo, la salida sin confirmar y la segunda toma sin otra pulsación. Prueba negaciones, nombres parecidos, entradas truncadas y lecturas del reloj no válidas. Ninguna transcripción debe reproducirse, guardarse ni convertirse en una acción arbitraria. Revisa también que se mantenga el límite original de un minuto en la 15.
 
 La revisión de `bfd451d` precede a las correcciones de la práctica 15. Para comprobarlas, simula ruido desde el segundo 10 hasta el final sin pausa. Espera un único tramo largo de 50 s. Al cancelar con Small ocupado, comprueba que se indique el cierre antes de terminar el cálculo y que una falta de confirmación durante dos segundos bloquee la reapertura.

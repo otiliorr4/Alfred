@@ -2,9 +2,11 @@
 
 ## Práctica 16A · Primera conversación local
 
+- La primera prueba física reveló omisiones del nombre y una consulta sin clasificar. Se amplió la lista de preguntas sin cambiar la regla de activación. F8 repite el paso fallido y una vista opcional permite inspeccionar la transcripción rechazada durante 15 segundos.
+
 - La PR 12 integró la práctica 15. Se añade una ventana independiente para llamar a Alfred, escuchar el saludo de Serena y preguntar la hora o fecha sin API.
 - Se combinan dos escuchas de hasta ocho segundos por intento con cierre antes de reproducir, control por Esc y un resumen de categorías y latencias.
-- Tres intentos verificados con Small, Serena y dispositivos simulados. Falta comprobar la experiencia con micrófono y bocinas reales.
+- Se verificaron las consultas de hora y fecha y el control de nombre con Small, Serena y dispositivos simulados.
 
 ## Práctica 15 · Un minuto manos libres
 

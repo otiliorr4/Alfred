@@ -101,6 +101,8 @@ La [práctica 16A](docs/PRACTICA16A.md) usa `src/practica16a.py` y `voice/dialog
 
 Serena prepara el saludo en memoria al cargar. Solo se sintetizan frases fijas o texto de `lectura.hora` tras validar la respuesta del reloj. El nombre aislado habilita una pregunta. Una lista cerrada de frases permite consultar únicamente `obtener_fecha_hora` con argumentos vacíos y permiso automático mediante `tools.execute`. El guion de la ventana nunca se pasa al reconocedor. La prueba no usa la interfaz de chat.
 
+La guía de 16A evalúa el resultado después del intento. Nunca sugiere la respuesta al modelo. Al solicitar expresamente el diagnóstico, un callback entrega el fragmento rechazado a una etiqueta temporal de Tk. Se descarta si hubo cancelación. El tipo `Turn` solo conserva categorías y tiempos. Las preguntas se validan por frase completa, con variantes de cortesía y una lista cerrada de consultas.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.

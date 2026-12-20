@@ -58,7 +58,9 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 ## Relevo
 
-La PR 12 integró la práctica 15. En la [práctica 16A](docs/PRACTICA16A.md), F8 autoriza hasta dos entradas breves, separadas por la reproducción del saludo. Conserva el límite de ocho segundos por toma y la cancelación entre ambas. En este experimento solo se puede consultar el reloj vía `tools.execute`. No conectes el texto reconocido al catálogo general. La prueba física sigue pendiente. No actives dispositivos reales ni servicios externos en pruebas automáticas.
+En 16A sigue abierta una omisión intermitente de la llamada. Antes de modificar la regla de activación, comprueba qué transcribió Small con la vista local opcional. No registres transcripciones ni aceptes nombres aproximados por defecto.
+
+La PR 12 integró la práctica 15. En la [práctica 16A](docs/PRACTICA16A.md), F8 autoriza hasta dos entradas breves, separadas por la reproducción del saludo. Conserva el límite de ocho segundos por toma y la cancelación entre ambas. En este experimento solo se puede consultar el reloj vía `tools.execute`. No conectes el texto reconocido al catálogo general. No actives dispositivos reales ni servicios externos en pruebas automáticas.
 
 La PR 11 integró la [práctica 14](docs/PRACTICA14.md). Detectó las tres llamadas y no se activó en los cinco controles reales. La [práctica 15](docs/PRACTICA15.md) detectó las cuatro llamadas sin extras en una simulación y en un minuto guiado con voz real. La revisión independiente precede a los ajustes de cierre y diagnóstico. Mantén el inicio manual, el límite por tiempo y por muestras y las colas acotadas. En pruebas simula la entrada. No pases las respuestas esperadas al reconocedor ni conectes la detección a permisos, chat o herramientas.
 
