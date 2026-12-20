@@ -8,7 +8,7 @@ from time import monotonic, process_time
 import psutil
 
 from .capture import CaptureError, FPS, _resample
-from .escucha import DURATION, Segmenter, check, listen
+from .escucha import DURATION, CloseError, Segmenter, check, listen
 from .llamada import Decision, identify
 
 
@@ -89,9 +89,17 @@ def run(engine, cancel, emit, *, source=listen, decode=identify):
 
     with ThreadPoolExecutor(max_workers=1, thread_name_prefix="small-15") as worker:
         try:
-            seconds = source(cancel, consume)
+            # La fuente libera la entrada antes de regresar o propagar un fallo.
+            # Informa a Tk antes de que el ejecutor espere a la inferencia activa.
+            status = "closed"
+            try:
+                seconds = source(cancel, consume)
+            except CloseError:
+                status = "unconfirmed"
+                raise
+            finally:
+                emit(status, None)
             check(cancel)
-            emit("closed", None)
             elapsed = monotonic() - started
             used = process_time() - cpu
             if segmenter.peak < -100:

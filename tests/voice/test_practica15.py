@@ -1,7 +1,6 @@
 """Interfaz oculta. Sin entrada física, portapapeles, red ni pesos."""
 from threading import Event
 from time import monotonic, sleep
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -94,9 +93,10 @@ def test_descarta_respuesta_posterior_a_cancelacion(window, action):
     if action == "timeout":
         app.deadline = 0
     elif action == "unmap":
-        app.unmap(SimpleNamespace(widget=app.root))
+        app.root.event_generate("<Unmap>")
     elif action == "close":
         app.close()
+        wait(lambda: app.closed)
     else:
         app.stop.invoke()
     if not app.closed:
@@ -135,4 +135,66 @@ def test_error_sin_detalles_del_equipo_y_reintento_manual(window):
     app.start()
     wait()
     assert app.report == REPORT
+    copy.assert_not_called()
+
+
+@pytest.mark.parametrize("outcome", ["closed", "failed", "stuck"])
+def test_cerrar_espera_confirmacion_y_avisa_si_falta(window, outcome):
+    app, run, wait, copy = window
+    finish = Event()
+
+    def slow(engine, token, emit):
+        assert finish.wait(3)
+        if outcome == "failed":
+            raise CloseError
+        emit("closed", None)
+        return REPORT
+
+    run.side_effect = slow
+    app.start()
+    try:
+        app.close()
+        assert not app.closed and "CERRANDO" in app.mic["text"]
+        if outcome == "stuck":
+            app.close_deadline = 0
+        else:
+            finish.set()
+        wait(lambda: app.closed or app.blocked)
+        if outcome == "closed":
+            assert app.closed and not app.blocked
+        else:
+            assert not app.closed and "SIN CONFIRMAR" in app.mic["text"]
+            app.start()
+            run.assert_called_once()
+    finally:
+        finish.set()
+    copy.assert_not_called()
+
+
+def test_esc_actualiza_el_indicador_aunque_el_calculo_siga(window):
+    app, run, wait, copy = window
+    finish = Event()
+
+    def slow(engine, token, emit):
+        assert token.wait(3)
+        emit("closed", None)
+        assert finish.wait(3)
+        return REPORT
+
+    run.side_effect = slow
+    app.start()
+    try:
+        # Una ventana oculta no recibe teclas. Usa el enlace Tcl real de Esc
+        # en un evento virtual sin quitarle el foco a otra aplicación.
+        app.root.bind("<<ProbarEsc>>", app.root.bind("<Escape>"))
+        app.root.event_generate("<<ProbarEsc>>")
+        assert app.job.is_set()
+        wait(lambda: "CERRADO" in app.mic["text"])
+        assert app.job is not None
+        app.start()
+        run.assert_called_once()
+    finally:
+        finish.set()
+    wait()
+    assert app.report is None
     copy.assert_not_called()

@@ -30,6 +30,8 @@ class Practica15:
         self.events = SimpleQueue()
         self.job = self.engine = self.report = None
         self.closed = self.blocked = False
+        self.input_pending = self.exit_requested = False
+        self.close_deadline = None
         root.title("Alfred   ·   Práctica 15")
         root.configure(bg=BG, padx=18, pady=15)
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -103,6 +105,8 @@ class Practica15:
 
     def begin(self, loading):
         token = self.job = Event()
+        self.input_pending = not loading
+        self.close_deadline = None
         self.deadline = monotonic() + (90 if loading else DURATION + 15)
         self.controls()
         events, loader, session, engine = self.events, self.loader, self.session, self.engine
@@ -125,8 +129,7 @@ class Practica15:
             else:
                 emit("loaded" if loading else "end", value)
 
-        self.worker = Thread(target=work, daemon=True)
-        self.worker.start()
+        Thread(target=work, daemon=True).start()
 
     def progress(self, seconds, busy):
         self.bar["value"] = seconds
@@ -152,18 +155,13 @@ class Practica15:
             if token is not self.job:
                 continue
             if key == "unconfirmed":
-                self.job = None
-                self.blocked = True
-                self.mic.configure(text="●   CIERRE DEL MICRÓFONO SIN CONFIRMAR", fg=GOLD)
-                self.prompt["text"] = "Cierra esta ventana"
-                self.hint["text"] = "Comprueba el indicador de micrófono de Windows."
-                self.feedback["text"] = "Se canceló la prueba. El reinicio queda bloqueado."
-                self.controls()
+                self.unconfirmed()
             elif key == "closed":
+                self.input_pending = False
                 self.mic.configure(text="●   MICRÓFONO CERRADO", fg=MINT)
                 if token.is_set():
+                    self.prompt["text"] = "Descartando el resultado…"
                     continue
-                self.bar["value"] = DURATION
                 self.prompt["text"] = "Terminando el análisis…"
                 self.hint["text"] = "Ya puedes hablar con normalidad."
             elif key in ("progress", "result"):
@@ -176,6 +174,7 @@ class Practica15:
                     self.feedback["text"] = f"●   Alfred detectado    ·    {self.detected} en total    ·    espera {value.latency:.2f} s"
             else:
                 self.job = None
+                self.input_pending = False
                 self.mic.configure(text="●   MICRÓFONO CERRADO", fg=MINT)
                 self.hint["text"] = "Pulsa F8 para iniciar una sesión de 60 s."
                 if token.is_set():
@@ -189,6 +188,7 @@ class Practica15:
                     self.prompt["text"] = "Listo para empezar"
                 else:
                     self.report = value
+                    self.bar["value"] = DURATION
                     self.prompt["text"] = "Minuto completado"
                     self.hint["text"] = "Copia el resumen antes de cerrar o iniciar otra sesión."
                     self.feedback["text"] = "Resultados estimados según el horario de las indicaciones"
@@ -196,7 +196,23 @@ class Practica15:
                 if self.engine is None:
                     self.hint["text"] = "Pulsa F8 para volver a cargar Small."
                 self.controls()
+        if self.input_pending and self.close_deadline is not None and monotonic() >= self.close_deadline:
+            self.unconfirmed()
+        if self.exit_requested and not self.input_pending:
+            self.close()
+            return
         self.root.after(30, self.poll)
+
+    def unconfirmed(self):
+        self.job.set()
+        self.job = None
+        self.blocked = True
+        self.input_pending = self.exit_requested = False
+        self.mic.configure(text="●   CIERRE DEL MICRÓFONO SIN CONFIRMAR", fg=GOLD)
+        self.prompt["text"] = "Cierra esta ventana"
+        self.hint["text"] = "Comprueba el indicador de micrófono de Windows."
+        self.feedback["text"] = "Se canceló la prueba. El reinicio queda bloqueado."
+        self.controls()
 
     def copy_summary(self):
         if self.report and not self.job:
@@ -207,6 +223,9 @@ class Practica15:
     def cancel(self):
         if self.job:
             self.job.set()
+            if self.input_pending and self.close_deadline is None:
+                self.close_deadline = monotonic() + 2
+                self.mic.configure(text="●   CERRANDO MICRÓFONO", fg=GOLD)
             self.prompt["text"] = "Cancelando…"
             self.hint["text"] = "No se aceptarán nuevas detecciones."
             self.controls()
@@ -218,11 +237,11 @@ class Practica15:
     def close(self):
         if self.closed:
             return
-        self.closed = True
         self.cancel()
-        if self.job and self.engine is not None:
-            # El bucle de captura comprueba la señal cada 20 ms.
-            self.worker.join(timeout=.25)
+        if self.input_pending:
+            self.exit_requested = True
+            return
+        self.closed = True
         self.root.destroy()
 
 

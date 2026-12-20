@@ -107,6 +107,24 @@ def test_arranque_lento_se_rechaza_al_inicio(delay):
     stream.close.assert_called_once()
 
 
+def test_timeout_despues_de_recibir_audio():
+    sd = fake_device()
+    stream = sd.InputStream.return_value
+    now = Mock(return_value=0)
+
+    def start():
+        sd.InputStream.call_args.kwargs["callback"](np.ones((882, 1)), 882, None, False)
+
+    def consume(*args):
+        now.return_value = 2.2
+
+    stream.start.side_effect = start
+    with patch.dict(sys.modules, {"sounddevice": sd}), patch.object(lab, "monotonic", now):
+        with pytest.raises(CaptureError, match="dejó de responder"):
+            lab.listen(Event(), consume)
+    stream.close.assert_called_once()
+
+
 def test_callback_solo_encola_sin_esperar(monkeypatch):
     sd = fake_device()
     stream = sd.InputStream.return_value

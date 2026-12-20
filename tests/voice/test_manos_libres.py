@@ -1,5 +1,5 @@
 """Sesión con entrada controlada, sin abrir el micrófono ni usar pesos."""
-from threading import Event
+from threading import Event, current_thread
 from time import monotonic
 from unittest.mock import Mock
 
@@ -82,6 +82,36 @@ def test_recortes_omitidos_y_privacidad(caplog):
     engine.transcribe.assert_called_once()
 
 
+@pytest.mark.parametrize("fails", [False, True])
+def test_avisa_del_cierre_antes_de_esperar_a_small(fails):
+    entered, notified, late = Event(), Event(), Event()
+    events = []
+
+    def decode(model, samples, token):
+        entered.set()
+        if not notified.wait(2):
+            late.set()
+        return lab.Decision.CALL
+
+    def source(cancel, consume):
+        feed(consume, [0]*75 + [1]*20 + [0]*50)
+        assert entered.wait(2)
+        cancel.set()
+        if fails:
+            raise lab.CloseError
+        raise CaptureCancelled
+
+    def emit(key, value):
+        if key != "progress":
+            events.append(key)
+            notified.set()
+
+    with pytest.raises(lab.CloseError if fails else CaptureCancelled):
+        lab.run(None, Event(), emit, source=source, decode=decode)
+    assert events == ["unconfirmed" if fails else "closed"]
+    assert not late.is_set()
+
+
 def test_senal_nula_no_se_cuenta_como_control_correcto():
     def source(cancel, consume):
         for block in blocks([0]*80):
@@ -134,7 +164,6 @@ def test_espera_desde_ultima_actividad_y_cpu_del_equipo(monkeypatch):
         return 3
 
     # Separa los relojes de captura e inferencia sin depender del planificador.
-    from threading import current_thread
     owner = current_thread()
     times = iter([0, 3])
     calculation = iter([3.2, 4.8])
