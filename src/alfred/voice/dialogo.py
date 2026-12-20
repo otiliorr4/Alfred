@@ -8,9 +8,9 @@ import unicodedata
 import numpy as np
 
 from alfred.tools import Action, Permission, PC_TOOLS, catalog, execute
-from .capture import CaptureError, FPS, _resample
+from .capture import CaptureError, FPS, OPEN, _resample
 from .ensayo import load_small
-from .escucha import CloseError, Segmenter, check, listen
+from .escucha import CloseError, SOFT_OPEN, Segmenter, check, listen
 from .lectura import hora
 from .llamada import Decision, identify
 from .reconocer import NoTranscript, recognize
@@ -95,6 +95,8 @@ class Turn:
     question: str | None = None
     reply: float | None = None
     rejected: Activity | None = None
+    name_gate: str = ""
+    question_gate: str = ""
 
 
 def summary(turns):
@@ -106,6 +108,10 @@ def summary(turns):
             line += f" · saludo {turn.greeting:.2f} s · {turn.question}"
         if turn.reply is not None:
             line += f" · respuesta {turn.reply:.2f} s"
+        if turn.name_gate:
+            line += f" · nombre {turn.name_gate}"
+        if turn.question_gate:
+            line += f" · pregunta {turn.question_gate}"
         if turn.rejected is not None:
             phase = "nombre" if turn.greeting is None else "pregunta"
             line += (f" · actividad ({phase}) desde {turn.rejected.start:.2f} s"
@@ -121,11 +127,28 @@ class Heard:
     threshold: float | None = None
     reason: str = ""
     activity: Activity | None = None
+    gate_info: str = ""
 
 
-def take(cancel, emit, *, threshold=None, source=listen):
+def _gate_info(gate):
+    """Solo niveles agregados y la vía que abrió, sin audio ni transcripción."""
+    if gate.threshold is None:
+        return ""
+    if gate.used_soft:
+        return "apertura suave"
+    if gate.max_high == OPEN:
+        return "apertura normal" if gate.soft else ""
+    ms = 1000 // FPS
+    info = (f"máx. {gate.signal_peak:.1f} dBFS · umbral {gate.threshold:.1f} dBFS"
+            f" · normal {gate.max_high*ms}/{OPEN*ms} ms")
+    if gate.soft:
+        info += f" · suave {gate.max_soft*ms}/{SOFT_OPEN*ms} ms"
+    return info
+
+
+def take(cancel, emit, *, threshold=None, source=listen, soft=False):
     """Cierra la entrada antes de remuestrear. Reutiliza el fondo solo en la pregunta."""
-    gate = Segmenter(threshold=threshold)
+    gate = Segmenter(threshold=threshold, soft=soft)
     segment = rate = None
     label = "Pregunta ahora" if threshold is not None else "Di el nombre ahora"
 
@@ -154,11 +177,11 @@ def take(cancel, emit, *, threshold=None, source=listen):
         raise CaptureError("No llegó señal. Revisa el micrófono de Windows.")
     if segment is None:
         reason = "frase incompleta" if gate.active or gate.long_count else "sin actividad"
-        return Heard(None, reason=reason)
+        return Heard(None, reason=reason, gate_info=_gate_info(gate))
     audio = _resample(segment.audio, rate)
     check(cancel)
     return Heard(audio, segment.last_active, gate.threshold,
-                 activity=Activity(segment.start, segment.duration))
+                 activity=Activity(segment.start, segment.duration), gate_info=_gate_info(gate))
 
 
 def render(voice, phrase, cancel):
@@ -173,7 +196,7 @@ class Dialogue:
         self.small, self.voice, self.greeting = small, voice, greeting
         self.record, self.play = record, play
 
-    def run(self, cancel, emit, *, preview=None):
+    def run(self, cancel, emit, *, preview=None, soft=False):
         def speak(phrase, samples, last):
             started = None
 
@@ -191,24 +214,26 @@ class Dialogue:
             return started - last
 
         check(cancel)
-        first = self.record(cancel, emit)
+        options = {"soft": True} if soft else {}
+        first = self.record(cancel, emit, **options)
         check(cancel)
         if first.audio is None:
-            return Turn(first.reason)
+            return Turn(first.reason, name_gate=first.gate_info)
         call = identify(self.small, first.audio, cancel, on_miss=preview)
         check(cancel)
         if call is not Decision.CALL:
-            return Turn(call.value, rejected=first.activity)
+            return Turn(call.value, rejected=first.activity, name_gate=first.gate_info)
 
         wait = speak(GREETING, self.greeting, first.last_active)
         # Evita abrir durante la cola de salida de las bocinas.
         emit("pause", None)
         cancel.wait(.25)
         check(cancel)
-        second = self.record(cancel, emit, threshold=first.threshold)
+        second = self.record(cancel, emit, threshold=first.threshold, **options)
         check(cancel)
+        gates = {"name_gate": first.gate_info, "question_gate": second.gate_info}
         if second.audio is None:
-            return Turn(call.value, wait, second.reason)
+            return Turn(call.value, wait, second.reason, **gates)
         try:
             text = recognize(self.small, second.audio, cancel, require_all=True).text
             kind = intent(text)
@@ -220,11 +245,11 @@ class Dialogue:
         check(cancel)
         phrase = answer(kind, cancel)
         if phrase is None:
-            return Turn(call.value, wait, kind.value)
+            return Turn(call.value, wait, kind.value, **gates)
         emit("preparing", None)
         reply = speak(phrase, render(self.voice, phrase, cancel), second.last_active)
         rejected = second.activity if kind in (Intent.UNKNOWN, Intent.UNCLEAR) else None
-        return Turn(call.value, wait, kind.value, reply, rejected)
+        return Turn(call.value, wait, kind.value, reply, rejected, **gates)
 
 
 def load(cancel):

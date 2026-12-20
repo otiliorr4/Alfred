@@ -14,6 +14,7 @@ DURATION = 60
 QUIET = round(DICTATION_SILENCE * FPS)
 FRAMES = DURATION * FPS
 SINGLE_SECONDS = 8
+SOFT_OPEN = 6  # 120 ms a 50 tramas/s, solo en la prueba opcional de 16A.
 
 
 class CloseError(CaptureError):
@@ -111,12 +112,16 @@ class Segment:
 
 class Segmenter:
     """Fondo inicial de 1 s. Un tramo demasiado largo se ignora hasta la pausa."""
-    def __init__(self, *, threshold=None):
+    def __init__(self, *, threshold=None, soft=False):
         self.frames = 0
         self.peak = -120.
         self.calibration = []
         self.long_count = self.long_frames = 0
-        self.recent = deque(maxlen=PRE + OPEN)
+        self.soft = soft
+        self.recent = deque(maxlen=PRE + (SOFT_OPEN if soft else OPEN))
+        self.soft_run = self.max_soft = self.max_high = 0
+        self.signal_peak = -120.
+        self.used_soft = False
         self.threshold = threshold
         self.background = None
         self.high = self.quiet = 0
@@ -136,16 +141,24 @@ class Segmenter:
                 self.threshold = max(-65., self.background + 10)
             return
 
+        self.signal_peak = max(self.signal_peak, db)
         self.recent.append((block, received))
         if not self.active:
             self.high = self.high + 1 if db >= self.threshold else 0
-            if self.high == OPEN:
+            self.max_high = max(self.max_high, self.high)
+            if self.soft:
+                self.soft_run = self.soft_run + 1 if db >= max(-65., self.threshold - 3) else 0
+                self.max_soft = max(self.max_soft, self.soft_run)
+            if self.high == OPEN or self.soft_run == SOFT_OPEN:
+                # Si coinciden ambas, conservar el mismo recorte que en el modo normal.
+                self.used_soft = self.high < OPEN
+                count = SOFT_OPEN if self.used_soft else OPEN
                 self.active = True
-                self.start_frame = self.frames - OPEN
-                self.onset = self.recent[-OPEN][1]
+                self.start_frame = self.frames - count
+                self.onset = self.recent[-count][1]
                 self.last_active = received
-                self.parts = [b for b, _ in self.recent]
-                self.high = self.quiet = 0
+                self.parts = [b for b, _ in self.recent][-(PRE + count):]
+                self.high = self.soft_run = self.quiet = 0
             return
 
         if self.parts:

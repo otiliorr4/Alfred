@@ -221,3 +221,69 @@ def test_actividad_de_consultas_validas_no_se_confunde_con_rechazos():
     app.record.return_value = replace(app.record.return_value, activity=lab.Activity(1.5, .6))
     row = app.run(Event(), Mock())
     assert row.question == "fecha" and row.rejected is None
+
+
+def take_levels(levels, *, soft, threshold=None):
+    tone = np.sin(2*np.pi*400*np.arange(320)/16000).astype("float32") * np.sqrt(2.)
+
+    def source(cancel, consume, single):
+        assert single
+        for i, db in enumerate((levels + [-80]*400)[:400]):
+            if consume((tone * 10**(db/20)).astype("float32"), i/50, 16000):
+                return
+
+    return lab.take(Event(), Mock(), soft=soft, threshold=threshold, source=source)
+
+
+def test_voz_suave_rescata_un_tramo_sostenido_y_mantiene_el_umbral_de_cierre():
+    levels = [-48]*75 + [-40]*6
+    normal = take_levels(levels, soft=False)
+    assert normal.reason == "sin actividad" and "normal 0/80 ms" in normal.gate_info
+    name = take_levels(levels, soft=True)
+    assert name.activity == lab.Activity(1.5, .12)
+    assert name.threshold == pytest.approx(-38)
+    question = take_levels([-40]*6, soft=True, threshold=name.threshold)
+    assert question.activity == lab.Activity(0, .12)
+    app = setup_dialogue("Alfred", "La hora")
+    app.record.side_effect = [name, question]
+    row = app.run(Event(), Mock(), soft=True)
+    assert row.question == "hora"
+    assert lab.summary([row]).count("apertura suave") == 2
+    assert all(call.kwargs["soft"] for call in app.record.call_args_list)
+
+
+@pytest.mark.parametrize("levels", [[-48]*20, [-40]*5, ([-20]*2 + [-48]*5)*10])
+def test_voz_suave_no_abre_con_silencio_o_golpes_cortos(levels):
+    heard = take_levels([-48]*75 + levels, soft=True)
+    assert heard.audio is None and "suave" in heard.gate_info
+    app = setup_dialogue()
+    app.record.return_value = heard
+    row = app.run(Event(), Mock(), soft=True)
+    assert row.call == "sin actividad" and row.name_gate == heard.gate_info
+    app.small.transcribe.assert_not_called()
+    app.play.assert_not_called()
+    app.record.assert_called_once()
+
+
+def test_voz_suave_respeta_recorte_normal_nombre_exacto_y_cancelacion():
+    levels = [-48]*75 + [-40]*2 + [-31]*12
+    heard = take_levels(levels, soft=True)
+    np.testing.assert_array_equal(heard.audio, take_levels(levels, soft=False).audio)
+    assert heard.gate_info == "apertura normal"
+    app = setup_dialogue("Alfredo")
+    app.record.return_value = heard
+    assert app.run(Event(), Mock(), soft=True).call == "Alfredo"
+    app.record.assert_called_once()
+    app.play.assert_not_called()
+    cancel = Event()
+    app.record.side_effect = lambda *a, **kw: cancel.set() or heard
+    with pytest.raises(CaptureCancelled):
+        app.run(cancel, Mock(), soft=True)
+    app.small.transcribe.assert_called_once()
+
+
+def test_voz_suave_excluye_calibracion_y_no_relaja_el_minimo():
+    heard = take_levels([-48]*30 + [-25]*20 + [-40]*5, soft=True)
+    assert "máx. -40.0" in heard.gate_info and "100/120 ms" in heard.gate_info
+    assert take_levels([-67]*30, soft=True, threshold=-65).reason == "sin actividad"
+    assert take_levels([-48]*75 + [-40]*320, soft=True).reason == "frase incompleta"
