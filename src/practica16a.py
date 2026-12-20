@@ -13,9 +13,10 @@ from alfred.voice.escucha import CloseError, SINGLE_SECONDS
 
 INK, GREEN, PAPER = "#112e40", "#006451", "#eff4f5"
 MINT, GOLD = "#99efd3", "#ffdb86"
-GUIDE = ("1    Di «Alfred». Después del saludo, espera «Pregunta ahora» y di «¿Qué hora es?»",
-         "2    Di «Alfredo». Comprueba que Serena guarde silencio.",
-         "3    Di «Alfred». Espera «Pregunta ahora» y di «Dime la fecha».")
+GUIDE = ("1 de 3    «Alfred»   →   espera el saludo y la señal   →   «La hora»",
+         "2 de 3    Di «Alfredo» una vez. Serena debe guardar silencio.",
+         "3 de 3    «Alfred»   →   espera el saludo y la señal   →   «La fecha»")
+PREVIEW_MS = 15000
 
 
 class Practica16A:
@@ -24,6 +25,9 @@ class Practica16A:
         self.engine = self.job = self.close_deadline = None
         self.closed = self.exiting = self.blocked = self.mic_pending = False
         self.history = deque(maxlen=20)
+        self.step = 0
+        self.inspect = tk.BooleanVar(root, value=False)
+        self.erase_timer = None
         self.events = SimpleQueue()
         root.title("Alfred   ·   Práctica 16A")
         root.configure(bg=PAPER, padx=18, pady=14)
@@ -63,6 +67,12 @@ class Practica16A:
         self.begin = button("Iniciar   ·   F8", self.start, True)
         self.stop = button("Cancelar   ·   Esc", self.cancel)
         self.copy = button("Copiar resumen", self.copy_summary)
+        self.skip = button("Saltar paso", self.next_step)
+        self.opt_in = tk.Checkbutton(root, variable=self.inspect, bg=PAPER, fg=INK,
+                                    text="Mostrar lo que oyó Small si falla · solo aquí, 15 s",
+                                    command=self.clear_preview, font=("Segoe UI", 10))
+        self.opt_in.pack(anchor="w")
+        self.preview = label(root, "", 11, GREEN, True)
         self.status = label(root, "El resumen incluye categorías y tiempos. No guarda tus palabras.", 10)
         self.output = ScrolledText(root, width=76, height=7, wrap="word", font=("Segoe UI", 10),
                                    relief="flat", bg="white", fg=INK, padx=10, pady=7,
@@ -76,10 +86,28 @@ class Practica16A:
                              state="disabled" if self.job or self.blocked else "normal")
         self.stop["state"] = "normal" if self.job and not self.job.is_set() else "disabled"
         self.copy["state"] = "normal" if self.history and not self.job else "disabled"
+        self.skip["state"] = "disabled" if self.job or self.blocked or self.step >= len(GUIDE) else "normal"
+        self.opt_in["state"] = "disabled" if self.job else "normal"
+
+    def clear_preview(self):
+        if self.erase_timer is not None:
+            self.root.after_cancel(self.erase_timer)
+            self.erase_timer = None
+        self.preview["text"] = ""
+
+    def next_step(self):
+        self.step = min(self.step + 1, len(GUIDE))
+        self.guide["text"] = (GUIDE[self.step] if self.step < len(GUIDE) else
+                              "Serie terminada. Copia el resumen o prueba otra frase con F8.")
+        self.status["text"] = ("Pulsa F8 para el siguiente paso." if self.step < len(GUIDE)
+                               else "El resumen conserva hasta 20 intentos.")
+        self.controls()
 
     def start(self):
         if self.closed or self.job or self.blocked:
             return
+        self.clear_preview()
+        inspect = self.inspect.get()
         token = self.job = Event()
         engine, loader, events = self.engine, self.loader, self.events
         self.deadline = monotonic() + (60 if engine else 90)
@@ -95,11 +123,21 @@ class Practica16A:
             events.put((token, key, value))
 
         def work():
+            # La vista es efímera y nunca forma parte del resultado ni del resumen.
+            excerpt = ""
+
+            def preview(text):
+                nonlocal excerpt
+                if not token.is_set() and text.isprintable():
+                    excerpt = text[:80] + ("…" if len(text) > 80 else "")
+
             try:
                 if engine is None:
                     emit("loaded", loader(token))
                 else:
-                    emit("done", engine.run(token, emit))
+                    options = {"preview": preview} if inspect else {}
+                    result = engine.run(token, emit, **options)
+                    emit("done", (result, excerpt if not token.is_set() else ""))
             except CloseError:
                 emit("unconfirmed", None)
             except CaptureCancelled:
@@ -112,19 +150,35 @@ class Practica16A:
 
         Thread(target=work, daemon=True).start()
 
-    def show_result(self, turn):
+    def show_result(self, turn, excerpt):
         self.history.append(turn)
-        self.prompt["text"] = "Fin del intento"
-        self.hint["text"] = ("Sin saludo   ·   " + turn.call if turn.greeting is None else
-                             "Resultado de la pregunta   ·   " + turn.question)
+        if excerpt and self.inspect.get():
+            phase = "Nombre" if turn.greeting is None else "Pregunta"
+            self.preview["text"] = f"{phase} · Small transcribió «{excerpt}»"
+            self.erase_timer = self.root.after(PREVIEW_MS, self.clear_preview)
+        if turn.greeting is None:
+            self.prompt["text"] = ("Oí «Alfredo»" if turn.call == "Alfredo" else "No reconocí «Alfred»")
+            self.hint["text"] = "No se abrió la pregunta   ·   " + turn.call
+        elif turn.question in ("hora", "fecha"):
+            self.prompt["text"] = "Respuesta de " + turn.question
+            self.hint["text"] = "Comprueba lo que escuchaste con el reloj del equipo."
+        else:
+            self.prompt["text"] = "No se consultó el reloj"
+            self.hint["text"] = "Pregunta   ·   " + turn.question
         self.output.configure(state="normal")
         self.output.delete("1.0", "end")
         self.output.insert("end", dialogo.summary(self.history))
         self.output.configure(state="disabled")
         self.output.see("end")
-        n = len(self.history)
-        self.guide["text"] = GUIDE[n] if n < len(GUIDE) else "Serie terminada. Copia el resumen o prueba otra frase con F8."
-        self.status["text"] = "Pulsa F8 para el siguiente intento." if n < 3 else "El resumen conserva hasta 20 intentos."
+        if self.step < len(GUIDE):
+            expected = ("hora", "Alfredo", "fecha")[self.step]
+            actual = turn.call if turn.greeting is None else turn.question
+            if actual == expected:
+                self.next_step()
+            else:
+                self.status["text"] = "F8 repite este paso. Para continuar sin repetirlo, pulsa «Saltar paso»."
+        else:
+            self.status["text"] = "Copia el resumen antes de cerrar."
 
     def unconfirmed(self):
         self.job.set()
@@ -165,11 +219,13 @@ class Practica16A:
                 self.prompt["text"] = "Listo para empezar"
                 self.hint["text"] = "Lee la indicación y pulsa F8 una vez."
             else:
-                self.show_result(value)
+                self.show_result(*value)
             self.controls()
         elif not self.job.is_set():
             if key == "listening":
                 phase, seconds = value
+                if phase == "Di el nombre ahora":
+                    phase = "Di «Alfredo» ahora" if self.step == 1 else "Di «Alfred» ahora"
                 self.mic.configure(text="●   MICRÓFONO ACTIVO", fg=GOLD)
                 self.bar["value"] = seconds
                 self.prompt["text"] = phase
@@ -212,6 +268,7 @@ class Practica16A:
             self.status["text"] = "Resumen copiado"
 
     def cancel(self):
+        self.clear_preview()
         if self.job:
             self.job.set()
             if self.close_deadline is None:
@@ -233,6 +290,7 @@ class Practica16A:
             self.destroy()
 
     def destroy(self):
+        self.clear_preview()
         self.closed = True
         self.root.destroy()
 
