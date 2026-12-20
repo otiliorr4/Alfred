@@ -27,6 +27,7 @@ class Practica16A:
         self.history = deque(maxlen=20)
         self.step = 0
         self.inspect = tk.BooleanVar(root, value=False)
+        self.soft = tk.BooleanVar(root, value=False)
         self.erase_timer = None
         self.events = SimpleQueue()
         root.title("Alfred   ·   Práctica 16A")
@@ -68,12 +69,16 @@ class Practica16A:
         self.stop = button("Cancelar   ·   Esc", self.cancel)
         self.copy = button("Copiar resumen", self.copy_summary)
         self.skip = button("Saltar paso", self.next_step)
+        self.sensitivity = tk.Checkbutton(root, variable=self.soft, bg=PAPER, fg=INK,
+                                          text="Voz suave · prueba para ambas escuchas",
+                                          font=("Segoe UI", 10, "bold"))
+        self.sensitivity.pack(anchor="w")
         self.opt_in = tk.Checkbutton(root, variable=self.inspect, bg=PAPER, fg=INK,
                                     text="Mostrar lo que oyó Small si falla · solo aquí, 15 s",
                                     command=self.clear_preview, font=("Segoe UI", 10))
         self.opt_in.pack(anchor="w")
         self.preview = label(root, "", 11, GREEN, True)
-        self.status = label(root, "El resumen incluye categorías y tiempos. No guarda tus palabras.", 10)
+        self.status = label(root, "El resumen incluye categorías, tiempos y niveles. No guarda tus palabras.", 10)
         self.output = ScrolledText(root, width=76, height=7, wrap="word", font=("Segoe UI", 10),
                                    relief="flat", bg="white", fg=INK, padx=10, pady=7,
                                    state="disabled", exportselection=False)
@@ -88,6 +93,7 @@ class Practica16A:
         self.copy["state"] = "normal" if self.history and not self.job else "disabled"
         self.skip["state"] = "disabled" if self.job or self.blocked or self.step >= len(GUIDE) else "normal"
         self.opt_in["state"] = "disabled" if self.job else "normal"
+        self.sensitivity["state"] = "disabled" if self.job else "normal"
 
     def clear_preview(self):
         if self.erase_timer is not None:
@@ -108,6 +114,7 @@ class Practica16A:
             return
         self.clear_preview()
         inspect = self.inspect.get()
+        soft = self.soft.get()
         token = self.job = Event()
         engine, loader, events = self.engine, self.loader, self.events
         self.deadline = monotonic() + (60 if engine else 90)
@@ -136,6 +143,8 @@ class Practica16A:
                     emit("loaded", loader(token))
                 else:
                     options = {"preview": preview} if inspect else {}
+                    if soft:
+                        options["soft"] = True
                     result = engine.run(token, emit, **options)
                     emit("done", (result, excerpt if not token.is_set() else ""))
             except CloseError:
@@ -156,7 +165,10 @@ class Practica16A:
             phase = "Nombre" if turn.greeting is None else "Pregunta"
             self.preview["text"] = f"{phase} · Small transcribió «{excerpt}»"
             self.erase_timer = self.root.after(PREVIEW_MS, self.clear_preview)
-        if turn.greeting is None:
+        if "sin actividad" in (turn.call, turn.question):
+            self.prompt["text"] = "Sin actividad suficiente"
+            self.hint["text"] = "El sonido no superó el umbral el tiempo necesario. Small no recibió esta toma."
+        elif turn.greeting is None:
             self.prompt["text"] = ("Oí «Alfredo»" if turn.call == "Alfredo" else "No reconocí «Alfred»")
             self.hint["text"] = "No se abrió la pregunta   ·   " + turn.call
         elif turn.question in ("hora", "fecha"):

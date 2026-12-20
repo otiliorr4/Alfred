@@ -43,7 +43,7 @@ Revisa que ambos motores reciban los mismos recortes, que una transcripción vac
 
 ## Revisión de voz
 
-En 16A comprueba que la vista de fallos sea opcional, que se borre al minimizar o cancelar y que el texto no pase a `Turn`, al portapapeles ni a la voz. El paso de la guía no debe sesgar la decisión sobre la frase reconocida. Simula un sonido breve seguido de una llamada tras una pausa. Los tiempos deben corresponder al primer tramo, sin márgenes ni silencio final. «¿Qué día era hoy?» debe consultar el reloj y «¿Qué día soy?» debe quedar fuera de alcance.
+En 16A comprueba que la vista de fallos sea opcional, que se borre al minimizar o cancelar y que el texto no pase a `Turn`, al portapapeles ni a la voz. El paso de la guía no debe sesgar la decisión sobre la frase reconocida. Simula un sonido breve seguido de una llamada tras una pausa. Los tiempos deben corresponder al primer tramo, sin márgenes ni silencio final. «¿Qué día era hoy?» debe consultar el reloj y «¿Qué día soy?» debe quedar fuera de alcance. Prueba también «Voz suave» con golpes breves y señal débil sostenida. Verifica el mismo recorte si ambas aperturas coinciden y la exclusión de la calibración en las métricas.
 
 En la [práctica 16A](docs/PRACTICA16A.md), simula dos entradas con un saludo intermedio. Comprueba la exclusión entre captura y reproducción, Esc durante el saludo, la salida sin confirmar y la segunda toma sin otra pulsación. Prueba negaciones, nombres parecidos, entradas truncadas y lecturas del reloj no válidas. Ninguna transcripción debe reproducirse, guardarse ni convertirse en una acción arbitraria. Revisa también que se mantenga el límite original de un minuto en la 15.
 

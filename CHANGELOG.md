@@ -2,6 +2,8 @@
 
 ## Práctica 16A · Primera conversación local
 
+- «Voz suave» añade una apertura más sensible y sostenida, desactivada por defecto. El resumen de «sin actividad» permite comprobar el nivel y la duración que alcanzó la señal antes de transcribir. Se mantiene la activación por nombre aislado.
+
 - Se admite «¿Qué día era hoy?» como pregunta completa. El resumen indica el inicio y la duración de los tramos rechazados en cada escucha. Se mantienen los umbrales y la activación por nombre aislado.
 
 - La primera prueba física reveló omisiones del nombre y una consulta sin clasificar. Se amplió la lista de preguntas sin cambiar la regla de activación. F8 repite el paso fallido y una vista opcional permite inspeccionar la transcripción rechazada durante 15 segundos.

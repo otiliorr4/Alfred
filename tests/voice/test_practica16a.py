@@ -60,6 +60,24 @@ def test_tres_intentos_inicio_manual_y_resumen(window):
     assert "1 · Alfred solo" in text and "hora" in text and "fecha" in text and "2 · Alfredo" in text
 
 
+def test_voz_suave_es_opcional_y_no_habilita_transcripciones(window):
+    app, run, wait, copy = window
+    assert not app.soft.get()
+    app.sensitivity.invoke()
+    run.return_value = Turn("sin actividad", name_gate="normal 20/80 ms · suave 40/120 ms")
+    app.begin.invoke()
+    assert str(app.sensitivity["state"]) == "disabled"
+    wait()
+    assert run.call_args.kwargs == {"soft": True}
+    assert "Small no recibió" in app.hint["text"] and not app.preview["text"]
+    app.copy.invoke()
+    assert "suave 40/120 ms" in copy.call_args.args[0]
+    app.sensitivity.invoke()
+    app.begin.invoke()
+    wait()
+    assert not run.call_args.kwargs
+
+
 @pytest.mark.parametrize("action", ["esc", "minimize", "close", "timeout"])
 def test_cancela_sin_guardar_ni_reiniciar(window, action):
     app, run, wait, copy = window

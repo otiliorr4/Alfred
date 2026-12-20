@@ -25,10 +25,22 @@ Pronuncia el nombre aislado. Si Alfred lo reconoce, oirás «¿Sí, señor?». E
 - **Otro texto** en la llamada significa que Small produjo palabras que no coincidieron con el nombre aislado ni con las otras categorías de nombre. No se abrió la segunda escucha.
 - Para diagnosticarlo, activa **Mostrar lo que oyó Small si falla** antes de F8 y usa solo frases de prueba. La opción empieza desactivada. Si se rechaza el nombre o la pregunta queda fuera de alcance, puede aparecer una vista de hasta 80 caracteres imprimibles durante 15 s. La etiqueta indica si era el nombre o la pregunta. Se borra al volver a iniciar, quitar la marca, pulsar Esc, minimizar o cerrar. La transcripción no pasa al historial, a la voz, a los registros ni al resumen. Si Small descarta el audio por baja confianza no hay texto que mostrar.
 
-- El resumen conserva las categorías y las esperas de hasta 20 intentos en esta ventana. Solo se copia al pulsar el botón. La frase reconocida, la hora y la fecha no aparecen en el resumen.
+- El resumen conserva categorías, tiempos y niveles agregados de hasta 20 intentos en esta ventana. Solo se copia al pulsar el botón. La frase reconocida, la hora y la fecha no aparecen en el resumen.
 - Cada espera empieza al recibir la última trama activa y termina al arrancar el flujo de salida de Serena. Incluye el segundo de pausa, Small y la preparación de audio que corresponda. No mide cuándo se oyó por las bocinas. Comprueba personalmente si el saludo sonó natural, si pudiste preguntar a tiempo y si la respuesta fue correcta.
 - «Alfredo» en la segunda fila indica que se reconoció el nombre parecido. «Sin actividad» o «voz dudosa» tampoco activan el saludo, pero no demuestran que Small distinguiera los dos nombres.
 - «Fuera de alcance» indica una frase distinta de las admitidas. Se explica el alcance en voz alta sin repetir la petición. «Cancela» durante la pregunta termina sin respuesta cuando se reconoce. Usa Esc para detener la reproducción.
+
+## Si aparece «sin actividad»
+
+El detector no encontró suficiente sonido sostenido tras la calibración. Small no recibió ese audio. El resumen muestra el máximo por trama después de calibrar, el umbral normal y los milisegundos consecutivos que se alcanzaron. Un pico fuerte aislado puede quedar por debajo de los 80 ms necesarios.
+
+Marca **Voz suave** antes de F8. Esta prueba opcional añade otra vía de apertura para el nombre y la pregunta. Conserva la normal de 80 ms a 10 dB sobre el fondo. La alternativa exige 120 ms continuos a 7 dB sobre el fondo. Ninguna baja de −65 dBFS. Se mantiene el criterio de cierre. No se modifica el reconocimiento de «Alfred» ni se añade otra escucha.
+
+1. Espera «Di Alfred ahora» y llámalo con naturalidad. Si saluda, espera «Pregunta ahora» y di «Dime la hora».
+2. En otro intento di solo «Alfredo». No debe saludar.
+3. En otro intento teclea sin hablar. Tampoco debe saludar. Copia el resumen. Si la guía repite un paso, puedes seguir con los controles igualmente.
+
+«Apertura suave» señala qué regla se cumplió primero. No demuestra que la regla normal hubiera fallado después. En simulación, la alternativa recuperó un tono 8 dB por encima del fondo y descartó golpes separados de 40 ms. Un ruido sostenido también puede abrirla. Falta comprobar la voz y el teclado reales.
 
 ## Si falla el nombre o la fecha
 

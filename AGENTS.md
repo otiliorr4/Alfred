@@ -58,7 +58,7 @@ Se tomaron con motivos. Si no estás de acuerdo, aporta una evidencia nueva (un 
 
 ## Relevo
 
-En 16A sigue abierta una omisión intermitente de la llamada. Antes de modificar la regla de activación, comprueba qué transcribió Small con la vista local opcional. No registres transcripciones ni aceptes nombres aproximados por defecto. Contrasta el inicio y la duración del tramo rechazado con el momento en que habló la persona. Un sonido previo puede consumir la toma.
+En 16A sigue abierta una omisión intermitente de la llamada. Antes de modificar la regla de activación, comprueba qué transcribió Small con la vista local opcional. No registres transcripciones ni aceptes nombres aproximados por defecto. Contrasta el inicio y la duración del tramo rechazado con el momento en que habló la persona. Un sonido previo puede consumir la toma. Mantén «Voz suave» opcional hasta medir falsas activaciones reales. La práctica 15 conserva el detector original.
 
 La PR 12 integró la práctica 15. En la [práctica 16A](docs/PRACTICA16A.md), F8 autoriza hasta dos entradas breves, separadas por la reproducción del saludo. Conserva el límite de ocho segundos por toma y la cancelación entre ambas. En este experimento solo se puede consultar el reloj vía `tools.execute`. No conectes el texto reconocido al catálogo general. No actives dispositivos reales ni servicios externos en pruebas automáticas.
 
