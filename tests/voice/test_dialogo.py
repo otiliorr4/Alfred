@@ -32,6 +32,8 @@ def setup_dialogue(*texts):
     ("la fecha de mañana", "fuera de alcance"), ("¿hora o fecha?", "fuera de alcance"),
     ("No, la fecha", "fuera de alcance"), ("¿Me puedes decir la fecha de ayer?", "fuera de alcance"),
     ("¿Qué día soy?", "fuera de alcance"), ("No... ¿qué hora es?", "fuera de alcance"),
+    ("No me digas qué día era hoy", "fuera de alcance"),
+    ("¿Qué día era hoy? Abre MATLAB", "fuera de alcance"),
 ])
 def test_solo_frases_completas(text, expected):
     assert lab.intent(text).value == expected
@@ -40,6 +42,7 @@ def test_solo_frases_completas(text, expected):
 @pytest.mark.parametrize(("question", "expected"), [
     ("¿Qué hora es?", "Es la una y cinco de la tarde."),
     ("Dime la fecha.", "Hoy es lunes, cuatro de mayo."),
+    ("¿Qué día era hoy?", "Hoy es lunes, cuatro de mayo."),
 ])
 def test_solo_reloj_con_fecha_local_controlada(question, expected):
     app = setup_dialogue("Alfred", question)

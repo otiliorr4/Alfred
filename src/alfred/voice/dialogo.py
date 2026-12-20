@@ -30,7 +30,7 @@ TIME_QUESTIONS = {
     "que horas son ahora", "tienes la hora", "la hora actual", "cual es la hora",
 }
 DATE_QUESTIONS = {
-    "fecha", "la fecha", "la fecha de hoy", "que dia es hoy", "que dia es",
+    "fecha", "la fecha", "la fecha de hoy", "que dia es hoy", "que dia era hoy", "que dia es",
     "que fecha es hoy", "que fecha es", "cual es la fecha", "cual es la fecha de hoy",
     "cual es la fecha actual", "la fecha actual", "a que fecha estamos", "que dia estamos",
     "a que dia estamos", "que dia de la semana es hoy",
