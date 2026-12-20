@@ -106,6 +106,7 @@ class Segment:
     onset: float       # Reloj monotónico del primer bloque activo recibido.
     last_active: float
     audio: np.ndarray
+    duration: float  # Desde la primera hasta la última trama activa, ambas incluidas.
 
 
 class Segmenter:
@@ -168,4 +169,6 @@ class Segmenter:
             return
         audio = np.concatenate(self.parts[:len(self.parts) - QUIET + POST])
         self.parts.clear()
-        return Segment(self.start_frame / FPS, self.onset, self.last_active, audio)
+        # Contar tramas evita incluir márgenes o retardos del controlador.
+        duration = (self.frames - QUIET - self.start_frame) / FPS
+        return Segment(self.start_frame / FPS, self.onset, self.last_active, audio, duration)

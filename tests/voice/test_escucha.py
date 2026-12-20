@@ -28,6 +28,7 @@ def test_pausa_breve_no_separa_mencion_y_no_repite():
     assert len(rows) == 1 and not gate.active
     assert rows[0].start == rows[0].onset == 2
     assert rows[0].last_active == 3.88
+    assert rows[0].duration == 1.90  # Incluye la pausa interna, no los márgenes.
     assert len(rows[0].audio) == (10+25+45+25+15)*320
 
 

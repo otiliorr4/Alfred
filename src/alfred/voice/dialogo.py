@@ -83,11 +83,18 @@ def answer(kind, cancel):
 
 
 @dataclass(frozen=True)
+class Activity:
+    start: float
+    duration: float
+
+
+@dataclass(frozen=True)
 class Turn:
     call: str
     greeting: float | None = None
     question: str | None = None
     reply: float | None = None
+    rejected: Activity | None = None
 
 
 def summary(turns):
@@ -99,6 +106,10 @@ def summary(turns):
             line += f" · saludo {turn.greeting:.2f} s · {turn.question}"
         if turn.reply is not None:
             line += f" · respuesta {turn.reply:.2f} s"
+        if turn.rejected is not None:
+            phase = "nombre" if turn.greeting is None else "pregunta"
+            line += (f" · actividad ({phase}) desde {turn.rejected.start:.2f} s"
+                     f" · duración {turn.rejected.duration:.2f} s")
         lines.append(line)
     return "\n".join(lines)
 
@@ -109,6 +120,7 @@ class Heard:
     last_active: float = 0
     threshold: float | None = None
     reason: str = ""
+    activity: Activity | None = None
 
 
 def take(cancel, emit, *, threshold=None, source=listen):
@@ -145,7 +157,8 @@ def take(cancel, emit, *, threshold=None, source=listen):
         return Heard(None, reason=reason)
     audio = _resample(segment.audio, rate)
     check(cancel)
-    return Heard(audio, segment.last_active, gate.threshold)
+    return Heard(audio, segment.last_active, gate.threshold,
+                 activity=Activity(segment.start, segment.duration))
 
 
 def render(voice, phrase, cancel):
@@ -185,7 +198,7 @@ class Dialogue:
         call = identify(self.small, first.audio, cancel, on_miss=preview)
         check(cancel)
         if call is not Decision.CALL:
-            return Turn(call.value)
+            return Turn(call.value, rejected=first.activity)
 
         wait = speak(GREETING, self.greeting, first.last_active)
         # Evita abrir durante la cola de salida de las bocinas.
@@ -210,7 +223,8 @@ class Dialogue:
             return Turn(call.value, wait, kind.value)
         emit("preparing", None)
         reply = speak(phrase, render(self.voice, phrase, cancel), second.last_active)
-        return Turn(call.value, wait, kind.value, reply)
+        rejected = second.activity if kind in (Intent.UNKNOWN, Intent.UNCLEAR) else None
+        return Turn(call.value, wait, kind.value, reply, rejected)
 
 
 def load(cancel):

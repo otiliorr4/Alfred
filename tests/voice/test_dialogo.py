@@ -8,7 +8,7 @@ import pytest
 np = pytest.importorskip("numpy")
 from alfred.voice import dialogo as lab
 from alfred.voice.capture import CaptureCancelled, CaptureError
-from .test_escucha import blocks
+from .test_escucha import blocks, split
 from .test_reconocer import segment
 
 
@@ -175,3 +175,49 @@ def test_segunda_toma_no_corta_el_inicio_para_recalibrar():
         pytest.fail("No hubo cierre por pausa")
     heard = lab.take(Event(), Mock(), threshold=-50, source=source)
     assert heard.audio is not None and heard.last_active == .28
+    assert heard.activity == lab.Activity(0, .30)
+
+
+def test_el_primer_sonido_puede_agotar_la_llamada_sin_alterar_el_recorte():
+    levels = [0]*60 + [1]*5 + [0]*85 + [1]*30 + [0]*60
+    continuous, _ = split(levels)
+    assert [s.start for s in continuous] == [1.2, 3.]
+
+    def source(cancel, consume, single):
+        assert single
+        for i, block in enumerate(blocks(levels)):
+            # Tiempos de entrega irregulares. La duración la determina el audio.
+            if consume(block, 100 + i/50 + i%2*.01, 16000):
+                assert i == 114
+                return
+        pytest.fail("La primera pausa debió cerrar la toma")
+
+    heard = lab.take(Event(), Mock(), source=source)
+    np.testing.assert_array_equal(heard.audio, continuous[0].audio)
+    app = setup_dialogue("palabras imprevistas")
+    app.record.return_value = heard
+    row = app.run(Event(), Mock())
+    app.record.assert_called_once()
+    app.play.assert_not_called()
+    assert row.rejected == lab.Activity(1.20, .10)
+    assert lab.summary([row]).endswith("otro texto · actividad (nombre) desde 1.20 s · duración 0.10 s")
+
+
+@pytest.mark.parametrize("text", ["¿Qué día soy?", ""])
+def test_pregunta_rechazada_mide_solo_la_segunda_entrada(text):
+    app = setup_dialogue("Alfred", text)
+    heard = app.record.return_value
+    app.record.side_effect = [replace(heard, activity=lab.Activity(1.5, .6)),
+                              replace(heard, activity=lab.Activity(0, .08))]
+    with patch.object(lab, "execute") as tool:
+        row = app.run(Event(), Mock())
+    tool.assert_not_called()
+    assert row.question == ("fuera de alcance" if text else "pregunta dudosa")
+    assert lab.summary([row]).endswith("actividad (pregunta) desde 0.00 s · duración 0.08 s")
+
+
+def test_actividad_de_consultas_validas_no_se_confunde_con_rechazos():
+    app = setup_dialogue("Alfred", "¿Qué día era hoy?")
+    app.record.return_value = replace(app.record.return_value, activity=lab.Activity(1.5, .6))
+    row = app.run(Event(), Mock())
+    assert row.question == "fecha" and row.rejected is None
