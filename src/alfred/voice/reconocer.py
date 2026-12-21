@@ -37,16 +37,17 @@ class Result:
     at_limit: bool = False
 
 
-def recognize(model, audio, cancel: Event, *, beam_size=3, hotwords=None, require_all=False) -> Result:
+def recognize(model, audio, cancel: Event, *, beam_size=3, hotwords=None, require_all=False,
+              limit=SECONDS, max_new_tokens=64) -> Result:
     if cancel.is_set():
         raise CaptureCancelled
-    if not 0 < len(audio) <= MODEL_RATE * SECONDS:
+    if not 0 < len(audio) <= MODEL_RATE * limit:
         raise CaptureError("La toma está vacía o es demasiado larga.")
     started = perf_counter()
     hints = {"hotwords": hotwords} if hotwords else {}
     segments, _ = model.transcribe(
         audio, language="es", task="transcribe", beam_size=beam_size, temperature=0.0,
-        condition_on_previous_text=False, max_new_tokens=64, without_timestamps=True,
+        condition_on_previous_text=False, max_new_tokens=max_new_tokens, without_timestamps=True,
         **hints,
     )
     parts = []

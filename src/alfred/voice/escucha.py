@@ -1,4 +1,4 @@
-"""Entrada de duración acotada para las prácticas 15 y 16A."""
+"""Entrada de duración acotada para las prácticas 15, 16A y 16B."""
 from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
@@ -57,12 +57,12 @@ def input_name():
     return name[:60] if name.isprintable() else ""
 
 
-def listen(cancel, consume, *, single=False):
-    """En modo breve, consume puede señalar que ya terminó la primera frase."""
+def listen(cancel, consume, *, single=False, seconds=None):
+    """En modo breve, consume puede señalar que ya terminó la primera frase. Nunca pasa de un minuto."""
     check(cancel)
     import sounddevice as sd
 
-    seconds = SINGLE_SECONDS if single else DURATION
+    seconds = min(seconds or (SINGLE_SECONDS if single else DURATION), DURATION)
     limit = seconds * FPS
     rate = round(sd.query_devices(kind="input")["default_samplerate"])
     if not 8000 <= rate <= 192000 or rate % FPS:
@@ -151,8 +151,9 @@ class Segmenter:
     voz más débil no es una pausa y el recorte incluye toda la espera de cierre, para que
     Small pueda oír una continuación que el detector no reconoció.
     """
-    def __init__(self, *, threshold=None, soft=False, early=False, speech=None):
+    def __init__(self, *, threshold=None, soft=False, early=False, speech=None, phrase=SECONDS):
         self.early = early
+        self.phrase = phrase  # Segundos que puede durar un tramo, con sus márgenes.
         self.speech = speech
         self.pre, self.post = (VOICED_PRE, QUIET) if speech else (PRE, POST)
         self.noise_frames = 0  # Superaron el umbral sin ser voz.
@@ -242,7 +243,7 @@ class Segmenter:
 
         if self.parts:
             self.parts.append(block)
-            if len(self.parts) > SECONDS * FPS:
+            if len(self.parts) > self.phrase * FPS:
                 self.parts.clear()
                 # Todo el tramo se perdió, incluso si ya no llega otra pausa.
                 self.long_count += 1

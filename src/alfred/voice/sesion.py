@@ -12,6 +12,7 @@ from alfred.memory import Memory
 from alfred.model import ModelError
 from alfred.prompts import STYLES
 from alfred.text import single_line
+from alfred.tools import PC_TOOLS
 from alfred.voice.atajos import match
 
 
@@ -93,6 +94,7 @@ class LazyModel:
 
 
 class Sesion:
+    tools, offers = PC_TOOLS, True
     guidance = (
         "Responde de forma breve y clara en español, para una ventana de texto plano. "
         "Las entradas pueden incluir errores de dictado. Pregunta ante un destino ambiguo. "
@@ -107,7 +109,7 @@ class Sesion:
         self._emit = None
         self._model = model if model is not None else LazyModel()
         self._memory = Memory(Path(":memory:"))
-        self.assistant = Assistant(self._memory, self._model, self)
+        self.assistant = Assistant(self._memory, self._model, self, tools=self.tools, offers=self.offers)
 
     def ask(self, question):
         if self._stop.is_set():
@@ -127,21 +129,31 @@ class Sesion:
         value = validated(text)
         if channel not in ("local", "chat") or (channel == "local") != bool(local_label(value)):
             raise TextoInvalido("Revisa la frase y el destino antes de continuar.")
+
+        def operation():
+            if channel == "chat":
+                return self._chat(value, cancel)
+            if memory_request(value):
+                return self.assistant.submit(value, stop=cancel)
+            return match(value).run(self.assistant, self.ask, cancel)
+
+        return self._exclusive(operation, cancel, emit)
+
+    def _chat(self, value, cancel):
+        if isinstance(self._model, LazyModel):
+            self._model.prepare(self.assistant.agent)
+            if cancel.is_set():
+                return CANCELLED
+        return self.assistant.submit(value, stop=cancel)
+
+    def _exclusive(self, operation, cancel, emit):
         if not self._lock.acquire(blocking=False):
             raise TextoInvalido("Ya hay una solicitud en curso.")
         try:
             self._stop, self._emit = cancel, emit
             if self._closed or cancel.is_set():
                 return CANCELLED
-            if channel == "local":
-                if memory_request(value):
-                    return self.assistant.submit(value, stop=cancel)
-                return match(value).run(self.assistant, self.ask, cancel)
-            if isinstance(self._model, LazyModel):
-                self._model.prepare(self.assistant.agent)
-                if cancel.is_set():
-                    return CANCELLED
-            return self.assistant.submit(value, stop=cancel)
+            return operation()
         finally:
             self._stop = self._emit = None
             self._lock.release()
