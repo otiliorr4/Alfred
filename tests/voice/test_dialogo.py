@@ -31,7 +31,11 @@ def setup_dialogue(*texts):
     ("¿Qué horas son?", "hora"), ("Alfred, ¿me dirías la hora, por favor?", "hora"),
     ("la fecha de mañana", "fuera de alcance"), ("¿hora o fecha?", "fuera de alcance"),
     ("No, la fecha", "fuera de alcance"), ("¿Me puedes decir la fecha de ayer?", "fuera de alcance"),
-    ("¿Qué día soy?", "fuera de alcance"), ("No... ¿qué hora es?", "fuera de alcance"),
+    ("¿Qué día soy?", "fecha"), ("Laura.", "hora"), ("Laura, por favor.", "hora"),
+    ("Alfred, Laura", "hora"), ("Alfred, ¿qué día soy, por favor?", "fecha"),
+    ("No, Laura", "fuera de alcance"), ("Dime Laura", "fuera de alcance"),
+    ("Laura, abre MATLAB", "fuera de alcance"), ("No sé qué día soy", "fuera de alcance"),
+    ("No... ¿qué hora es?", "fuera de alcance"),
     ("No me digas qué día era hoy", "fuera de alcance"),
     ("¿Qué día era hoy? Abre MATLAB", "fuera de alcance"),
 ])
@@ -62,7 +66,8 @@ def test_solo_reloj_con_fecha_local_controlada(question, expected):
     assert expected not in lab.summary([row])
 
 
-@pytest.mark.parametrize("text", ["Alfredo", "Alfred llegó temprano", "Alfred, abre MATLAB", "otro texto"])
+@pytest.mark.parametrize("text", ["Alfredo llegó temprano", "Alfred llegó temprano", "Alfred, abre MATLAB",
+                                  "Alfredo, abre MATLAB", "Alfre", "Laura", "otro texto"])
 def test_sin_llamada_aislada_no_hay_saludo_ni_segunda_toma(text):
     app = setup_dialogue(text)
     with patch.object(lab, "execute") as tool:
@@ -71,6 +76,31 @@ def test_sin_llamada_aislada_no_hay_saludo_ni_segunda_toma(text):
     app.play.assert_not_called()
     tool.assert_not_called()
     assert row.greeting is None and row.question is None
+
+
+@pytest.mark.parametrize(("question", "expected"), [("La hora", "hora"), ("Laura", "hora"),
+                                                    ("¿Qué día soy?", "fecha")])
+def test_alfredo_solo_tambien_saluda_y_sigue_limitado_al_reloj(question, expected):
+    app, preview = setup_dialogue("¡Alfredo!", question), Mock()
+    app.record.return_value = replace(app.record.return_value, activity=lab.Activity(1.5, lab.MAX_CALL))
+    with patch.object(lab, "execute", wraps=lab.execute) as execute:
+        row = app.run(Event(), Mock(), preview=preview)
+    assert row.call == "Alfredo" and row.question == expected and row.rejected is None
+    assert execute.call_args.args[0].tool.name == "obtener_fecha_hora"
+    preview.assert_not_called()
+    text = lab.summary([row])
+    assert "1 · Alfredo · saludo" in text and "Laura" not in text and "soy" not in text
+    assert f"{expected} {'directa' if question == 'La hora' else 'por confusión admitida'}" in text
+
+
+@pytest.mark.parametrize("name", ["Alfred", "Alfredo"])
+def test_un_nombre_con_demasiada_voz_no_saluda(name):
+    app, preview = setup_dialogue(name), Mock()
+    app.record.return_value = replace(app.record.return_value, activity=lab.Activity(1.5, 1.22))
+    row = app.run(Event(), Mock(), preview=preview)
+    assert row.call == "voz dudosa" and "más de 1.2 s" in row.advice
+    app.record.assert_called_once()
+    app.play.assert_not_called()
 
 
 @pytest.mark.parametrize("text", ["contenido privado", "abre MATLAB", "No, dime la fecha", "cancelar"])
@@ -178,32 +208,134 @@ def test_segunda_toma_no_corta_el_inicio_para_recalibrar():
     assert heard.activity == lab.Activity(0, .30)
 
 
-def test_el_primer_sonido_puede_agotar_la_llamada_sin_alterar_el_recorte():
-    levels = [0]*60 + [1]*5 + [0]*85 + [1]*30 + [0]*60
-    continuous, _ = split(levels)
-    assert [s.start for s in continuous] == [1.2, 3.]
-
+def feed(levels, **options):
     def source(cancel, consume, single):
         assert single
         for i, block in enumerate(blocks(levels)):
             # Tiempos de entrega irregulares. La duración la determina el audio.
             if consume(block, 100 + i/50 + i%2*.01, 16000):
-                assert i == 114
                 return
-        pytest.fail("La primera pausa debió cerrar la toma")
+    return lab.take(Event(), Mock(), source=source, **options)
 
-    heard = lab.take(Event(), Mock(), source=source)
-    np.testing.assert_array_equal(heard.audio, continuous[0].audio)
+
+@pytest.mark.parametrize("noise", [5, 9])
+def test_un_golpe_breve_no_agota_la_llamada_ni_altera_el_recorte(noise):
+    levels = [0]*60 + [1]*noise + [0]*(90-noise) + [1]*30 + [0]*60
+    continuous, _ = split(levels)
+    assert [s.start for s in continuous] == [1.2, 3.]
+    heard = feed(levels)
+    assert heard.activity == lab.Activity(3., .60)
+    np.testing.assert_array_equal(heard.audio, continuous[1].audio)
+
+
+def test_un_sonido_largo_si_termina_la_escucha_y_se_describe():
+    heard = feed([0]*60 + [1]*10 + [0]*80 + [1]*30 + [0]*60)
     app = setup_dialogue("palabras imprevistas")
     app.record.return_value = heard
     row = app.run(Event(), Mock())
     app.record.assert_called_once()
     app.play.assert_not_called()
-    assert row.rejected == lab.Activity(1.20, .10)
-    assert lab.summary([row]).endswith("otro texto · actividad (nombre) desde 1.20 s · duración 0.10 s")
+    assert row.rejected == lab.Activity(1.20, .20)
+    assert lab.summary([row]).endswith(f"otro texto · nombre {heard.gate_info}"
+                                       " · actividad (nombre) desde 1.20 s · duración 0.20 s")
 
 
-@pytest.mark.parametrize("text", ["¿Qué día soy?", ""])
+def test_solo_golpes_no_llegan_a_small_ni_hacen_hablar_a_serena():
+    heard = feed(([0]*60 + [1]*5)*5 + [0]*60)
+    assert heard.audio is None and heard.reason == "solo sonidos breves" and heard.advice
+    app = setup_dialogue("Alfred")
+    first = app.record.return_value
+    app.record.side_effect = [first, heard]
+    with patch.object(lab, "execute") as tool:
+        row = app.run(Event(), Mock())
+    assert row.question == "solo sonidos breves" and row.reply is None
+    assert app.small.transcribe.call_count == app.play.call_count == 1
+    tool.assert_not_called()
+
+
+@pytest.mark.parametrize("threshold", [None, -48.])
+def test_la_cola_del_saludo_o_hablar_pronto_no_pierden_la_frase(threshold):
+    start = 3 if threshold is None else 60
+    levels = [0]*3 + [1]*25 + [0]*80 if threshold is None else [1]*7 + [0]*53 + [1]*25 + [0]*80
+    heard = feed(levels, threshold=threshold)
+    assert heard.activity == lab.Activity(start/50, .50)
+    # El umbral sale del fondo y no de la voz. También se usará en la pregunta.
+    assert heard.threshold == pytest.approx(-48. if threshold else -53, abs=.1)
+
+
+def test_ceros_al_arrancar_no_bajan_el_umbral():
+    tone = [b for b in blocks([0]*100 + [1]*25 + [0]*70)]
+
+    def source(cancel, consume, single):
+        for i, block in enumerate([np.zeros(320, "float32")]*20 + tone):
+            if consume(block, i/50, 16000):
+                return
+    heard = lab.take(Event(), Mock(), source=source)
+    assert heard.threshold == pytest.approx(-53, abs=.1) and heard.activity == lab.Activity(2.4, .50)
+
+
+@pytest.mark.parametrize(("levels", "soft", "expected"), [
+    ([-80]*400, False, "Casi no llegó"), ([-48]*75 + [-40]*9 + [-48]*300, False, "Voz suave"),
+    ([-48]*75 + [-40]*320, True, "no terminó"), ([-48]*400, False, "barra de nivel"),
+])
+def test_consejo_segun_la_causa_sin_pasar_al_resumen(levels, soft, expected):
+    heard = take_levels(levels, soft=soft)
+    app = setup_dialogue()
+    app.record.return_value = heard
+    row = app.run(Event(), Mock())
+    assert heard.audio is None and expected in row.advice
+    assert row.advice not in lab.summary([row])
+
+
+def test_nivel_y_nombre_de_la_entrada_solo_van_a_la_pantalla():
+    emit = Mock()
+
+    def source(cancel, consume, single):
+        for i, block in enumerate(blocks([0]*60 + [1]*30 + [0]*60)):
+            if consume(block, i/50, 16000):
+                return
+    lab.take(Event(), emit, source=source)
+    levels = [c.args[1] for c in emit.call_args_list if c.args[0] == "level"]
+    assert levels[0][1] is False and any(h for _, h in levels) and max(db for db, _ in levels) == pytest.approx(-25, abs=.1)
+    app = setup_dialogue("otro texto")
+    app.device = lambda: "Micrófono de prueba"
+    row = app.run(Event(), emit)
+    emit.assert_any_call("device", "Micrófono de prueba")
+    assert "prueba" not in repr(row) + lab.summary([row])
+
+
+def test_mencion_y_llamada_dudosa_no_saludan():
+    doubtful = segment("Alfred")
+    doubtful.no_speech_prob = .9
+    for parts, advice in [([segment("Alfred llegó")], "Di solo"), ([segment("Alfred"), doubtful], "Repite")]:
+        app = setup_dialogue()
+        app.small.transcribe.side_effect = [(parts, None)]
+        row = app.run(Event(), Mock())
+        assert row.greeting is None and advice in row.advice
+        app.play.assert_not_called()
+
+
+def test_pregunta_con_un_tramo_dudoso_no_consulta_el_reloj():
+    app = setup_dialogue("Alfred")
+    doubtful = segment("no")
+    doubtful.no_speech_prob = .9
+    app.small.transcribe.side_effect = [([segment("Alfred")], None), ([segment("La hora"), doubtful], None)]
+    with patch.object(lab, "execute") as tool:
+        assert app.run(Event(), Mock()).question == "pregunta dudosa"
+    tool.assert_not_called()
+
+
+def test_pausa_tras_el_saludo_y_resumen_de_descartes():
+    app, cancel = setup_dialogue("Alfred", "No, gracias."), Event()
+    with patch.object(cancel, "wait", wraps=cancel.wait) as pause:
+        row = app.run(cancel, Mock())
+    pause.assert_called_once_with(.25)
+    assert row.question == "cancelación verbal"
+    assert "· 2" in lab.summary([row], 2).splitlines()[-1]
+    assert lab.summary([row], 0) == lab.summary([row])
+
+
+@pytest.mark.parametrize("text", ["¿Qué día fue ayer?", ""])
 def test_pregunta_rechazada_mide_solo_la_segunda_entrada(text):
     app = setup_dialogue("Alfred", text)
     heard = app.record.return_value
@@ -236,14 +368,14 @@ def take_levels(levels, *, soft, threshold=None):
 
 
 def test_voz_suave_rescata_un_tramo_sostenido_y_mantiene_el_umbral_de_cierre():
-    levels = [-48]*75 + [-40]*6
+    levels = [-48]*75 + [-40]*12
     normal = take_levels(levels, soft=False)
     assert normal.reason == "sin actividad" and "normal 0/80 ms" in normal.gate_info
     name = take_levels(levels, soft=True)
-    assert name.activity == lab.Activity(1.5, .12)
+    assert name.activity == lab.Activity(1.5, .24)
     assert name.threshold == pytest.approx(-38)
-    question = take_levels([-40]*6, soft=True, threshold=name.threshold)
-    assert question.activity == lab.Activity(0, .12)
+    question = take_levels([-40]*12, soft=True, threshold=name.threshold)
+    assert question.activity == lab.Activity(0, .24)
     app = setup_dialogue("Alfred", "La hora")
     app.record.side_effect = [name, question]
     row = app.run(Event(), Mock(), soft=True)
@@ -265,14 +397,14 @@ def test_voz_suave_no_abre_con_silencio_o_golpes_cortos(levels):
     app.record.assert_called_once()
 
 
-def test_voz_suave_respeta_recorte_normal_nombre_exacto_y_cancelacion():
+def test_voz_suave_respeta_recorte_normal_nombre_aislado_y_cancelacion():
     levels = [-48]*75 + [-40]*2 + [-31]*12
     heard = take_levels(levels, soft=True)
     np.testing.assert_array_equal(heard.audio, take_levels(levels, soft=False).audio)
-    assert heard.gate_info == "apertura normal"
-    app = setup_dialogue("Alfredo")
+    assert heard.gate_info.startswith("apertura normal")
+    app = setup_dialogue("Alfredo llegó")
     app.record.return_value = heard
-    assert app.run(Event(), Mock(), soft=True).call == "Alfredo"
+    assert app.run(Event(), Mock(), soft=True).call == "otro texto"
     app.record.assert_called_once()
     app.play.assert_not_called()
     cancel = Event()
@@ -282,8 +414,42 @@ def test_voz_suave_respeta_recorte_normal_nombre_exacto_y_cancelacion():
     app.small.transcribe.assert_called_once()
 
 
-def test_voz_suave_excluye_calibracion_y_no_relaja_el_minimo():
-    heard = take_levels([-48]*30 + [-25]*20 + [-40]*5, soft=True)
+def test_voz_suave_no_relaja_el_minimo_y_la_calibracion_no_se_contamina():
+    heard = take_levels([-48]*25 + [-25]*25, soft=True)
+    assert heard.activity == lab.Activity(.5, .50) and heard.threshold == pytest.approx(-38)
+    heard = take_levels([-48]*75 + [-40]*5, soft=True)
     assert "máx. -40.0" in heard.gate_info and "100/120 ms" in heard.gate_info
     assert take_levels([-67]*30, soft=True, threshold=-65).reason == "sin actividad"
     assert take_levels([-48]*75 + [-40]*320, soft=True).reason == "frase incompleta"
+
+
+def test_limites_de_apertura_suave_y_de_cierre():
+    # −42 queda 6 dB sobre el fondo. No abre, ni siquiera en modo suave.
+    assert take_levels([-48]*75 + [-42]*100, soft=True).reason == "sin actividad"
+    # Tras la voz, −44 está por debajo del cierre y debe contar como pausa.
+    heard = take_levels([-48]*75 + [-25]*20 + [-44]*300, soft=False)
+    assert heard.activity == lab.Activity(1.5, .40)
+
+
+def test_entrada_con_silencio_digital_no_toma_la_voz_como_fondo():
+    heard = take_levels([-130]*90 + [-25]*50 + [-130]*60, soft=False)
+    assert heard.threshold == -65 and heard.activity == lab.Activity(1.8, 1.)
+
+
+def test_anuncia_el_cierre_antes_de_entregar_la_frase():
+    emit = Mock()
+
+    def source(cancel, consume, single):
+        for i, block in enumerate(blocks([0]*60 + [1]*30 + [0]*60)):
+            if consume(block, i/50, 16000):
+                return
+    assert lab.take(Event(), emit, source=source).audio is not None
+    assert emit.call_args_list[0].args[0] == "opening" and emit.call_args.args[0] == "closed"
+
+
+def test_reloj_con_otro_permiso_no_se_ejecuta():
+    run = Mock()
+    with patch.object(lab, "CLOCK", replace(lab.CLOCK, permission=lab.Permission.SESSION, run=run)):
+        with pytest.raises(CaptureError, match="reloj"):
+            lab.answer(lab.Intent.TIME, Event())
+    run.assert_not_called()

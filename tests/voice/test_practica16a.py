@@ -7,6 +7,7 @@ import pytest
 
 pytest.importorskip("numpy")
 tk = pytest.importorskip("tkinter")
+from alfred.voice.capture import CaptureError
 from alfred.voice.dialogo import Turn, CloseError
 from practica16a import Practica16A
 
@@ -47,7 +48,7 @@ def window(monkeypatch):
 
 def test_tres_intentos_inicio_manual_y_resumen(window):
     app, run, wait, copy = window
-    run.side_effect = [HOUR, Turn("Alfredo"), Turn("Alfred solo", 3, "fecha", 4)]
+    run.side_effect = [HOUR, Turn("nombre dentro de una frase"), Turn("Alfred solo", 3, "fecha", 4)]
     for i in range(3):
         app.begin.invoke()
         app.start()
@@ -57,7 +58,23 @@ def test_tres_intentos_inicio_manual_y_resumen(window):
     copy.assert_not_called()
     app.copy.invoke()
     text = copy.call_args.args[0]
-    assert "1 · Alfred solo" in text and "hora" in text and "fecha" in text and "2 · Alfredo" in text
+    assert "1 · Alfred solo" in text and "hora" in text and "fecha" in text and "2 · nombre dentro" in text
+
+
+@pytest.mark.parametrize(("turn", "step"), [
+    (Turn("nombre dentro de una frase", advice="Di solo «Alfred»."), 2), (Turn("otro texto"), 2),
+    (Turn("voz dudosa"), 2), (Turn("sin actividad"), 1), (Turn("frase incompleta"), 1),
+    (Turn("Alfredo", 2.8, "hora", 3.4), 1), (Turn("Alfred solo", 2.8, "sin actividad"), 1),
+])
+def test_la_mencion_solo_supera_su_paso_si_no_hubo_saludo(window, turn, step):
+    app, run, wait, _ = window
+    app.step = 1
+    run.return_value = turn
+    app.begin.invoke()
+    wait()
+    assert app.step == step
+    assert ("Bien" in app.prompt["text"]) == (step == 2)
+    assert step == 1 or "Di solo" not in app.hint["text"]
 
 
 def test_voz_suave_es_opcional_y_no_habilita_transcripciones(window):
@@ -157,7 +174,7 @@ def test_el_error_no_revela_el_dispositivo_y_permite_reintento(window):
 def test_reintento_por_paso_no_confunde_intentos_con_aciertos(window):
     app, run, wait, copy = window
     run.side_effect = [Turn("otro texto"), Turn("Alfred solo", 2, "fuera de alcance", 4),
-                       HOUR, Turn("otro texto"), Turn("Alfred solo", 3, "fecha", 4)]
+                       HOUR, Turn("sin actividad"), Turn("Alfred solo", 3, "fecha", 4)]
     assert not app.inspect.get()
     for step in [0, 0, 1, 1]:
         app.begin.invoke()
@@ -221,3 +238,73 @@ def test_cancelar_no_revela_una_vista_tardia(window):
     app.cancel()
     wait()
     assert not app.preview["text"] and not app.history
+
+
+def test_muestra_nivel_entrada_consejo_y_descartes(window):
+    app, run, wait, copy = window
+    shown = []
+
+    def quiet(token, emit):
+        emit("device", "Micrófono de prueba")
+        emit("opening", None)
+        for level, heard in ((-60., False), (-20., True)):
+            emit("listening", ("Di el nombre ahora", 2.))
+            emit("level", (level, heard))
+            wait_for = len(shown) + 1
+            while len(shown) < wait_for:
+                assert not token.wait(.01)
+        emit("closed", None)
+        return Turn("solo sonidos breves", advice="Acércate.")
+
+    def step():
+        if "ACTIVO" in app.mic["text"] and (not shown or shown[-1] != app.mic["text"]):
+            shown.append(app.mic["text"])
+            assert app.level["value"] == (10 if len(shown) == 1 else 50)
+        return not app.job
+
+    run.side_effect = [CaptureError("Se perdieron muestras."), None]
+    app.start()
+    wait()
+    run.side_effect = quiet
+    app.start()
+    wait(step)
+    assert "TE OIGO" not in shown[0] and "TE OIGO" in shown[1] and app.level["value"] == 0
+    assert "prueba" in app.level_text["text"] and "Acércate." in app.hint["text"]
+    app.copy.invoke()
+    text = copy.call_args.args[0]
+    assert "con error · 1" in text and "prueba" not in text and "Acércate" not in text
+
+
+def test_un_descarte_inicial_se_muestra_y_se_puede_copiar(window):
+    app, run, wait, copy = window
+    assert str(app.copy["state"]) == "disabled"
+    run.side_effect = CaptureError("Se perdieron muestras.")
+    app.start()
+    wait()
+    assert "con error · 1" in app.output.get("1.0", "end") and str(app.copy["state"]) == "normal"
+    app.copy.invoke()
+    assert "con error · 1" in copy.call_args.args[0] and "muestras" not in copy.call_args.args[0]
+
+
+def test_cierre_sin_confirmar_cuenta_una_vez_y_sigue_bloqueado(window):
+    app, run, wait, copy = window
+
+    def stuck(token, emit):
+        emit("opening", None)
+        assert token.wait(3)
+        raise CloseError
+
+    run.side_effect = stuck
+    app.start()
+    wait(lambda: app.mic_pending)
+    app.cancel()
+    wait()
+    app.start()
+    app.root.update()
+    assert app.discarded == 1 and app.blocked and str(app.copy["state"]) == "normal"
+    run.assert_called_once()
+
+
+def test_f8_inicia_al_soltar_la_tecla(window):
+    app, run, wait, copy = window
+    assert app.root.bind("<KeyRelease-F8>") and not app.root.bind("<F8>")

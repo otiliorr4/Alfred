@@ -10,13 +10,18 @@ from tkinter.scrolledtext import ScrolledText
 from alfred.voice import dialogo
 from alfred.voice.capture import CaptureCancelled, CaptureError
 from alfred.voice.escucha import CloseError, SINGLE_SECONDS
+from alfred.voice.llamada import Decision
 
 INK, GREEN, PAPER = "#112e40", "#006451", "#eff4f5"
 MINT, GOLD = "#99efd3", "#ffdb86"
 GUIDE = ("1 de 3    «Alfred»   →   espera el saludo y la señal   →   «La hora»",
-         "2 de 3    Di «Alfredo» una vez. Serena debe guardar silencio.",
+         "2 de 3    Di «Alfred llegó temprano» de corrido. Serena debe guardar silencio.",
          "3 de 3    «Alfred»   →   espera el saludo y la señal   →   «La fecha»")
+# En el paso 2 basta con que Small reciba la frase y no la tome por una llamada.
+NOT_A_CALL = tuple(d.value for d in (Decision.MENTION, Decision.OTHER, Decision.UNCLEAR))
+EXPECTED = (("hora",), NOT_A_CALL, ("fecha",))
 PREVIEW_MS = 15000
+QUIET_DB, LOUD_DB = -70, -10  # Extremos de la barra de nivel.
 
 
 class Practica16A:
@@ -25,6 +30,7 @@ class Practica16A:
         self.engine = self.job = self.close_deadline = None
         self.closed = self.exiting = self.blocked = self.mic_pending = False
         self.history = deque(maxlen=20)
+        self.discarded = 0
         self.step = 0
         self.inspect = tk.BooleanVar(root, value=False)
         self.soft = tk.BooleanVar(root, value=False)
@@ -52,6 +58,9 @@ class Practica16A:
         self.hint = label(panel, "La carga no activa el micrófono ni las bocinas.", 11, MINT)
         self.bar = ttk.Progressbar(panel, maximum=SINGLE_SECONDS)
         self.bar.pack(fill="x", pady=(6, 0))
+        self.level_text = label(panel, "Nivel del micrófono", 10, MINT)
+        self.level = ttk.Progressbar(panel, maximum=LOUD_DB - QUIET_DB)
+        self.level.pack(fill="x")
         self.guide = label(root, GUIDE[0], 11, GREEN, True)
         label(root, "Cada intento permite dos escuchas de hasta 8 s y respuestas en voz alta. "
                     "Espera la indicación antes de hablar. Solo se consulta el reloj de Windows.", 10)
@@ -90,7 +99,7 @@ class Practica16A:
         self.begin.configure(text="Iniciar   ·   F8" if self.engine else "Cargar modelos",
                              state="disabled" if self.job or self.blocked else "normal")
         self.stop["state"] = "normal" if self.job and not self.job.is_set() else "disabled"
-        self.copy["state"] = "normal" if self.history and not self.job else "disabled"
+        self.copy["state"] = "normal" if (self.history or self.discarded) and not self.job else "disabled"
         self.skip["state"] = "disabled" if self.job or self.blocked or self.step >= len(GUIDE) else "normal"
         self.opt_in["state"] = "disabled" if self.job else "normal"
         self.sensitivity["state"] = "disabled" if self.job else "normal"
@@ -119,7 +128,7 @@ class Practica16A:
         engine, loader, events = self.engine, self.loader, self.events
         self.deadline = monotonic() + (60 if engine else 90)
         self.close_deadline = None
-        self.bar["value"] = 0
+        self.bar["value"] = self.level["value"] = 0
         self.prompt["text"] = "Preparando la entrada…" if engine else "Preparando Small y Serena…"
         self.hint["text"] = "Espera la señal en pantalla."
         if engine:
@@ -159,17 +168,32 @@ class Practica16A:
 
         Thread(target=work, daemon=True).start()
 
+    def show_summary(self):
+        self.output.configure(state="normal")
+        self.output.delete("1.0", "end")
+        self.output.insert("end", dialogo.summary(self.history, self.discarded))
+        self.output.configure(state="disabled")
+        self.output.see("end")
+
+    def discard(self):
+        """Cuenta una vez cada intento sin resultado. La carga de modelos no es un intento."""
+        if self.engine is not None:
+            self.discarded += 1
+            self.show_summary()
+
     def show_result(self, turn, excerpt):
         self.history.append(turn)
         if excerpt and self.inspect.get():
             phase = "Nombre" if turn.greeting is None else "Pregunta"
             self.preview["text"] = f"{phase} · Small transcribió «{excerpt}»"
             self.erase_timer = self.root.after(PREVIEW_MS, self.clear_preview)
-        if "sin actividad" in (turn.call, turn.question):
-            self.prompt["text"] = "Sin actividad suficiente"
-            self.hint["text"] = "El sonido no superó el umbral el tiempo necesario. Small no recibió esta toma."
+        missed = turn.call if turn.greeting is None else turn.question
+        if missed in ("sin actividad", "solo sonidos breves", "frase incompleta"):
+            self.prompt["text"] = {"sin actividad": "No te oí", "solo sonidos breves": "Solo oí un golpe",
+                                   "frase incompleta": "No oí el final de la frase"}[missed]
+            self.hint["text"] = "Small no recibió esta toma."
         elif turn.greeting is None:
-            self.prompt["text"] = ("Oí «Alfredo»" if turn.call == "Alfredo" else "No reconocí «Alfred»")
+            self.prompt["text"] = "No reconocí «Alfred»"
             self.hint["text"] = "No se abrió la pregunta   ·   " + turn.call
         elif turn.question in ("hora", "fecha"):
             self.prompt["text"] = "Respuesta de " + turn.question
@@ -177,15 +201,14 @@ class Practica16A:
         else:
             self.prompt["text"] = "No se consultó el reloj"
             self.hint["text"] = "Pregunta   ·   " + turn.question
-        self.output.configure(state="normal")
-        self.output.delete("1.0", "end")
-        self.output.insert("end", dialogo.summary(self.history))
-        self.output.configure(state="disabled")
-        self.output.see("end")
+        if turn.advice:
+            self.hint["text"] += "\n" + turn.advice
+        self.show_summary()
         if self.step < len(GUIDE):
-            expected = ("hora", "Alfredo", "fecha")[self.step]
-            actual = turn.call if turn.greeting is None else turn.question
-            if actual == expected:
+            if missed in EXPECTED[self.step]:
+                if self.step == 1:
+                    self.prompt["text"] = "Bien, no era una llamada"
+                    self.hint["text"] = "Serena no saludó   ·   " + turn.call
                 self.next_step()
             else:
                 self.status["text"] = "F8 repite este paso. Para continuar sin repetirlo, pulsa «Saltar paso»."
@@ -195,6 +218,7 @@ class Practica16A:
     def unconfirmed(self):
         self.job.set()
         self.job = None
+        self.discard()
         self.blocked = True
         self.exiting = self.mic_pending = False
         self.mic.configure(text="●   CIERRE SIN CONFIRMAR", fg=GOLD)
@@ -212,12 +236,15 @@ class Practica16A:
             self.prompt["text"] = "Espera la señal…"
         elif key == "closed":
             self.mic_pending = False
+            self.level["value"] = 0
             self.mic.configure(text="●   MICRÓFONO CERRADO", fg=MINT)
             self.prompt["text"] = "Procesando en la laptop…"
             self.hint["text"] = "Espera a que termine."
         elif key in ("loaded", "done", "error", "cancelled"):
             cancelled = self.job.is_set() or key == "cancelled"
             self.job = None
+            if cancelled or key == "error":
+                self.discard()
             if cancelled:
                 self.prompt["text"] = "Intento cancelado"
                 self.status["text"] = "Se conservan solo los intentos anteriores."
@@ -234,10 +261,16 @@ class Practica16A:
                 self.show_result(*value)
             self.controls()
         elif not self.job.is_set():
-            if key == "listening":
+            if key == "device":
+                self.level_text["text"] = "Nivel   ·   " + (value or "micrófono predeterminado de Windows")
+            elif key == "level":
+                level, heard = value
+                self.level["value"] = min(max(level, QUIET_DB), LOUD_DB) - QUIET_DB
+                self.mic["text"] = "●   MICRÓFONO ACTIVO" + ("   ·   TE OIGO" if heard else "")
+            elif key == "listening":
                 phase, seconds = value
                 if phase == "Di el nombre ahora":
-                    phase = "Di «Alfredo» ahora" if self.step == 1 else "Di «Alfred» ahora"
+                    phase = "Di «Alfred llegó temprano» ahora" if self.step == 1 else "Di «Alfred» ahora"
                 self.mic.configure(text="●   MICRÓFONO ACTIVO", fg=GOLD)
                 self.bar["value"] = seconds
                 self.prompt["text"] = phase
@@ -274,9 +307,9 @@ class Practica16A:
         self.root.after(30, self.poll)
 
     def copy_summary(self):
-        if self.history and not self.job:
+        if (self.history or self.discarded) and not self.job:
             self.root.clipboard_clear()
-            self.root.clipboard_append(dialogo.summary(self.history))
+            self.root.clipboard_append(dialogo.summary(self.history, self.discarded))
             self.status["text"] = "Resumen copiado"
 
     def cancel(self):
