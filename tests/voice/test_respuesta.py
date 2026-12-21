@@ -67,3 +67,31 @@ def test_tres_tramos_como_maximo_y_todos_acotados():
     tight = " ".join(re.sub(r"\.$", "", "x " * n).strip() + "." for n in (30, 36, 30, 36))
     parts, reason = spoken(tight)
     assert not reason and len(parts) <= lab.PARTS and max(map(len, parts)) <= lab.PART
+
+
+@pytest.mark.parametrize(("text", "said"), [
+    ("Las tres ganancias son Kp, Ki y Kd.", "Las tres ganancias son ka pe, ka i, y ka de."),
+    ("No subas Ki. Mantén Kd.", "No subas ka i. Mantén ka de."),
+    ("Primero Kd, luego Ki y al final Kp.", "Primero ka de, luego ka i, y al final ka pe."),
+    ("Usa **Kd** y **KI**, y luego kp.", "Usa ka de y ka i, y luego ka pe."),
+    ("Kp y Ki, y Kd.", "ka pe y ka i, y ka de."),
+    ("En Kioto, el kit de KiCad usa K-i y Kd-2.", None),
+])
+def test_deletrea_las_ganancias_del_pid_una_vez_y_en_orden(text, said):
+    parts, reason = spoken(text)
+    assert " ".join(parts) == (said or text) and not reason
+
+
+def test_una_ganancia_junto_a_un_cambio_de_tramo_no_se_pierde():
+    text = ("Si la respuesta oscila mucho cuando cambias la referencia del controlador, baja Kp un poco "
+            "y sube Kd, luego revisa Ki y mide otra vez la señal del sensor.")
+    parts, _ = spoken(text)
+    assert len(parts) == 2 and parts[0].endswith("revisa ka i,") and parts[1].startswith("y mide")
+    said = " ".join(parts)
+    assert [said.count(g) for g in ("ka pe", "ka i", "ka de")] == [1, 1, 1]
+    assert said.index("ka pe") < said.index("ka de") < said.index("ka i")
+
+
+@pytest.mark.parametrize("text", ["Usa Kp = 2.", "Mira https://ejemplo.com/Kd", "La clave de Ki es esa.", "Usa `Kd`."])
+def test_las_ganancias_no_saltan_los_filtros(text):
+    assert spoken(text)[0] == ()

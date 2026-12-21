@@ -292,7 +292,7 @@ def test_lo_que_no_se_puede_leer_queda_en_pantalla(answer, reason):
     assert talk.got("answer") == [answer] and talk.spoken == [lab.ON_SCREEN]
     turn, = talk.got("exchange")
     text = lab.summary([turn, replace(turn, screen="")], {}, talk.session.assistant.totals)
-    assert turn.screen == reason and f"leídas completas 1 · solo en pantalla 1 ({reason} 1)" in text
+    assert turn.screen == reason and f"reproducidas por voz 1 · solo aviso de pantalla 1 ({reason} 1)" in text
     assert answer not in text and len(talk.model.requests) == 1  # No pide otra versión.
 
 
@@ -551,16 +551,21 @@ def test_el_hilo_se_conserva_y_se_borra_al_cerrar():
     assert len(talk.model.requests) == 2 and not lab.SesionHablada(FakeModel()).assistant.agent.turns
 
 
-def test_la_escucha_lee_los_textos_fijos_con_dos_ritmos():
+def test_la_escucha_lee_los_textos_fijos_con_tres_ritmos():
     import escucha16b
     voice, said = Mock(hz=HZ), []
     voice.render.side_effect = lambda text, rng, cancel, speed=1.05: voiced(text)
     play = Mock(side_effect=lambda samples, hz, cancel, ready: ready())
     escucha16b.run(voice, play=play, wait=Mock(), say=said.append)
-    assert play.call_count == 1 + 2 + 3 + 1 + 1 and said[0] == "Sin cambios de tramo"
-    assert [c.kwargs.get("speed") for c in voice.render.call_args_list][-2:] == [None, escucha16b.FASTER]
+    assert play.call_count == 3 + (1 + 2 + 3) + 3 and "Sin cambios de tramo" in said
+    speeds = [c.kwargs["speed"] for c in voice.render.call_args_list]
+    assert speeds[:-3] == [lab.SPEED] * (len(speeds) - 3) and speeds[-3:] == [1.05, lab.SPEED, 1.12]
+    assert "ka de" in voice.render.call_args_list[0].args[0]
+    play.reset_mock()
+    escucha16b.run(voice, play=play, wait=Mock(), say=said.append, gains_only=True)
+    assert play.call_count == 3
     escucha16b.run(voice, play=play, wait=Mock(side_effect=KeyboardInterrupt), say=said.append)
-    assert play.call_count == 8
+    assert play.call_count == 3
 
 
 def test_la_carga_no_lee_la_clave_ni_abre_dispositivos():
@@ -572,4 +577,8 @@ def test_la_carga_no_lee_la_clave_ni_abre_dispositivos():
         app = lab.load(Event())
     config.assert_not_called()
     assert app.speech == "detector" and app.session._model.client is None
+    # El saludo y las respuestas usan el ritmo de esta práctica.
+    assert [c.kwargs["speed"] for c in voice.render.call_args_list] == [lab.SPEED]
+    lab.render(app.voice, "Hola.", Event())
+    assert voice.render.call_args.kwargs["speed"] == lab.SPEED == 1.10
     app.session.close()

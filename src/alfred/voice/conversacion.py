@@ -18,6 +18,7 @@ from .respuesta import spoken
 from .serena import motor, recortar, reproducir
 from .sesion import Sesion, TextoInvalido, validated
 
+SPEED = 1.10  # Ritmo de Serena en esta práctica. Las demás conservan 1.05.
 SESSION, IDLE = 300, 60  # Segundos. Límite de la sesión y espera máxima de una llamada.
 QUESTION, PHRASE = 15, 12  # Escucha de la pregunta y duración máxima de la frase.
 TAIL = .25  # Evita captar la cola del saludo.
@@ -68,6 +69,15 @@ class SesionHablada(Sesion):
         return bool(turns and turns[-1].answer)
 
 
+class Paced:
+    """La misma voz con otro ritmo."""
+    def __init__(self, voice, speed=SPEED):
+        self.voice, self.speed, self.hz = voice, speed, voice.hz
+
+    def render(self, phrase, rng, *, cancel):
+        return self.voice.render(phrase, rng, cancel=cancel, speed=self.speed)
+
+
 @dataclass(frozen=True)
 class Exchange:
     """Categorías y tiempos. Nunca la pregunta ni la respuesta."""
@@ -104,8 +114,8 @@ def summary(history, rejected, totals):
     answers = [turn for turn in history if turn.outcome == "respondida"]
     if answers:
         shown = Counter(turn.screen for turn in answers if turn.screen)
-        line = f"Respuestas de la IA {len(answers)} · leídas completas {len(answers) - shown.total()}"
-        lines.append(line + f" · solo en pantalla {shown.total()}" + (
+        line = f"Respuestas de la IA {len(answers)} · reproducidas por voz {len(answers) - shown.total()}"
+        lines.append(line + f" · solo aviso de pantalla {shown.total()}" + (
             " (" + ", ".join(f"{k} {n}" for k, n in sorted(shown.items())) + ")" if shown else ""))
     for i, turn in enumerate(history, 1):
         line = f"{i} · {'botón' if turn.manual else 'Alfred'} · {turn.outcome}"
@@ -306,7 +316,7 @@ def load(cancel):
     small = load_small()
     check(cancel)
     speech = silero.load()
-    voice = motor()
+    voice = Paced(motor())
     greeting = render(voice, GREETING, cancel)
     import alfred.llm  # noqa: F401  Su importación tarda y contaría en la primera respuesta.
     check(cancel)

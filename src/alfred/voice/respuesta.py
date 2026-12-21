@@ -30,6 +30,9 @@ _RANGE = re.compile(rf"(?<![\w.,-])(\bentre )?(\d+(?:[.,]\d+)?)\s?-\s?(?=\d+(?:[
 _GROUPED = re.compile(r"(?<![\w.,])(?!0[.,])\d+[.,]\d{3}(?!\d)|\d[.,]\d+[.,]\d|\d\s?-\s?\d")
 _DECIMAL = re.compile(r"(?<![\w.,])(\d{1,5})([.,])(\d{1,4})(?![\w])")
 
+# Ganancias del PID. Serena las leía como una sílaba y «Ki y» se fundía en una sola «i».
+_GAINS = {"p": "ka pe", "i": "ka i", "d": "ka de"}
+_GAIN = re.compile(r"(?<![\w-])[Kk]([PpIiDd])(?![\w-])(?:(?<=[Ii])(,?)(\s+y)(?=\s))?")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _CLAUSE = re.compile(r"(?<=[,;:])\s+|\s+(?=(?:pero|porque|aunque|mientras|cuando)\b)")
 
@@ -43,6 +46,7 @@ def _adapt(text):
     """Solo formas con una lectura posible. Lo demás lo rechaza el filtro posterior."""
     text = re.sub(r"\*\*([^*\n]+)\*\*", r"\1", text)
     text = re.sub(r'(?<!\w)"([^"\n]+)"(?!\w)', r"«\1»", text)
+    text = _GAIN.sub(lambda m: _GAINS[m[1].lower()] + ("," + m[3] if m[3] else ""), text)
     text = _RANGE.sub(lambda m: f"{m[1] or ''}{m[2]} {'y' if m[1] else 'a'} ", text)
     if _GROUPED.search(text):
         return None
