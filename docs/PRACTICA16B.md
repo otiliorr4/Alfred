@@ -2,6 +2,19 @@
 
 Llamas a Alfred, le preguntas lo que quieras y Serena lee la respuesta. La voz se reconoce y se sintetiza en tu equipo. El texto de tu pregunta se envía a OpenAI con el mismo núcleo, la misma personalidad y el mismo permiso que ya usa Alfred. **Cada pregunta puede generar costes.**
 
+## Escucha rápida
+
+Antes de conversar puedes oír solo la voz. Son cinco lecturas de textos fijos, unos dos minutos, sin micrófono, OpenAI ni coste.
+
+```powershell
+.\.venv\Scripts\python.exe src\escucha16b.py
+```
+
+1. Oirás una respuesta de un tramo, otra de dos y otra de tres. Fíjate en si alguna pausa parece el final de la respuesta y en si se pierde alguna palabra.
+2. Después oirás el mismo texto con dos ritmos. Di cuál prefieres y si entendiste las cifras.
+
+El ritmo habitual no cambia hasta que elijas.
+
 ## Validación física
 
 Necesitas el [entorno de voz](VOZ.md) con Small y Serena, y tu `.env` de siempre. Cierra las ventanas de otras prácticas. Desde la raíz del repositorio ejecuta en PowerShell
@@ -22,7 +35,7 @@ Espera **Listo para empezar** y pulsa **F8** una sola vez. La sesión sigue sola
 
 Al final pulsa **Copiar resumen** y pégalo a quien revise. No incluye lo que se dijo. Anota también si la respuesta sonó como Alfred y si la espera te resultó cómoda.
 
-**Si no reconoce tu «Alfred»,** la ventana te dirá qué oyó. Pulsa **F9** para preguntar sin decir el nombre y sigue con la prueba. En la 16A Small escribió «Alfredo» en las dos llamadas de una serie real, así que puede ocurrir a menudo. Aquí «Alfredo» no saluda y el resumen cuenta cuántas veces pasó.
+**Si no reconoce tu «Alfred»,** la ventana te dirá qué oyó. Pulsa **F9** para preguntar sin decir el nombre y sigue con la prueba. Si lo pulsas nada más empezar, primero mide el ruido durante uno o dos segundos. En la 16A Small escribió «Alfredo» en las dos llamadas de una serie real, así que puede ocurrir a menudo. Aquí «Alfredo» no saluda y el resumen cuenta cuántas veces pasó.
 
 ## Cuándo escucha
 
@@ -52,8 +65,19 @@ Los tiempos están en segundos.
 | IA | La consulta al núcleo, sin el tiempo que tardaste en dar permiso |
 | Serena | La síntesis hasta que empieza a sonar |
 | total | Desde tu última voz hasta que empieza la respuesta |
+| silencio entre tramos | Estimación entre la última voz de un tramo y la primera del siguiente. No incluye el retardo de las bocinas |
+| preparación | Lo que tardó en estar listo el siguiente tramo mientras sonaba el anterior |
 
-«Sin saludo» cuenta lo que se oyó y no activó la pregunta. «En pantalla» indica una respuesta demasiado larga o con símbolos. Serena avisa de que está escrita.
+«Sin saludo» cuenta lo que se oyó y no activó la pregunta. La primera línea separa las respuestas leídas completas de las que solo quedaron en pantalla, con el motivo agregado.
+
+## Qué se lee en voz alta
+
+La pantalla muestra siempre la respuesta original. Serena lee una copia adaptada, completa o nada.
+
+- **Se adapta** solo lo que tiene una lectura clara: negritas, comillas, grados, porcentajes, unidades comunes tras una cifra, intervalos con unidad, el signo menos y los decimales. «-5 °C» se lee «menos 5 grados Celsius». Sin este cambio Serena omitía el signo y confundía cifras como «0.25».
+- **Queda en pantalla** si supera 320 caracteres (*longitud*) o no cabe en tres tramos (*límite de tramos*), si tiene enlaces o código, si menciona claves o números largos (*contenido protegido*), si una cifra admite dos lecturas, como «1.500» (*cifra ambigua*), o si trae otros símbolos (*formato*).
+- Una frase larga se divide en una coma o ante palabras como «porque». Nunca se lee solo una parte y no se pide otra versión a la IA.
+- Mientras suena un tramo se prepara solo el siguiente. Si falla, se avisa de que la respuesta completa está en pantalla.
 
 ## Verificación
 
@@ -66,10 +90,28 @@ Las pruebas automáticas usan el núcleo real con proveedor, voz y dispositivos 
 | Small | 2.16 | 1.74 |
 | Serena | 1.61 | 0.81 |
 
-El tiempo de la IA no se ha medido, porque el ensayo no consultó a OpenAI. Faltan la voz, el micrófono, las bocinas y el proveedor reales.
+### Primera prueba física
+
+Con micrófono USB y OpenAI, tres respuestas de tres consultas. Dos quedaron en pantalla y una se leyó. La mediana hasta la primera salida fue 6.90 s y la IA tardó entre 2.04 y 2.59 s. La mayor molestia fue la pausa de 1.5 a 2 s tras algunos puntos.
+
+### Lectura por tramos, antes y después
+
+Los mismos textos con Serena real y salida simulada, con 0.14 s de apertura según la [práctica 12](PRACTICA12.md). El silencio se calcula con el audio, no con las bocinas.
+
+| Medida | Antes | Ahora |
+| --- | --- | --- |
+| Silencio entre tramos, mediana | 2.87 s en 8 cambios | 0.46 s en 9 cambios |
+| Silencio entre tramos, rango | 2.39 a 3.65 s | 0.31 a 0.47 s |
+
+La causa eran dos esperas sumadas. El siguiente tramo no empezaba a prepararse hasta acabar el anterior, y cada tramo traía cerca de medio segundo de silencio a cada lado. Ahora se conservan 0.32 s entre frases y 0.17 s tras una coma, más la apertura de la salida.
+
+En ocho comparaciones con siete textos, la primera voz salió antes en seis. En uno tardó 0.14 s más, dentro de la variación del equipo, y en otro pasó de 1.38 a 2.57 s. Ese texto empieza con una frase de 30 caracteres, que ahora se une a la siguiente para que no quede un hueco tras ella.
+
+Small transcribió igual, salvo comas, tres lecturas con y sin recorte, incluidas cifras, unidades y una negación. Falta la valoración al escuchar.
 
 ## Límites conocidos
 
 - Se heredan los de la [práctica 16A](PRACTICA16A.md#límites-conocidos), salvo la tolerancia a «Alfredo», «Laura» y «qué día soy», que aquí no se aplica.
 - Silero no distingue personas. Tras un saludo, la primera voz que se oiga se toma como la pregunta.
-- La respuesta se entrega completa antes de empezar a sonar. Entre tramos largos puede notarse una pausa.
+- La IA entrega la respuesta completa antes de que empiece la lectura.
+- La entonación depende del perfil M5. El adaptador actual solo permite cambiar el ritmo, los pasos de síntesis y la semilla. Una voz más expresiva queda para otra práctica.

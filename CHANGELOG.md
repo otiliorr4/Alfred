@@ -5,7 +5,11 @@
 - Nueva ventana con una sesión iniciada a mano. «Alfred» abre una pregunta libre, Small la transcribe, el núcleo existente responde y Serena lo lee. Conserva la personalidad, el contexto de la ventana y el permiso previo antes de enviar nada.
 - Solo ofrece consultas de lectura. El núcleo admite ahora una sesión sin propuestas de recuerdos. Las tolerancias de la 16A no se aplican. F9 permite preguntar sin decir el nombre.
 - El resumen mide saludo, pausa, Small, IA y Serena sin incluir lo que se dijo. La escucha y el reconocimiento admiten frases de hasta 12 s cuando se piden. Los límites de las demás prácticas no cambian.
-- Falta la validación con voz y proveedor reales.
+- La lectura prepara el siguiente tramo mientras suena el anterior y reduce el silencio que Serena añade a los lados. En la medición simulada, la mediana entre tramos bajó de 2.87 a 0.46 s.
+- Se leen completas más respuestas. Se adaptan negritas, unidades, grados, signo menos y decimales solo en la voz, y las frases largas se dividen en pausas naturales. Lo que queda en pantalla indica un motivo sin contenido.
+- F9 conserva el ruido de fondo medido y ya no pierde una pregunta inmediata. «Pregunta ahora» aparece cuando la entrada entrega audio.
+- `src/escucha16b.py` lee textos fijos para valorar las pausas y el ritmo sin micrófono ni coste.
+- Primera prueba con voz y proveedor reales. Falta repetirla con estos cambios.
 
 ## Práctica 16A · Primera conversación local
 
