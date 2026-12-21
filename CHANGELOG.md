@@ -9,9 +9,9 @@
 - Se leen completas más respuestas. Se adaptan negritas, unidades, grados, signo menos y decimales solo en la voz, y las frases largas se dividen en pausas naturales. Lo que queda en pantalla indica un motivo sin contenido.
 - F9 conserva el ruido de fondo medido y ya no pierde una pregunta inmediata. «Pregunta ahora» aparece cuando la entrada entrega audio.
 - `src/escucha16b.py` lee textos fijos para valorar las pausas y el ritmo sin micrófono ni coste.
-- Primera prueba con voz y proveedor reales. Falta repetirla con estos cambios.
 - La copia hablada deletrea Kp, Ki y Kd como «ka pe», «ka i» y «ka de», con una pausa tras «ka i» antes de «y». La 16B lee a 1.10 en vez de 1.05. El resumen dice «reproducidas por voz».
 - `src/escucha16b.py pid` lee en menos de un minuto tres frases con las ganancias.
+- Validada con voz, micrófono USB y proveedor reales en tres sesiones. En la última se distinguieron las tres ganancias y la conversación resultó satisfactoria. El ritmo de 1.10 se conserva aunque se percibió algo rápido.
 
 ## Práctica 16A · Primera conversación local
 

@@ -118,14 +118,21 @@ Small transcribió igual, salvo comas, tres lecturas con y sin recorte, incluida
 
 ### Segunda prueba física y ajustes
 
-Con micrófono USB y OpenAI, las tres respuestas se reprodujeron por voz, con 0.44 s de silencio en los dos cambios de tramo. En los textos fijos las pausas sonaron naturales. Entre los ritmos de 1.05 y 1.12, Otilio prefirió uno algo más lento que 1.12. Al enumerar las ganancias del PID oyó «Ki» como una sílaba y le pareció que faltaba «Kd».
+Con micrófono USB y OpenAI, las tres respuestas se reprodujeron por voz, con 0.44 s de silencio en los dos cambios de tramo. En los textos fijos las pausas sonaron naturales. Entre los ritmos de 1.05 y 1.12, La persona propietaria prefirió uno algo más lento que 1.12. Al enumerar las ganancias del PID oyó «Ki» como una sílaba y le pareció que faltaba «Kd».
 
 - **Ritmo.** La 16B usa ahora 1.10 en el saludo y en las respuestas. Las demás prácticas conservan 1.05. Con los mismos textos, el silencio entre tramos se mantuvo en 0.46 s con 1.05, 1.10 y 1.12.
 - **Ganancias.** Al transcribir con Small la voz sintética de «Kp, Ki y Kd», salió «kp y kd»: se perdía «Ki», no «Kd». Es una pista, porque Small añade sus propios errores. Con el deletreo, Small escribe variantes como «capeca y cade», así que la claridad se decide al escuchar.
+
+### Validación final
+
+La persona propietaria distinguió Kp, Ki y Kd y le gustó la pronunciación. El ritmo de 1.10 le pareció algo rápido, pero decidió conservarlo por ahora. La conversación le resultó satisfactoria y la detección de «Alfred» funcionó bien en esa sesión. Esta tanda no tiene resumen numérico, así que no demuestra que hayan desaparecido los rechazos como «Alfredo».
 
 ## Límites conocidos
 
 - Se heredan los de la [práctica 16A](PRACTICA16A.md#límites-conocidos), salvo la tolerancia a «Alfredo», «Laura» y «qué día soy», que aquí no se aplica.
 - Silero no distingue personas. Tras un saludo, la primera voz que se oiga se toma como la pregunta.
 - La IA entrega la respuesta completa antes de que empiece la lectura.
+- En enumeraciones técnicas como «Kp, Ki y Kd», la separación entre elementos puede resultar corta y el deletreo apresurado. Una prueba futura debería comparar solo ese espaciado, con el ritmo general fijo y sin alargar todas las comas.
+- «Ki» se deletrea como ganancia también fuera de un contexto técnico.
+- Se mantienen F9 y la activación estricta. Si vuelven los rechazos frecuentes, conviene un diagnóstico aparte con llamadas intencionales y controles separados.
 - La entonación depende del perfil M5. El adaptador actual solo permite cambiar el ritmo, los pasos de síntesis y la semilla. Una voz más expresiva queda para otra práctica.
