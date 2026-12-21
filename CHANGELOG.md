@@ -2,6 +2,14 @@
 
 ## Práctica 16A · Primera conversación local
 
+- La escucha ya no pierde preguntas cortas cuando la voz baja entre sílabas. Los 80 ms de apertura se suman dentro de una misma voz en lugar de exigirse seguidos. Los umbrales no cambian. El resumen indica si la hora o la fecha se entendió directamente o por una confusión admitida.
+
+- «Alfredo» dicho solo también saluda. Tras el saludo, «Laura» cuenta como «la hora» y «qué día soy» como «qué día es hoy». Son confusiones de Small observadas con voz real o en simulación. Las menciones siguen sin saludar y pasan a ser el control del paso 2. Las prácticas 14 y 15 no cambian.
+
+- Una mención que termina en voz baja ya no se recorta hasta parecer una llamada. Se retira de la 16A el cierre por caída de 20 dB, Small recibe la pausa completa y una llamada dura como máximo 1.2 s. «TE OIGO» sigue la apertura real y el resumen cuenta todos los descartes.
+
+- Silero distingue la voz de otros sonidos durante cada escucha. En simulación, los trastes, golpes, teclado y aparatos dejan de agotar la escucha o impedir su cierre. Las voces de fondo siguen contando como voz. El resumen indica los segundos de ruido sin voz. La primera serie física, con voz algo elevada, dio 3 de 3.
+
 - «Voz suave» añade una apertura más sensible y sostenida, desactivada por defecto. El resumen de «sin actividad» permite comprobar el nivel y la duración que alcanzó la señal antes de transcribir. Se mantiene la activación por nombre aislado.
 
 - Se admite «¿Qué día era hoy?» como pregunta completa. El resumen indica el inicio y la duración de los tramos rechazados en cada escucha. Se mantienen los umbrales y la activación por nombre aislado.
