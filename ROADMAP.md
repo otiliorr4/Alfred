@@ -35,7 +35,8 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 2. [Práctica 14](docs/PRACTICA14.md). Integrada en la PR 11 con tres llamadas detectadas y cero falsas activaciones en cinco controles manuales.
 3. [Práctica 15](docs/PRACTICA15.md). Cuatro llamadas detectadas con micrófono real, sin extras ni descartes. Espera mediana de 2.65 s, aceptable por ahora. Revisión independiente completada y ajustes de diagnóstico y cierre probados con dispositivos simulados. Mantener el inicio manual y el límite de un minuto.
 4. [Práctica 16A](docs/PRACTICA16A.md). Completada con voz real y revisión independiente. Quedan como [límites conocidos](docs/PRACTICA16A.md#límites-conocidos) las voces de fondo, las menciones con el final casi inaudible y hablar antes de la señal.
-5. Comparar por separado la conversación local con una sesión acotada de Realtime, otra con salida de texto y Serena y una de GPT-Live. Antes de transmitir audio o consumir saldo, obtener autorización explícita y definir el límite de gasto. Medir tiempos, precisión, naturalidad y costo. Mantener disponible el modo local.
+5. [Práctica 16B](docs/PRACTICA16B.md). Conversación libre con el núcleo, en una sesión acotada y sin herramientas con efectos. Falta validarla con voz y proveedor reales. Con sus tiempos, decidir si conviene acortar la espera y qué hacer cuando Small escribe «Alfredo».
+6. Comparar por separado la conversación local con una sesión acotada de Realtime, otra con salida de texto y Serena y una de GPT-Live. Antes de transmitir audio o consumir saldo, obtener autorización explícita y definir el límite de gasto. Medir tiempos, precisión, naturalidad y costo. Mantener disponible el modo local.
 
 ## Después
 

@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## Práctica 16B · Conversación libre por voz
+
+- Nueva ventana con una sesión iniciada a mano. «Alfred» abre una pregunta libre, Small la transcribe, el núcleo existente responde y Serena lo lee. Conserva la personalidad, el contexto de la ventana y el permiso previo antes de enviar nada.
+- Solo ofrece consultas de lectura. El núcleo admite ahora una sesión sin propuestas de recuerdos. Las tolerancias de la 16A no se aplican. F9 permite preguntar sin decir el nombre.
+- El resumen mide saludo, pausa, Small, IA y Serena sin incluir lo que se dijo. La escucha y el reconocimiento admiten frases de hasta 12 s cuando se piden. Los límites de las demás prácticas no cambian.
+- Falta la validación con voz y proveedor reales.
+
 ## Práctica 16A · Primera conversación local
 
 - La escucha ya no pierde preguntas cortas cuando la voz baja entre sílabas. Los 80 ms de apertura se suman dentro de una misma voz en lugar de exigirse seguidos. Los umbrales no cambian. El resumen indica si la hora o la fecha se entendió directamente o por una confusión admitida.
