@@ -1,5 +1,18 @@
 # Historial de cambios
 
+## Práctica 16B · Conversación libre por voz
+
+- Nueva ventana con una sesión iniciada a mano. «Alfred» abre una pregunta libre, Small la transcribe, el núcleo existente responde y Serena lo lee. Conserva la personalidad, el contexto de la ventana y el permiso previo antes de enviar nada.
+- Solo ofrece consultas de lectura. El núcleo admite ahora una sesión sin propuestas de recuerdos. Las tolerancias de la 16A no se aplican. F9 permite preguntar sin decir el nombre.
+- El resumen mide saludo, pausa, Small, IA y Serena sin incluir lo que se dijo. La escucha y el reconocimiento admiten frases de hasta 12 s cuando se piden. Los límites de las demás prácticas no cambian.
+- La lectura prepara el siguiente tramo mientras suena el anterior y reduce el silencio que Serena añade a los lados. En la medición simulada, la mediana entre tramos bajó de 2.87 a 0.46 s.
+- Se leen completas más respuestas. Se adaptan negritas, unidades, grados, signo menos y decimales solo en la voz, y las frases largas se dividen en pausas naturales. Lo que queda en pantalla indica un motivo sin contenido.
+- F9 conserva el ruido de fondo medido y ya no pierde una pregunta inmediata. «Pregunta ahora» aparece cuando la entrada entrega audio.
+- `src/escucha16b.py` lee textos fijos para valorar las pausas y el ritmo sin micrófono ni coste.
+- La copia hablada deletrea Kp, Ki y Kd como «ka pe», «ka i» y «ka de», con una pausa tras «ka i» antes de «y». La 16B lee a 1.10 en vez de 1.05. El resumen dice «reproducidas por voz».
+- `src/escucha16b.py pid` lee en menos de un minuto tres frases con las ganancias.
+- Validada con voz, micrófono USB y proveedor reales en tres sesiones. En la última se distinguieron las tres ganancias y la conversación resultó satisfactoria. El ritmo de 1.10 se conserva aunque se percibió algo rápido.
+
 ## Práctica 16A · Primera conversación local
 
 - La escucha ya no pierde preguntas cortas cuando la voz baja entre sílabas. Los 80 ms de apertura se suman dentro de una misma voz en lugar de exigirse seguidos. Los umbrales no cambian. El resumen indica si la hora o la fecha se entendió directamente o por una confusión admitida.

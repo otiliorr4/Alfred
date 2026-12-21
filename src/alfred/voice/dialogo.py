@@ -9,7 +9,7 @@ import numpy as np
 
 from alfred.tools import Action, Permission, PC_TOOLS, catalog, execute
 from . import silero
-from .capture import CaptureError, FPS, OPEN, _resample
+from .capture import CaptureError, FPS, OPEN, SECONDS, _resample
 from .ensayo import load_small
 from .escucha import CloseError, SOFT_OPEN, Segmenter, check, input_name, listen
 from .lectura import hora
@@ -189,10 +189,12 @@ def _gate_info(gate):
     return info + noise
 
 
-def take(cancel, emit, *, threshold=None, source=listen, soft=False, speech=None):
+def take(cancel, emit, *, threshold=None, source=listen, soft=False, speech=None, seconds=None,
+         phrase=SECONDS):
     """Cierra la entrada antes de remuestrear. Reutiliza el fondo solo en la pregunta."""
+    options = {} if seconds is None else {"seconds": seconds}
     gate = Segmenter(threshold=threshold, soft=soft, early=True,
-                     speech=speech() if speech is not None else None)
+                     speech=speech() if speech is not None else None, phrase=phrase)
     segment = rate = None
     brief = 0
     level, heard = -120., False
@@ -218,7 +220,7 @@ def take(cancel, emit, *, threshold=None, source=listen, soft=False, speech=None
     emit("opening", None)
     try:
         check(cancel)
-        source(cancel, consume, single=True)
+        source(cancel, consume, single=True, **options)
     except CloseError:
         raise
     except Exception:
@@ -231,7 +233,8 @@ def take(cancel, emit, *, threshold=None, source=listen, soft=False, speech=None
     if segment is None:
         reason = ("frase incompleta" if gate.active or gate.long_count else
                   "solo sonidos breves" if brief else "sin actividad")
-        return Heard(None, reason=reason, gate_info=_gate_info(gate), advice=_advice(gate, brief))
+        # El fondo ya medido sirve para la pregunta si F9 terminó la espera del nombre (16B).
+        return Heard(None, threshold=gate.threshold, reason=reason, gate_info=_gate_info(gate), advice=_advice(gate, brief))
     audio = _resample(segment.audio, rate)
     check(cancel)
     return Heard(audio, segment.last_active, gate.threshold,

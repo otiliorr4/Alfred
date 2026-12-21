@@ -63,6 +63,7 @@ class Assistant:
         style: str = "clasico",
         tools: Iterable[Tool] = PC_TOOLS,
         now: Callable[[], datetime] = datetime.now,
+        offers: bool = True,  # Permite que el modelo proponga recuerdos
     ):
         self.memory = memory
         self.model = model
@@ -76,7 +77,7 @@ class Assistant:
         self._authorizer = Authorizer(self._ask)
         self.agent = AlfredAgent(
             model,
-            catalog(*tools, self._offer_tool()),
+            catalog(*tools, *((self._offer_tool(),) if offers else ())),
             self._authorizer.allows,
             self._notify,
             style,
