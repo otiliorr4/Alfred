@@ -13,7 +13,7 @@ from alfred.config import Settings
 from alfred.model import ModelError, Reply
 from alfred.prompts import STYLES
 from alfred.voice import conversacion as lab
-from alfred.voice.capture import CaptureCancelled, CaptureError
+from alfred.voice.capture import CaptureCancelled, CaptureError, FPS
 from alfred.voice.dialogo import Activity, Heard
 from alfred.voice.escucha import SINGLE_SECONDS, CloseError, Segmenter
 from conftest import FakeModel, request
@@ -50,10 +50,14 @@ class Talk:
         self.session = lab.SesionHablada(self.model)
         self.record = Mock(side_effect=self.next_record)
         self.play = Mock(side_effect=lambda samples, rate, cancel, ready: ready())
-        self.app = lab.Conversation(small, voice, HELLO, self.session, record=self.record, play=self.play)
+        self.source = lambda cancel, step, **options: step(np.ones(320, "float32"), 0, 16000)
+        self.app = lab.Conversation(small, voice, HELLO, self.session, record=self.record, play=self.play,
+                                    source=lambda *args, **options: self.source(*args, **options))
 
     def next_record(self, cancel, emit, **options):
         item = next(self.records, None)
+        if not callable(item):
+            options["source"](cancel, lambda *block: True)  # La entrada entrega audio.
         if item is None:
             self.cancel.set()
             return QUIET
@@ -233,7 +237,8 @@ def test_el_microfono_no_se_abre_mientras_piensa_o_habla():
 
 def test_boton_pregunta_sin_nombre_y_sin_aceptar_otra_palabra():
     talk = Talk("Explica un PID")
-    talk.app.source = lambda cancel, step, **options: next(i for i in range(100) if step("b", 0, 1)) + 1
+    block = np.ones(320, "float32")
+    talk.source = lambda cancel, step, **options: next(i for i in range(100) if step(block, 0, 1)) + 1
     pressed = []
 
     def name(options):
@@ -245,7 +250,7 @@ def test_boton_pregunta_sin_nombre_y_sin_aceptar_otra_palabra():
     talk.run()
     turn, = talk.got("exchange")
     assert turn.manual and turn.outcome == "respondida" and turn.greeting is None
-    assert pressed == [lab.MUTE_START + 1]  # Deja pasar los ceros del arranque.
+    assert pressed == [lab.MUTE_START + FPS]  # Tiempo para medir el fondo, aunque arranque en ceros.
     assert not talk.app.rejected and "botón" in lab.summary([turn], {}, talk.session.assistant.totals)
 
 
@@ -278,19 +283,23 @@ def test_pregunta_sin_voz_vuelve_a_esperar_el_nombre():
     assert talk.record.call_count == 3 and not talk.model.requests
 
 
-@pytest.mark.parametrize("answer", ["Mira https://ejemplo.com", "- uno\n- dos: `x`", "palabra " * 60, "Uso {llaves}."])
-def test_lo_que_no_se_puede_leer_queda_en_pantalla(answer):
+@pytest.mark.parametrize(("answer", "reason"), [
+    ("Mira https://ejemplo.com", "enlace o código"), ("palabra " * 60, "longitud"), ("Uso {llaves}.", "formato"),
+])
+def test_lo_que_no_se_puede_leer_queda_en_pantalla(answer, reason):
     talk = Talk("Alfred", "Explica", replies=[Reply(answer)])
     talk.run()
     assert talk.got("answer") == [answer] and talk.spoken == [lab.ON_SCREEN]
-    assert talk.got("exchange")[0].on_screen
+    turn, = talk.got("exchange")
+    text = lab.summary([turn, replace(turn, screen="")], {}, talk.session.assistant.totals)
+    assert turn.screen == reason and f"leídas completas 1 · solo en pantalla 1 ({reason} 1)" in text
+    assert answer not in text and len(talk.model.requests) == 1  # No pide otra versión.
 
 
-def test_se_lee_en_tramos_y_tolera_tipografia():
-    assert lab.speakable("Es “simple” — casi. Sí…") == ("Es «simple» , casi. Sí.",)
-    parts = lab.speakable("Esta primera frase tiene una longitud razonable para leerla de una vez en voz alta. "
-                          "Esta segunda frase completa la idea con otro detalle igual de sencillo y breve.")
-    assert len(parts) == 2
+def test_la_pantalla_conserva_la_respuesta_y_la_voz_usa_su_copia():
+    talk = Talk("Alfred", "Explica", replies=[Reply("Usa **menos** de 5 V.")])
+    talk.run()
+    assert talk.got("answer") == ["Usa **menos** de 5 V."] and talk.spoken == ["Usa menos de 5 voltios."]
 
 
 def test_un_fallo_del_proveedor_se_explica_y_la_sesion_sigue():
@@ -376,6 +385,182 @@ def test_la_escucha_acepta_otra_duracion_con_tope():
                 with pytest.raises(CaptureError, match=message):
                     escucha.listen(Event(), Mock(), **options)
             stream.close.assert_called_once()
+
+
+@pytest.mark.parametrize("muted", [0, 10])
+def test_invita_a_hablar_cuando_ya_llega_audio(muted):
+    talk = Talk("Alfred", "Hola")
+    seen = []
+
+    def source(cancel, step, **options):
+        before = len(talk.got("stage"))
+        for i in range(muted + 1):
+            step(np.full(320, float(i == muted), "float32"), 0, 16000)
+            seen.append(len(talk.got("stage")) - before)
+
+    talk.source = source
+    talk.run()
+    assert seen[:muted + 1] == [0] * muted + [1]
+    assert talk.got("stage")[:3] == ["nombre", "hablando", "pregunta"]
+
+
+# Lectura por tramos
+
+HZ = 16000
+
+
+def voiced(text, seconds=.4):
+    """Voz simulada con el silencio exterior que añade Serena."""
+    return np.concatenate([np.zeros(HZ // 2), np.full(round(HZ * seconds), .1), np.zeros(HZ // 2)]).astype("float32")
+
+
+def reader(play, render=None):
+    voice = Mock(hz=HZ)
+    voice.render.side_effect = render or (lambda text, rng, cancel: voiced(text))
+    return lab.Conversation(None, voice, HELLO, None, play=play), voice
+
+
+def test_prepara_solo_el_siguiente_mientras_suena_el_anterior():
+    order, rendered = [], {name: Event() for name in "abc"}
+
+    def render(text, rng, cancel):
+        order.append("sintetiza " + text)
+        rendered[text[0]].set()
+        return voiced(text)
+
+    def play(samples, hz, cancel, ready):
+        count = sum(o.startswith("suena") for o in order)
+        order.append(f"suena {'abc'[count]}")
+        assert not (count < 2 and rendered["abc"[count + 1]].is_set())  # Nada se adelanta a la primera voz.
+        ready()
+        if count < 2:
+            assert rendered["abc"[count + 1]].wait(3)  # Se prepara antes de que termine este tramo.
+        assert count or not rendered["c"].is_set()  # Como mucho uno por adelantado.
+
+    app, voice = reader(play, render)
+    begun, joins = app._speak(("a.", "b,", "c."), Event(), lambda *a: None)
+    assert order[:2] == ["sintetiza a.", "suena a"] and len(joins) == 2
+    assert [c.args[0] for c in voice.render.call_args_list] == ["a.", "b,", "c."]
+
+
+def test_reduce_el_silencio_entre_tramos_y_lo_mide():
+    clock, played = SimpleNamespace(now=0.), []
+
+    def play(samples, hz, cancel, ready):
+        ready()
+        played.append(len(samples) / hz)
+        clock.now += len(samples) / hz
+
+    app, _ = reader(play)
+    with patch.object(lab, "monotonic", lambda: clock.now):
+        begun, joins = app._speak(("Uno.", "dos,", "tres."), Event(), lambda *a: None)
+    assert begun == pytest.approx(lab.LEAD)  # La primera voz, no la apertura de la salida.
+    assert [j.silence for j in joins] == pytest.approx([lab.SENTENCE + lab.LEAD, lab.CLAUSE + lab.LEAD])
+    # El final de la respuesta se conserva antes de volver a abrir el micrófono.
+    assert played == pytest.approx([lab.LEAD + .4 + lab.SENTENCE, lab.LEAD + .4 + lab.CLAUSE, lab.LEAD + .4 + .5])
+
+
+def test_un_fallo_del_segundo_tramo_se_explica_sin_repetir_ni_omitir():
+    def render(text, rng, cancel):
+        if text == "dos.":
+            raise ValueError("detalle interno")
+        return voiced(text)
+
+    play = Mock(side_effect=lambda samples, hz, cancel, ready: ready())
+    app, _ = reader(play, render)
+    with pytest.raises(CaptureError, match="está en la pantalla") as caught:
+        app._speak(("uno.", "dos.", "tres."), Event(), lambda *a: None)
+    assert play.call_count == 1 and "detalle" not in str(caught.value)
+
+
+@pytest.mark.parametrize("when", ["sonando", "sintetizando"])
+def test_esc_descarta_el_tramo_adelantado(when):
+    cancel, rendering = Event(), Event()
+
+    def render(text, rng, cancel):
+        if text == "dos.":
+            rendering.set()
+            assert cancel.wait(3)
+            if when == "sonando":
+                raise InterruptedError
+        return voiced(text)
+
+    def play(samples, hz, cancel, ready):
+        ready()
+        assert rendering.wait(3)
+        cancel.set()
+
+    play = Mock(side_effect=play)
+    app, voice = reader(play, render)
+    with pytest.raises(CaptureCancelled):
+        app._speak(("uno.", "dos.", "tres."), cancel, lambda *a: None)
+    assert play.call_count == 1 and voice.render.call_count == 2
+
+
+def test_el_recorte_no_toca_sonidos_suaves():
+    soft = np.full(HZ // 20, .003, "float32")  # Unos -50 dBFS, como una ese final.
+    y = np.concatenate([np.zeros(HZ // 2), soft, np.full(HZ // 2, .1), soft, np.zeros(HZ // 2)]).astype("float32")
+    cut, first, last = lab.recortar(y, HZ, .12, .2)
+    assert (first, last) == pytest.approx((.12, .72)) and len(cut) == round(.92 * HZ)
+    assert np.count_nonzero(cut) == np.count_nonzero(y)
+    full = np.ones(333, "float32")
+    assert lab.recortar(full, HZ, .12)[0] is full and lab.recortar(HELLO, HZ, .12)[0] is HELLO
+
+
+# F9 con la captura real
+
+@pytest.mark.parametrize("pressed", [0, 300])
+@pytest.mark.parametrize("muted", [0, 20])
+def test_f9_conserva_el_fondo_para_una_pregunta_inmediata(pressed, muted):
+    ask_now, rng = Event(), np.random.default_rng(3)
+    noise = lambda n: rng.normal(0, .001, (n, 320)).astype("float32")
+
+    def feed(blocks):
+        def source(cancel, consume, **options):
+            for i, block in enumerate(blocks):
+                if i == pressed:
+                    ask_now.set()
+                if consume(block, i / 50, HZ):
+                    return
+        return source
+
+    app = lab.Conversation(None, None, None, None)
+    app.source = feed(np.concatenate([np.zeros((muted, 320), "float32"), noise(400)]))
+    first = lab.dialogo.take(Event(), Mock(), source=app._until(ask_now))
+    assert first.audio is None and -65 <= first.threshold < -40
+    tone = .1 * np.sin(np.arange(320 * 60) * 2 * np.pi * 440 / HZ).astype("float32").reshape(-1, 320)
+    for start in (5, 22, None):  # 100 ms, 440 ms y silencio.
+        blocks = noise(400)
+        if start is not None:
+            blocks[start:start + 60] += tone
+        heard = lab.dialogo.take(Event(), Mock(), source=feed(blocks), threshold=first.threshold, phrase=lab.PHRASE)
+        assert (heard.audio is not None) == (start is not None)
+        if start is not None:
+            assert heard.activity.start == pytest.approx(start / 50, abs=.05)
+
+
+def test_el_hilo_se_conserva_y_se_borra_al_cerrar():
+    talk = Talk("Alfred", "¿Por qué oscila un control PID?", "Alfred", "¿Y cómo lo corrijo?",
+                replies=[Reply("Porque la ganancia es alta."), Reply("Bájala.")])
+    talk.run()
+    said = [text for role, text in talk.model.context if role != "app"]
+    assert said[-3:] == [
+        "¿Por qué oscila un control PID?", "Porque la ganancia es alta.", "¿Y cómo lo corrijo?"]
+    talk.session.close()
+    assert talk.session.converse("¿Y ahora?", Event(), talk.emit) == lab.CANCELLED
+    assert len(talk.model.requests) == 2 and not lab.SesionHablada(FakeModel()).assistant.agent.turns
+
+
+def test_la_escucha_lee_los_textos_fijos_con_dos_ritmos():
+    import escucha16b
+    voice, said = Mock(hz=HZ), []
+    voice.render.side_effect = lambda text, rng, cancel, speed=1.05: voiced(text)
+    play = Mock(side_effect=lambda samples, hz, cancel, ready: ready())
+    escucha16b.run(voice, play=play, wait=Mock(), say=said.append)
+    assert play.call_count == 1 + 2 + 3 + 1 + 1 and said[0] == "Sin cambios de tramo"
+    assert [c.kwargs.get("speed") for c in voice.render.call_args_list][-2:] == [None, escucha16b.FASTER]
+    escucha16b.run(voice, play=play, wait=Mock(side_effect=KeyboardInterrupt), say=said.append)
+    assert play.call_count == 8
 
 
 def test_la_carga_no_lee_la_clave_ni_abre_dispositivos():

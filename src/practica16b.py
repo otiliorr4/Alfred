@@ -256,7 +256,8 @@ class Practica16B:
         elif key == "exchange":
             self.history.append(value)
             if value.total is not None:
-                self.append("Tiempos", f"Respuesta en {value.total:.1f} s")
+                self.append("Tiempos", f"Respuesta en {value.total:.1f} s"
+                            + (f" · solo en pantalla por {value.screen}" if value.screen else ""))
 
     def poll(self):
         if self.closed:

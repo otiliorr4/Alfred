@@ -18,6 +18,27 @@ def nivel(samples):
     return np.ascontiguousarray(samples * min(.90 / peak, .090 / rms), dtype=np.float32)
 
 
+def recortar(samples, hz, antes, despues=None):
+    """Reduce el silencio exterior sin tocar la voz. Devuelve el audio y en qué segundos suena.
+
+    Solo quita tramas de 10 ms por debajo de -60 dBFS, unos 40 dB menos que la voz. Una
+    consonante suave o una respiración quedan por encima. Con despues=None conserva el final.
+    """
+    size = max(1, hz // 100)
+    frames = samples[:len(samples) // size * size].reshape(-1, size)
+    loud = np.flatnonzero(np.mean(frames ** 2, axis=1) > 1e-6)
+    if not len(loud):
+        return samples, 0., len(samples) / hz
+    first, last = int(loud[0]) * size, min(len(samples), int(loud[-1] + 1) * size)
+    if last >= len(frames) * size:
+        last = len(samples)  # El resto sin analizar también es voz.
+    begin = max(0, first - round(antes * hz))
+    end = len(samples) if despues is None else min(len(samples), last + round(despues * hz))
+    if begin or end < len(samples):
+        samples = samples[begin:end]
+    return samples, (first - begin) / hz, (last - begin) / hz
+
+
 def convertir(samples, original, destino):
     if original == destino:
         return samples

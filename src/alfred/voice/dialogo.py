@@ -233,7 +233,8 @@ def take(cancel, emit, *, threshold=None, source=listen, soft=False, speech=None
     if segment is None:
         reason = ("frase incompleta" if gate.active or gate.long_count else
                   "solo sonidos breves" if brief else "sin actividad")
-        return Heard(None, reason=reason, gate_info=_gate_info(gate), advice=_advice(gate, brief))
+        # El fondo ya medido sirve para la pregunta si F9 terminó la espera del nombre (16B).
+        return Heard(None, threshold=gate.threshold, reason=reason, gate_info=_gate_info(gate), advice=_advice(gate, brief))
     audio = _resample(segment.audio, rate)
     check(cancel)
     return Heard(audio, segment.last_active, gate.threshold,
