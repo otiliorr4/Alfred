@@ -4,16 +4,23 @@ Llamas a Alfred, le preguntas lo que quieras y Serena lee la respuesta. La voz s
 
 ## Escucha rápida
 
-Antes de conversar puedes oír solo la voz. Son cinco lecturas de textos fijos, unos dos minutos, sin micrófono, OpenAI ni coste.
+Antes de conversar puedes oír solo la voz con textos fijos, sin micrófono, OpenAI ni coste. Para comprobar solo las ganancias del PID, en menos de un minuto:
+
+```powershell
+.\.venv\Scripts\python.exe src\escucha16b.py pid
+```
+
+Oirás tres frases con «Kp», «Ki» y «Kd», con «Ki» en medio y «Kd» al final. Comprueba que oyes las tres, distintas y en el orden que muestra la pantalla.
+
+La escucha completa dura unos dos minutos:
 
 ```powershell
 .\.venv\Scripts\python.exe src\escucha16b.py
 ```
 
-1. Oirás una respuesta de un tramo, otra de dos y otra de tres. Fíjate en si alguna pausa parece el final de la respuesta y en si se pierde alguna palabra.
-2. Después oirás el mismo texto con dos ritmos. Di cuál prefieres y si entendiste las cifras.
-
-El ritmo habitual no cambia hasta que elijas.
+1. Las tres frases de las ganancias.
+2. Una respuesta de un tramo, otra de dos y otra de tres. Fíjate en si alguna pausa parece el final de la respuesta y en si se pierde alguna palabra.
+3. El mismo texto con tres ritmos: A, el anterior de 1.05, el actual de 1.10 y B, de 1.12. Di si el actual te resulta cómodo y si entendiste las cifras.
 
 ## Validación física
 
@@ -68,13 +75,13 @@ Los tiempos están en segundos.
 | silencio entre tramos | Estimación entre la última voz de un tramo y la primera del siguiente. No incluye el retardo de las bocinas |
 | preparación | Lo que tardó en estar listo el siguiente tramo mientras sonaba el anterior |
 
-«Sin saludo» cuenta lo que se oyó y no activó la pregunta. La primera línea separa las respuestas leídas completas de las que solo quedaron en pantalla, con el motivo agregado.
+«Sin saludo» cuenta lo que se oyó y no activó la pregunta. La primera línea separa las respuestas reproducidas por voz de las que solo dejaron el aviso de pantalla, con el motivo agregado. «Reproducidas por voz» indica que la lectura terminó, no que se entendiera cada palabra.
 
 ## Qué se lee en voz alta
 
 La pantalla muestra siempre la respuesta original. Serena lee una copia adaptada, completa o nada.
 
-- **Se adapta** solo lo que tiene una lectura clara: negritas, comillas, grados, porcentajes, unidades comunes tras una cifra, intervalos con unidad, el signo menos y los decimales. «-5 °C» se lee «menos 5 grados Celsius». Sin este cambio Serena omitía el signo y confundía cifras como «0.25».
+- **Se adapta** solo lo que tiene una lectura clara: las ganancias Kp, Ki y Kd, que se deletrean «ka pe», «ka i» y «ka de», negritas, comillas, grados, porcentajes, unidades comunes tras una cifra, intervalos con unidad, el signo menos y los decimales. «-5 °C» se lee «menos 5 grados Celsius». Sin este cambio Serena omitía el signo y confundía cifras como «0.25». Tras «ka i» se añade una pausa breve antes de «y», porque las dos «i» seguidas se fundían en una. Otras siglas no se deletrean.
 - **Queda en pantalla** si supera 320 caracteres (*longitud*) o no cabe en tres tramos (*límite de tramos*), si tiene enlaces o código, si menciona claves o números largos (*contenido protegido*), si una cifra admite dos lecturas, como «1.500» (*cifra ambigua*), o si trae otros símbolos (*formato*).
 - Una frase larga se divide en una coma o ante palabras como «porque». Nunca se lee solo una parte y no se pide otra versión a la IA.
 - Mientras suena un tramo se prepara solo el siguiente. Si falla, se avisa de que la respuesta completa está en pantalla.
@@ -107,7 +114,14 @@ La causa eran dos esperas sumadas. El siguiente tramo no empezaba a prepararse h
 
 En ocho comparaciones con siete textos, la primera voz salió antes en seis. En uno tardó 0.14 s más, dentro de la variación del equipo, y en otro pasó de 1.38 a 2.57 s. Ese texto empieza con una frase de 30 caracteres, que ahora se une a la siguiente para que no quede un hueco tras ella.
 
-Small transcribió igual, salvo comas, tres lecturas con y sin recorte, incluidas cifras, unidades y una negación. Falta la valoración al escuchar.
+Small transcribió igual, salvo comas, tres lecturas con y sin recorte, incluidas cifras, unidades y una negación.
+
+### Segunda prueba física y ajustes
+
+Con micrófono USB y OpenAI, las tres respuestas se reprodujeron por voz, con 0.44 s de silencio en los dos cambios de tramo. En los textos fijos las pausas sonaron naturales. Entre los ritmos de 1.05 y 1.12, Otilio prefirió uno algo más lento que 1.12. Al enumerar las ganancias del PID oyó «Ki» como una sílaba y le pareció que faltaba «Kd».
+
+- **Ritmo.** La 16B usa ahora 1.10 en el saludo y en las respuestas. Las demás prácticas conservan 1.05. Con los mismos textos, el silencio entre tramos se mantuvo en 0.46 s con 1.05, 1.10 y 1.12.
+- **Ganancias.** Al transcribir con Small la voz sintética de «Kp, Ki y Kd», salió «kp y kd»: se perdía «Ki», no «Kd». Es una pista, porque Small añade sus propios errores. Con el deletreo, Small escribe variantes como «capeca y cade», así que la claridad se decide al escuchar.
 
 ## Límites conocidos
 
