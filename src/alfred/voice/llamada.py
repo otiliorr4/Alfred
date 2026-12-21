@@ -60,13 +60,16 @@ def classify(text):
     return Decision.OTHER
 
 
-def identify(engine, audio, cancel):
-    """Las prácticas 14 y 15 comparten la misma regla sin pistas del guion."""
+def identify(engine, audio, cancel, *, on_miss=None):
+    """Regla común sin pistas. Solo la 16A permite inspeccionar localmente un fallo."""
     try:
         result = recognize(engine, audio, cancel, require_all=True)
     except NoTranscript:
         return Decision.UNCLEAR
-    return classify(result.text)
+    decision = classify(result.text)
+    if on_miss is not None and decision is not Decision.CALL and not cancel.is_set():
+        on_miss(result.text)
+    return decision
 
 
 def measure(engine, cancel, emit, record=capture_auto):

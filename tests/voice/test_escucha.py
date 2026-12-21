@@ -28,6 +28,7 @@ def test_pausa_breve_no_separa_mencion_y_no_repite():
     assert len(rows) == 1 and not gate.active
     assert rows[0].start == rows[0].onset == 2
     assert rows[0].last_active == 3.88
+    assert rows[0].duration == 1.90  # Incluye la pausa interna, no los márgenes.
     assert len(rows[0].audio) == (10+25+45+25+15)*320
 
 
@@ -195,3 +196,107 @@ def test_una_entrada_hasta_el_tope_aunque_el_reloj_no_avance():
     assert output == [44100] * 3000
     sd.InputStream.assert_called_once()
     stream.close.assert_called_once()
+
+
+def test_modo_breve_cierra_al_terminar_la_frase():
+    sd = fake_device()
+    stream = sd.InputStream.return_value
+    def start():
+        sd.InputStream.call_args.kwargs["callback"](np.ones((882, 1)), 882, None, False)
+    stream.start.side_effect = start
+    with patch.dict(sys.modules, {"sounddevice": sd}):
+        assert lab.listen(Event(), Mock(return_value=True), single=True) == .02
+    stream.close.assert_called_once_with(ignore_errors=False)
+
+
+def test_modo_breve_limita_a_ocho_segundos():
+    sd = fake_device()
+    stream = sd.InputStream.return_value
+    now = Mock(return_value=0)
+
+    def start():
+        sd.InputStream.call_args.kwargs["callback"](np.ones((882, 1)), 882, None, False)
+
+    def consume(*args):
+        now.return_value = 8
+        with pytest.raises(sd.CallbackAbort):
+            start()
+
+    stream.start.side_effect = start
+    with patch.dict(sys.modules, {"sounddevice": sd}), patch.object(lab, "monotonic", now):
+        with pytest.raises(CaptureError, match="incompleta"):
+            lab.listen(Event(), consume, single=True)
+    stream.close.assert_called_once()
+
+
+def test_nombre_de_entrada_no_abre_el_microfono_ni_falla():
+    device = fake_device()
+    device.query_devices.return_value = {"name": "Micrófono  (USB)"}
+    with patch.dict(sys.modules, sounddevice=device):
+        assert lab.input_name() == "Micrófono (USB)"
+        device.query_devices.side_effect = RuntimeError("sin entrada")
+        assert lab.input_name() == ""
+    device.InputStream.assert_not_called()
+
+
+def test_el_analisis_de_la_calibracion_es_optativo():
+    levels = [0]*5 + [1]*20 + [0]*80
+    assert split(levels)[0] == []  # Práctica 15, sin cambios.
+    gate = lab.Segmenter(early=True)
+    rows = [e for i, b in enumerate(blocks(levels)) if (e := gate.feed(b, i/50)) is not None]
+    assert [(e.start, e.onset, e.duration) for e in rows] == [(.1, .1, .4)]
+    assert gate.frames == 105 and not gate.pending
+
+
+def tones(levels, rate=16000):
+    """Tramas con la suma de tonos (hercios, dBFS eficaces)."""
+    t = np.arange(rate // 50) / rate
+    for parts in levels:
+        yield sum(np.sqrt(2) * 10**(db/20) * np.sin(2*np.pi*hz*t) for hz, db in parts).astype("float32")
+
+
+def run(levels, **options):
+    gate = lab.Segmenter(**options)
+    rows = [e for i, b in enumerate(tones(levels)) if (e := gate.feed(b, i/50)) is not None]
+    return [(e.start, e.duration) for e in rows], gate
+
+
+@pytest.mark.parametrize("rate", [16000, 44100, 48000])
+def test_nivel_en_la_banda_de_voz(rate):
+    def level(*parts):
+        return lab.band_db(next(tones([parts], rate)))
+    assert level((400, -30)) == pytest.approx(-30, abs=.1)
+    assert level((400, -30), (50, -20)) == pytest.approx(-30, abs=.5)
+    assert level((50, -30)) < -60 and lab.band_db(np.zeros(rate // 50)) == -120
+
+
+def test_retumbo_grave_no_abre_ni_impide_cerrar():
+    rumble, noise, voice = (50, -45), (400, -64), (400, -34)
+    irregular = [[(50, -45 + 8*(i % 40 < 20)), noise] for i in range(60)]
+    rows, gate = run(irregular + [[rumble, noise, voice]]*25 + irregular, early=True)
+    assert rows == [(1.2, .5)] and not gate.active
+    assert run(irregular*3, early=True)[0] == []
+
+
+@pytest.mark.parametrize(("rise", "closes"), [(9, True), (18, False)])
+def test_cierra_aunque_el_ruido_suba_despues_de_medirlo(rise, closes):
+    quiet, loud, voice = [(400, -66)], [(400, -66 + rise)], [(400, -34 if closes else -40)]
+    rows, gate = run([quiet]*60 + [voice]*25 + [loud]*60, early=True)
+    assert (rows == [(1.2, .5)]) == closes and gate.active != closes
+    # La práctica 15 conserva su regla de cierre.
+    assert run([quiet]*60 + [voice]*25 + [loud]*60)[0] == []
+
+
+def test_un_clic_fuerte_no_recorta_la_voz_que_sigue():
+    quiet, click, voice = [(400, -66)], [(400, -8)], [(400, -36)]
+    for before in (4, 8):  # También justo al abrir.
+        rows, _ = run([quiet]*60 + [voice]*before + [click]*2 + [voice]*60 + [quiet]*60, early=True)
+        assert rows == [(1.2, (before + 62) / 50)]
+    # Un golpe anterior más largo tampoco fija el nivel de la frase siguiente.
+    rows, _ = run([quiet]*60 + [click]*8 + [quiet]*60 + [voice]*60 + [quiet]*60, early=True)
+    assert rows == [(1.2, .16), (2.56, 1.2)]
+
+
+def test_la_practica_15_mide_toda_la_senal():
+    hum = [[(50, -30)]]
+    assert run(hum)[1].level == pytest.approx(-30, abs=.1) and run(hum, early=True)[1].level < -60
