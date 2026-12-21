@@ -43,6 +43,8 @@ La [práctica 15](docs/PRACTICA15.md) mide cuatro llamadas en un minuto, incluid
 
 La [práctica 16A](docs/PRACTICA16A.md) permite llamar a Alfred, escuchar a Serena y pedir la hora o fecha del equipo. Ejecuta `python src/practica16a.py` con ambos modelos instalados. Cada F8 autoriza hasta dos escuchas breves. Espera «Pregunta ahora» tras el saludo. No requiere API.
 
+La [práctica 16B](docs/PRACTICA16B.md) añade preguntas libres por voz al núcleo de Alfred. Ejecuta `python src/practica16b.py`. Envía a OpenAI el texto de cada pregunta tras tu permiso y puede generar costes.
+
 En la 16A, F8 repite el paso que falló. Si quieres investigar «otro texto», marca **Mostrar lo que oyó Small si falla** antes de iniciar. El fragmento se muestra solo en la ventana durante 15 segundos y no se copia al resumen. El resumen mide cuándo empezó y cuánto duró la actividad rechazada. Para pedir la fecha se admiten «La fecha» y «¿Qué día era hoy?». Si aparece «sin actividad», prueba **Voz suave** antes de F8. El resumen indica qué criterio detectó sonido en cada toma.
 
 ## Inicio de la consola en Windows
