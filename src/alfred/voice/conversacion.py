@@ -240,7 +240,7 @@ class Conversation:
         """Sintetiza un tramo y ajusta su silencio exterior. El último conserva su final."""
         started = monotonic()
         try:
-            samples = render(self.voice, part, cancel) if isinstance(part, str) else part
+            samples = self._synth(part, cancel) if isinstance(part, str) else part
         except (InterruptedError, CaptureCancelled):
             raise CaptureCancelled from None
         except Exception:
@@ -248,6 +248,9 @@ class Conversation:
         after = None if final else SENTENCE if part[-1] in ".!?" else CLAUSE
         samples, first, last = recortar(samples, self.voice.hz, LEAD, after)
         return Part(samples, first, last, monotonic() - started)
+
+    def _synth(self, part, cancel):
+        return render(self.voice, part, cancel)
 
     def _speak(self, parts, cancel, emit):
         """Lee en orden. Mientras suena un tramo prepara solo el siguiente.

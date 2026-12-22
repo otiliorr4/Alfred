@@ -36,7 +36,7 @@ class Chat(Talk):
         old = self.app
         self.app = lab.Continua(old.small, old.voice, HELLO, self.session, record=self.record, play=self.play,
                                 source=old.source)
-        self.app.follow = follow
+        self.app.follow, self.app.warm = follow, ()  # La preparación en segundo plano tiene su prueba.
 
     def listens(self):
         """Qué escucha se abrió en cada llamada a record."""
@@ -398,14 +398,17 @@ CODED = ("Para medir el ángulo del eje te recomiendo un sensor magnético y una
 
 
 def test_la_17_deletrea_las_referencias_solo_en_la_voz():
-    chat = Chat("Alfred", "¿Qué encoder uso?", "¿Y el otro modelo?", replies=[Reply(CODED), Reply("El AB-05V va a 5 V.")])
+    chat = Chat("Alfred", "¿Qué encoder uso?", "¿Y el otro modelo?",
+                replies=[Reply(CODED), Reply("El encoder AB-05V funciona a 5 V.")])
     chat.run()
-    assert chat.got("answer") == [CODED, "El AB-05V va a 5 V."]  # La pantalla conserva el original.
+    assert chat.got("answer") == [CODED, "El encoder AB-05V funciona a 5 V."]  # La pantalla conserva el original.
     assert [c for r, c in chat.model.context if r == "assistant"] == [CODED]  # Lo que vio la segunda petición.
-    *first, last = chat.spoken
-    assert len(first) == 3 and sum("e, seis, be, dos guion ce uve doble zeta, seis, ce" in p for p in first) == 1
-    assert "eme pe u guion seis cero cinco cero" in first[-1] and "MPU" not in "".join(first)
-    assert last == "El a be guion cero cinco, uve va a 5 voltios."
+    said = chat.spoken
+    assert not any(lab.MARK in text or any(ch.isdigit() for ch in text) and "voltios" not in text for text in said)
+    tail = said[-4:]  # Se sintetizan a la vez, en cualquier orden.
+    # «be», «guion», «cero» y «cinco» ya sonaron en la primera respuesta: cada nombre se sintetiza una vez.
+    assert sorted(tail) == ["El encoder,", "a", "funciona a 5 voltios.", "uve"]
+    assert said.count("seis") == 1 and said.count("ce") == 1
     assert len(chat.model.requests) == 2 and "grafía exacta" in chat.model.requests[0].instructions
 
 
@@ -415,12 +418,16 @@ def test_la_16b_lee_las_referencias_como_antes():
     assert talk.spoken == ["El modelo es AS5600."] and lab.Continua.codes and not lab.Conversation.codes
 
 
-def test_una_referencia_privada_queda_en_pantalla_y_corta_el_seguimiento():
-    chat = Chat("Alfred", FIRST, SECOND, replies=[Reply("El número de serie es AB12CD34.")])
+@pytest.mark.parametrize("answer", ["El número de serie es ab12cd34.", "Tu código de verificación es 123 456.",
+                                    "La licencia es AbC1dE2."])
+def test_un_dato_privado_queda_en_pantalla_y_corta_el_seguimiento(answer):
+    chat = Chat("Alfred", FIRST, SECOND, replies=[Reply(answer)])
     chat.run()
     assert chat.spoken == [lab.conversacion.ON_SCREEN] and len(chat.model.requests) == 1
     assert chat.got("exchange")[0].screen == "contenido protegido"
-    assert chat.got("block")[0].end == "respuesta en pantalla"
+    assert chat.got("block")[0].end == "respuesta en pantalla" and "seguimiento" not in chat.listens()
+    text = lab.summary(chat.got("exchange") + chat.got("block"), chat.app.rejected, chat.session.assistant.totals)
+    assert not any(t in text.casefold() for t in ("ab12", "123", "abc1", "serie", "licencia"))
 
 
 def test_esc_durante_una_respuesta_deletreada_no_lee_el_resto():
@@ -433,3 +440,98 @@ def test_esc_durante_una_respuesta_deletreada_no_lee_el_resto():
 
     chat.play.side_effect = play
     assert chat.run() == "cancelada" and chat.play.call_count == 2 and chat.record.call_count == 2
+
+
+# Silencios de una referencia, con voz simulada de duración conocida
+
+def spelled(part, **times):
+    hz = 1000
+    voice = Mock(hz=hz)
+    # Cada nombre suena 0.1 s y cada frase 0.5 s, rodeados del silencio que añade Serena.
+    voice.render.side_effect = lambda text, rng, cancel: np.concatenate(
+        [np.zeros(200), np.full(500 if " " in text or len(text) > 9 else 100, .1), np.zeros(300)]).astype("float32")
+    app = lab.Continua(None, voice, HELLO, None)
+    samples = app._synth(part, Event())
+    loud = np.concatenate([[0], (np.abs(samples) > .01).astype(int), [0]])
+    starts, ends = np.flatnonzero(np.diff(loud) == 1), np.flatnonzero(np.diff(loud) == -1)
+    return samples, [round((b - a) / hz, 3) for a, b in zip(ends[:-1], starts[1:])], voice
+
+
+def test_la_referencia_lleva_pausas_fijas_y_otra_antes_de_seguir():
+    M = lab.MARK
+    samples, gaps, voice = spelled(f"El encoder {M}AB-05V{M} funciona a 5 voltios.")
+    L, D, G, B, A = lab.LETTER_GAP, lab.DIGIT_GAP, lab.GROUP_GAP, lab.BEFORE, lab.AFTER
+    assert gaps == [B, L, G, G, D, G, A]  # encoder · a · be · guion · cero · cinco · uve · funciona
+    assert sorted(c.args[0] for c in voice.render.call_args_list) == sorted([
+        "El encoder,", "a", "be", "guion", "cero", "cinco", "uve", "funciona a 5 voltios."])
+    assert samples[:200].max() == 0 and len(samples) - np.flatnonzero(samples)[-1] - 1 == 300  # Extremos intactos.
+
+
+def test_al_final_no_añade_espera_y_entre_dos_referencias_usa_la_de_cierre():
+    M = lab.MARK
+    samples, gaps, _ = spelled(f"Compara {M}F8{M}, {M}M3{M}.")
+    assert gaps == [lab.BEFORE, lab.GROUP_GAP, lab.AFTER, lab.GROUP_GAP]
+    assert np.flatnonzero(samples)[-1] == len(samples) - 1  # Termina con la última letra, sin silencio añadido.
+
+
+def test_la_puntuacion_tras_la_referencia_se_sustituye_por_la_pausa():
+    _, gaps, voice = spelled(f"El {lab.MARK}M3{lab.MARK}: un tornillo.")
+    assert "un tornillo." in [c.args[0] for c in voice.render.call_args_list] and gaps[-1] == lab.AFTER
+
+
+def test_mientras_la_ia_piensa_prepara_las_cifras_y_para_al_responder():
+    answered, shown, seen = Event(), Event(), []
+
+    def slow():
+        assert answered.wait(5)
+        return Reply("El modelo es AB-05V.")
+
+    chat = Chat("Alfred", FIRST, replies=[slow])
+    chat.app.warm = lab.WARM
+    chat.on = lambda key, value: key == "answer" and shown.set()
+
+    def render(text, rng, cancel):
+        seen.append(text)
+        if text == "tres":  # La respuesta llega durante el segundo grupo de tres.
+            answered.set()
+            assert shown.wait(5)
+        return np.ones(320, "float32")
+
+    chat.app.voice.render.side_effect = render
+    chat.run()
+    # Dos grupos de tres: el segundo estaba en curso al llegar la respuesta y no empieza un tercero.
+    assert {"cero", "uno", "dos", "tres"} <= set(seen) and not {"seis", "siete", "ocho", "nueve"} & set(seen)
+    assert seen.count("cero") == 1 and {"El modelo es,", "a", "be", "guion", "uve"} <= set(seen)
+
+
+def test_cancelar_mientras_piensa_detiene_la_preparacion():
+    thinking, release, seen = Event(), Event(), []
+
+    def slow():
+        thinking.set()
+        release.wait(5)
+        return Reply("Tardía.")
+
+    chat, result = Chat("Alfred", FIRST, replies=[slow]), []
+    chat.app.warm = lab.WARM
+
+    def render(text, rng, cancel):
+        seen.append(text)
+        if text == "uno":
+            chat.cancel.set()
+            chat.session.cancel()
+        if cancel.is_set():
+            raise InterruptedError
+        return np.ones(320, "float32")
+
+    chat.app.voice.render.side_effect = render
+    worker = Thread(target=lambda: result.append(chat.run()))
+    worker.start()
+    worker.join(5)
+    release.set()
+    assert result == ["cancelada"] and set(seen) <= set(lab.WARM[:lab.PARALLEL])  # No empieza otro grupo.
+
+
+def test_un_tramo_sin_referencias_se_sintetiza_como_en_la_16b():
+    _, _, voice = spelled("Baja la ganancia, por favor.")
+    assert [c.args[0] for c in voice.render.call_args_list] == ["Baja la ganancia, por favor."]
