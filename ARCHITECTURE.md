@@ -111,6 +111,8 @@ La [práctica 18A](docs/PRACTICA18A.md) usa `src/practica18a.py` y `voice/cortes
 
 La [práctica 18A.2](docs/PRACTICA18A2.md) usa `src/practica18a2.py`, que hereda la ventana de la 18A, y `voice/eco.py`. `eco.measure` entrega a `interrupcion._stream` la frase con silencio alrededor y recoge el micrófono en un búfer de RAM que se borra al salir. `fit` produce un `Model` con la respuesta de la sala, el retardo y el ritmo. `evaluate` lo aplica sin cambiarlo y separa el tramo que estima el desfase del que se puntúa. Solo `Model` y las métricas pasan de una toma a otra. Silero es opcional.
 
+La [práctica 18A.3](docs/PRACTICA18A3.md) usa `src/practica18a3.py`, que hereda la ventana de la 18A.2, y `voice/intervencion.py`. `eco.capture` graba la toma y borra el audio al salir. `intervencion.Clock` cuenta tramas y avisa a la pantalla, y `Marks` guarda cuándo se pintó cada señal. `analyse` resta el eco con el modelo congelado y llama a `decide` una vez por entrada, solo con señal y parámetros. El nivel es el de la 13 y la combinación con Silero, `filtro_voz.first`, la de la 13B. El escenario y las señales solo llegan a `outcome`, con las decisiones ya tomadas.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
