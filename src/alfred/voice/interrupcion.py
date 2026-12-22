@@ -53,6 +53,11 @@ class Detector:
         echo = self.maximum if self.reference is None else self.reference
         return max(-65., self.background + 10, echo + 3)
 
+    @property
+    def phase(self):
+        """Lo que se anuncia a la pantalla. No interviene en la decisión."""
+        return "cue" if self.frames >= CUE else "playing" if self.frames else "background"
+
     def frame(self, db):
         if not np.isfinite(db):
             raise ValueError("Nivel inválido.")
@@ -187,7 +192,7 @@ def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=No
                 raise InterruptedError
             if monotonic() >= deadline:
                 raise TimeoutError
-            phase = "cue" if gate.frames >= CUE else "playing" if gate.frames else "background"
+            phase = gate.phase
             if phase != last:
                 notify(phase)
                 last = phase

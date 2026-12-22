@@ -3,6 +3,7 @@
 La toma 1 ajusta un modelo y las otras dos lo evalúan sin cambiarlo. El audio del micrófono se borra al terminar
 cada toma. Entre tomas solo quedan el modelo y las métricas.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import numpy as np
@@ -35,6 +36,10 @@ ARRIVAL = .3  # El sonido directo es lo primero que llega a esta parte del pico.
 DRIFTS = np.arange(-300., 301., 20.)  # Partes por millón.
 SIMILAR, RIVAL = .5, .9  # Parecido mínimo y cuánto puede acercarse otro retardo.
 NEAR = round(.002 * RATE)  # A menos de 2 ms es el mismo retardo.
+
+
+class Saturated(TrialError):
+    """El micrófono llegó a su límite y la toma no vale."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -179,7 +184,14 @@ def _delay(mic, played):
 
 def fit(mic, played):
     """Ajusta el modelo con la toma 1. Las señales van a 16 kHz."""
-    mic, played = _high(mic), _high(played)
+    mic = _high(mic)
+    try:
+        return _fit(mic, _high(played))
+    finally:
+        mic.fill(0)
+
+
+def _fit(mic, played):
     first, last = _spoken(played)
     background, delay = _background(mic), _delay(mic, played)
     begin = first + (delay or 0) + LEAD
@@ -217,7 +229,9 @@ def fit(mic, played):
             drift += float((DRIFTS[1] - DRIFTS[0]) * (a - c) / (2 * (a - 2 * b + c)))
     model = Model(solve([drift])[0][:, 0], delay, drift)
     residual = mic - predict(model, played)[:len(mic)]
-    return Calibration(model, background, original, original - _level(residual[begin:end]))
+    fitted = original - _level(residual[begin:end])
+    residual.fill(0)
+    return Calibration(model, background, original, fitted)
 
 
 def predict(model, played):
@@ -225,12 +239,17 @@ def predict(model, played):
     return _filter(_at(_dense(played), _source(played, model.drift) - model.delay), model.taps)
 
 
+def span(played, model, size):
+    """Muestras del micrófono donde empieza a alinearse, empieza a puntuarse y termina la frase."""
+    first, last = _spoken(played)
+    begin = first + model.delay + LEAD
+    return begin, begin + PREFIX + GUARD, min(size, last + model.delay + LEAD)
+
+
 def evaluate(mic, played, model, vad=None):
     """Aplica el modelo congelado. El tramo inicial estima el desfase y el resto se puntúa."""
     mic, played = _high(mic), _high(played)
-    first, last = _spoken(played)
-    begin = first + model.delay + LEAD
-    start, end = begin + PREFIX + GUARD, min(len(mic), last + model.delay + LEAD)
+    begin, start, end = span(played, model, len(mic))
     dense = _dense(predict(model, played))
     where = np.arange(start, end)
     heard = mic[start:end]
@@ -246,25 +265,31 @@ def evaluate(mic, played, model, vad=None):
                 None if aligned is None else _voices(vad, heard, aligned))
 
 
+def scores(vad, x):
+    """Puntuación de voz de cada ventana completa de 32 ms. None si Silero falta o falla."""
+    size = filtro_voz.WINDOW
+    count = len(x) // size
+    padded = np.zeros((count + 1) * size, dtype=np.float32)  # Una ventana extra, como en la 13B.
+    try:
+        padded[:count * size] = x[:count * size]
+        result = np.array(vad(padded)).reshape(-1)[:count]
+    except Exception:
+        return None
+    finally:
+        padded.fill(0)  # También si Silero falla.
+    return result if len(result) == count and np.isfinite(result).all() else None
+
+
 def _voices(vad, *signals):
     """Indicador secundario. Si Silero falta o falla, la medición del eco sigue siendo válida."""
     if vad is None:
         return None
-    size, result = filtro_voz.WINDOW, []
-    try:
-        for x in signals:
-            count = len(x) // size
-            padded = np.zeros((count + 1) * size, dtype=np.float32)  # Una ventana extra, como en la 13B.
-            try:
-                padded[:count * size] = x[:count * size]
-                scores = np.array(vad(padded)).reshape(-1)[:count]
-            finally:
-                padded.fill(0)  # También si Silero falla.
-            if len(scores) != count or not np.isfinite(scores).all():
-                return None
-            result.append(float(np.mean(scores >= filtro_voz.MIN_SCORE)))
-    except Exception:
-        return None
+    result = []
+    for x in signals:
+        found = scores(vad, x)
+        if found is None:
+            return None
+        result.append(float(np.mean(found >= filtro_voz.MIN_SCORE)))
     return tuple(result)
 
 
@@ -281,13 +306,14 @@ class Voice:
         return PRE + len(self.clips[PLAYS[step]]) / self.hz + TAIL
 
 
-def prepare(cancel):
+def render(phrases, shortest, longest, cancel):
+    """Las frases con la voz de Serena, su frecuencia y Silero si está disponible."""
     model, clips = motor(), {}
-    for i, (name, text) in enumerate(PHRASES.items()):
+    for i, (name, text) in enumerate(phrases.items()):
         if cancel.is_set():
             raise InterruptedError
         samples = model.render(text, np.random.default_rng(1071 + i), cancel=cancel, speed=SPEED)
-        if not 5 * model.hz <= len(samples) <= 7 * model.hz:
+        if not shortest * model.hz <= len(samples) <= longest * model.hz:
             raise ValueError("Duración de la frase fuera de rango.")
         clips[name] = nivel(samples)
     try:
@@ -295,15 +321,20 @@ def prepare(cancel):
         vad = get_vad_model()
     except Exception:
         vad = None
-    return Voice(clips, model.hz, vad)
+    return clips, model.hz, vad
+
+
+def prepare(cancel):
+    return Voice(*render(PHRASES, 5, 7, cancel))
 
 
 def load(cancel):
     return prepare(cancel), cortes.scan(cancel)
 
 
-def measure(voice, step, chosen, model, cancel, notify):
-    """Una toma. La primera devuelve la calibración. Las otras necesitan su modelo y no lo cambian."""
+@contextmanager
+def capture(clip, hz, chosen, cancel, notify, gate=None):
+    """Una toma con el flujo ya cerrado: micrófono y salida a 16 kHz, y frecuencia usada. Al salir borra el audio."""
     if cancel.is_set():
         raise InterruptedError
     import sounddevice as sd
@@ -315,7 +346,7 @@ def measure(voice, step, chosen, model, cancel, notify):
     device = source, dest
     rate = live._rate(sd, source_info, dest_info, channels, device)
     size = rate // FPS
-    clip = convertir(voice.clips[PLAYS[step]], voice.hz, rate)
+    clip = convertir(clip, hz, rate)
     before = round(PRE * rate)
     blocks = -(-(before + len(clip) + round(TAIL * rate)) // size)
     played = np.zeros(blocks * size, dtype=np.float32)
@@ -323,20 +354,26 @@ def measure(voice, step, chosen, model, cancel, notify):
     mic, heard = np.zeros((blocks, size), dtype=np.float32), None
     try:
         # La trama n de la entrada y la n de la salida pertenecen a la misma llamada del flujo.
-        live._stream(sd, played, rate, channels, live.Detector(None), cancel, notify, mic, np.zeros(blocks, bool),
-                     complete=True, device=device)
+        live._stream(sd, played, rate, channels, gate or live.Detector(None), cancel, notify, mic,
+                     np.zeros(blocks, bool), complete=True, device=device)
         notify("analysis")
         if np.count_nonzero(np.abs(mic) >= .99) >= 3:
-            raise TrialError("El micrófono se saturó. Baja el volumen y empieza la serie otra vez.")
-        heard, sent = _resample(mic.ravel(), rate), _resample(played, rate)
-        result = fit(heard, sent) if step == 0 else evaluate(heard, sent, model, voice.vad)
+            raise Saturated("El micrófono se saturó. Baja el volumen y empieza la serie otra vez.")
+        heard = _resample(mic.ravel(), rate)
+        yield heard, _resample(played, rate), rate
         if cancel.is_set():
             raise InterruptedError
-        return result
     finally:
         mic.fill(0)
         if heard is not None and heard.flags.writeable:
             heard.fill(0)
+
+
+def measure(voice, step, chosen, model, cancel, notify):
+    """Una toma. La primera devuelve la calibración. Las otras necesitan su modelo y no lo cambian."""
+    with capture(voice.clips[PLAYS[step]], voice.hz, chosen, cancel, notify) as (heard, sent, _):
+        result = fit(heard, sent) if step == 0 else evaluate(heard, sent, model, voice.vad)
+    return result
 
 
 # Resultado

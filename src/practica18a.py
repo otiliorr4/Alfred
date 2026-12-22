@@ -46,6 +46,7 @@ class Practica18A:
     NOTE = "Cortes simulados: Serena siempre termina la frase."
     PRIVACY = "El micrófono se abre solo en cada toma. No se graba, no se transcribe y no sale de este equipo."
     STEPS, INTRO, DONE = STEPS, INTRO, "Diez de diez"
+    LIMIT = LIMIT
 
     def __init__(self, root, loader=cortes.load, scanner=cortes.scan, run=cortes.measure):
         self.root, self.loader, self.scanner, self.run = root, loader, scanner, run
@@ -121,6 +122,10 @@ class Practica18A:
 
     def summary(self):
         return cortes.summary(self.history, self.discarded)
+
+    def report(self):
+        """Lo que se lee en la ventana entre tomas."""
+        return self.summary() if self.reportable else self.INTRO
 
     @property
     def reportable(self):
@@ -222,7 +227,7 @@ class Practica18A:
             enable(box, not i and not busy and self.clip is not None, "readonly")
         self.detail.configure(state="normal")
         self.detail.delete("1.0", "end")
-        self.detail.insert("end", self.summary() if self.reportable else self.INTRO)
+        self.detail.insert("end", self.report())
         self.detail.configure(state="disabled")
 
     # Trabajo
@@ -230,7 +235,7 @@ class Practica18A:
     def submit(self, kind, message, action):
         self.kind, self.job = kind, Event()
         self.close_by = self.playing = None
-        self.deadline = monotonic() + (90 if kind == "load" else LIMIT)
+        self.deadline = monotonic() + (90 if kind == "load" else self.LIMIT)
         self.tasks.put((self.job, action))
         self.root.focus_set()  # Que ASDF no llegue a una lista ni a un botón.
         self.refresh(message)

@@ -33,6 +33,16 @@ def prepare(cancel):
         raise live.TrialError("No se pudo cargar el detector local de voz de faster-whisper.") from None
 
 
+def first(hits, speech):
+    """Primera trama de nivel cuyas dos últimas ventanas de Silero ya completas tienen voz."""
+    for frame in np.flatnonzero(hits) + 1:
+        # Tramas de nivel de 20 ms y ventanas de Silero de 32 ms.
+        n = frame * MODEL_RATE // (FPS * WINDOW)
+        if 2 <= n <= len(speech) and speech[n - 2] and speech[n - 1]:
+            return int(frame)
+    return None
+
+
 def compare(level, audio, rate, hits, cancel, *, vad):
     """La decisión solo consulta ventanas ya terminadas en el instante del corte."""
     if cancel.is_set():
@@ -54,14 +64,8 @@ def compare(level, audio, rate, hits, cancel, *, vad):
     if len(scores) != count or not np.isfinite(scores).all() or np.any((scores < 0) | (scores > 1)):
         raise live.TrialError("Silero devolvió niveles de voz inválidos.")
     speech = scores >= MIN_SCORE
-    cut = None
-    for frame in np.flatnonzero(hits) + 1:
-        # Tramas de nivel de 20 ms y ventanas de Silero de 32 ms.
-        n = frame * MODEL_RATE // (FPS * WINDOW)
-        if 2 <= n <= count and speech[n - 2] and speech[n - 1]:
-            cut = float(frame / FPS)
-            break
-    return Comparison(level, cut, float(speech.mean()))
+    frame = first(hits, speech)
+    return Comparison(level, None if frame is None else frame / FPS, float(speech.mean()))
 
 
 def measure(engine, reference, cancel, notify):
