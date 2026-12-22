@@ -48,14 +48,17 @@ _LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [name.replace("_", " ") for na
 CODE_LONG, CODE_GROUPS = 14, 4  # Más caracteres o grupos no se aprenden de oído.
 # Una etiqueta de dato privado seguida de su valor. «Conecta las resistencias en serie», «Esta serie tiene
 # tres capítulos» o «El usuario puede elegir» no declaran ninguno. No depende de que haya un modelo.
-_NUMBER = r"(?:n[uú]mero|n\.?\s?º)\s+de\s+(?:serie|cuenta|tarjeta|pasaporte|cliente|socio|pedido|tel[eé]fono)"
-_LABEL = (rf"{_NUMBER}"
+_ID_NUMBER = r"(?:n[uú]meros?|n\.?\s?º)\s+de\s+(?:serie|cuenta|tarjeta|pasaporte|cliente|socio|pedido|tel[eé]fono)"
+_LABEL = (rf"{_ID_NUMBER}"
           r"|serie(?=\s*[:=])|serial|s/n|licencia|clave\s+de\s+producto|c[oó]digo(?:\s+de\s+[^\W\d_]+)?|imei|mac"
           r"|matr[ií]cula|usuario|pasaporte|curp|rfc|dni|nif|nie|clabe|iban|folio|cuenta\s+bancaria")
-# Una etiqueta que solo nombra un identificador o un código para entrar o verificar. Su valor puede
-# ser solo letras, también en minúsculas: «El número de serie es abcdefgh.». «Licencia» o «usuario» no bastan.
-_SECRET = (rf"{_NUMBER}|serial|s/n|imei|iban|clabe|curp|c[oó]digo\s+de\s+(?:verificaci[oó]n|acceso|seguridad|activaci[oó]n|confirmaci[oó]n|desbloqueo"
+# Una etiqueta que solo nombra un identificador o un código para entrar o verificar. Declararla basta: una
+# palabra corriente y un código de letras no se distinguen, y lo que siga no lo aclara. «Puerto serial» no lo es.
+_SECRET = (rf"{_ID_NUMBER}|(?<!puerto )(?<!monitor )(?<!bus )(?<!interfaz )(?<!ón )serial|s/n|imei|iban|clabe|curp"
+           r"|c[oó]digos?\s+de\s+(?:verificaci[oó]n|acceso|seguridad|activaci[oó]n|confirmaci[oó]n|desbloqueo"
            r"|recuperaci[oó]n)|clave\s+de\s+producto")
+_DECLARED = (r"[^\w\s.,;:=!?]*(?:\s+(?!(?:y|e|o|u|ni|pero|porque|cuando|si|aunque)\b)[^\s.,;:=!?]+){0,8}?"
+             r"(?:\s*[:=]|\s+(?:es|son|era|ser[aá]|ser[ií]a|queda)\b)")
 # Unas palabras entre la etiqueta y el verbo: «El código de verificación que recibiste es…».
 _BETWEEN = r"(?:\s+(?!(?:y|e|o|u|ni|pero|porque|cuando|si|aunque)\b)[^\W\d_]+){0,3}"
 _SAID = r"(?:\s*[:=]\s*|\s+(?:es|son|era|ser[aá]|ser[ií]a|queda):?\s+)"
@@ -64,8 +67,7 @@ _VALUE = r"[«\"'(]?(?:[^\W\d_]{1,4}\s+)?(?:[^\s]*\d|(?-i:[A-Z][A-Z0-9-]{3,})(?!
 _PRIVATE = re.compile(
     rf"\b(?:{_LABEL})\b(?:{_BETWEEN}{_SAID}{_VALUE}"
     rf"|\s+[«\"'(]?[^\s]*\d)"  # Sin verbo, el valor va justo detrás: «IMEI 35…», «licencia AbC1…».
-    # Tras un código de verificación, cualquier palabra que cierre la frase: «… es qwerty.».
-    rf"|\b(?:{_SECRET})\b{_BETWEEN}{_SAID}[«\"'(]?[^\W_]+(?=[»\"')]?\s*(?:[.,;!?]|$))", re.IGNORECASE)
+    rf"|\b(?:{_SECRET})\b{_DECLARED}", re.IGNORECASE)
 # Una letra pegada a una cantidad, como «ab-05V»: puede ser un modelo. No se lee como voltios.
 _GLUED = re.compile(rf"[^\W\d_]-?\d+(?:[.,]\d+)?(?:{'|'.join(sorted(_UNITS, key=len, reverse=True))}){_ALONE}")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
