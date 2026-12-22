@@ -43,7 +43,8 @@ def heard(played, delay, drift=0., noise=.0005, h=None, seed=4):
     """Lo que oiría el micrófono, con delay en ms y drift en partes por millón. No usa las funciones de eco.py."""
     x = np.convolve(played, room() if h is None else h)[:len(played)]
     n = len(x)
-    many = np.fft.irfft(np.fft.rfft(x, 2 ** 17), 2 ** 21) * 16
+    size = 2 ** max(17, n.bit_length())
+    many = np.fft.irfft(np.fft.rfft(x, size), size * 16) * 16
     where = np.arange(n) * (1 - drift * 1e-6) - delay * RATE / 1000
     out = np.interp(where, np.arange(n * 16) / 16, many[:n * 16], left=0, right=0)
     return out + np.random.default_rng(seed).normal(size=n) * noise
@@ -252,8 +253,8 @@ def test_las_puntuaciones_no_dependen_del_bufer_borrado(model):
 
 # La toma
 
-def fake(delays, rate=48000, *, gain=1., status=None, stop=None, cancel=None):
-    """Cada flujo devuelve al micrófono lo que salió antes, con el retardo de su apertura."""
+def fake(delays, rate=48000, *, gain=1., status=None, stop=None, cancel=None, extra=None):
+    """Cada flujo devuelve al micrófono lo que salió antes, con el retardo de su apertura. extra(trama) suma otro sonido."""
     sd = Mock()
     for name in ("PortAudioError", "CallbackAbort", "CallbackStop"):
         setattr(sd, name, type(name, (Exception,), {}))
@@ -276,6 +277,8 @@ def fake(delays, rate=48000, *, gain=1., status=None, stop=None, cancel=None):
                 echo = out[max(0, a - late):max(0, a - late + size), 0]
                 block = rng.normal(size=size) * .0005
                 block[size - len(echo):] += gain * .3 * echo
+                if extra:
+                    block += extra(i)
                 block = np.clip(block, -1, 1).astype("float32")  # Como cualquier convertidor.
                 options["callback"](block[:, None], out[a:a + size], size, None, status == i)
         except (sd.CallbackStop, sd.CallbackAbort):
@@ -499,5 +502,5 @@ def test_no_importa_el_nucleo_ni_el_reconocedor_ni_escribe():
     source = Path(lab.__file__).read_text(encoding="utf-8")
     names = {a.name for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Import) for a in n.names}
     names |= {n.module or "" for n in ast.walk(ast.parse(source)) if isinstance(n, ast.ImportFrom)}
-    assert names <= {"numpy", "sounddevice", "dataclasses", "", "capture", "cortes", "serena", "faster_whisper.vad"}
+    assert names <= {"numpy", "sounddevice", "dataclasses", "contextlib", "", "capture", "cortes", "serena", "faster_whisper.vad"}
     assert not any(word in source for word in ("open(", "logging", "print(", ".save"))
