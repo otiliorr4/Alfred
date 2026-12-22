@@ -40,6 +40,13 @@ def work(tasks, events):
 
 
 class Practica18A:
+    """La 18A.2 reutiliza la elección de equipos, la cancelación y el cierre. Solo cambia lo que mide."""
+    NAME = "18A"
+    HEADING = "¿Cuándo habría que parar a Serena?"
+    NOTE = "Cortes simulados: Serena siempre termina la frase."
+    PRIVACY = "El micrófono se abre solo en cada toma. No se graba, no se transcribe y no sale de este equipo."
+    STEPS, INTRO, DONE = STEPS, INTRO, "Diez de diez"
+
     def __init__(self, root, loader=cortes.load, scanner=cortes.scan, run=cortes.measure):
         self.root, self.loader, self.scanner, self.run = root, loader, scanner, run
         self.clip = self.job = self.kind = self.close_by = self.playing = None
@@ -49,7 +56,7 @@ class Practica18A:
         self.history = []
         self.discarded = {"repetidas": 0, "canceladas": 0, "fallidas": 0}
         self.events, self.tasks = SimpleQueue(), SimpleQueue()
-        root.title("Alfred   ·   Práctica 18A")
+        root.title(f"Alfred   ·   Práctica {self.NAME}")
         root.configure(bg=BG, padx=18, pady=14)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<KeyRelease-F8>", lambda _: self.start())
@@ -78,8 +85,8 @@ class Practica18A:
             box.bind("<<ComboboxSelected>>", lambda _: action())
             return box
 
-        label(root, "Alfred    /    18A    ·    ¿Cuándo habría que parar a Serena?", GREEN, 16, True)
-        label(root, "Cortes simulados: Serena siempre termina la frase.", NAVY, 11, True)
+        label(root, f"Alfred    /    {self.NAME}    ·    {self.HEADING}", GREEN, 16, True)
+        label(root, self.NOTE, NAVY, 11, True)
         self.source = chooser("Micrófono", self.pick_source)
         self.dest = chooser("Bocinas", self.refresh)
         panel = tk.Frame(root, bg=NAVY, padx=15, pady=12)
@@ -87,7 +94,7 @@ class Practica18A:
         self.mic = label(panel, "", MINT, 10, True)
         self.state = label(panel, "", "white", 16, True)
         self.count = label(panel, "", MINT, 12)
-        self.bar = ttk.Progressbar(panel, maximum=len(STEPS))
+        self.bar = ttk.Progressbar(panel, maximum=len(self.STEPS))
         self.bar.pack(fill="x", pady=6)
         self.guide = label(root, "", NAVY, 11, True)
         row = tk.Frame(root, bg=BG)
@@ -101,12 +108,32 @@ class Practica18A:
         self.detail = tk.Text(root, width=88, height=15, font=("Segoe UI", 10), wrap="word", relief="flat",
                               padx=10, pady=8, bg="white", fg=NAVY, state="disabled")
         self.detail.pack(fill="both", expand=True)
-        label(root, "El micrófono se abre solo en cada toma. No se graba, no se transcribe y no sale de este equipo.",
-              GREEN, 10)
+        label(root, self.PRIVACY, GREEN, 10)
         # Un solo hilo usa el audio. PortAudio debe recargarse y abrirse desde el mismo.
         Thread(target=work, args=(self.tasks, self.events), daemon=True).start()
         self.submit("load", "Preparando a Serena…", self.loader)
         root.after(25, self.poll)
+
+    # Lo propio de cada práctica
+
+    def advice(self, step):
+        return GUIDES[self.STEPS[step]]
+
+    def summary(self):
+        return cortes.summary(self.history, self.discarded)
+
+    @property
+    def reportable(self):
+        return bool(self.history)
+
+    def action(self, notify):
+        """La toma siguiente, sin referencias a la ventana."""
+        clip, chosen, run = self.clip, self.chosen, self.run
+        reference = self.history[0].sustained if self.history else None
+        return lambda token: run(clip, chosen, reference, token, lambda phase: notify(token, phase))
+
+    def failed(self, message):
+        """Una toma fallida no avanza."""
 
     # Equipos
 
@@ -161,7 +188,7 @@ class Practica18A:
 
     def refresh(self, message=""):
         i, busy = len(self.history), self.job is not None
-        done = i == len(STEPS)
+        done = i == len(self.STEPS)
         taking = busy and self.kind == "take"
         self.sure = False
         self.again["text"] = "Reiniciar serie"
@@ -169,7 +196,7 @@ class Practica18A:
                            fg=GOLD if taking else MINT)
         self.state["text"] = message or ("Prueba terminada" if done else "Pulsa F8 para esta toma" if self.chosen else
                                          "Elige el micrófono y las bocinas")
-        self.count["text"] = "Diez de diez" if done else f"Toma {i + 1} de {len(STEPS)}    ·    {STEPS[i]}"
+        self.count["text"] = self.DONE if done else f"Toma {i + 1} de {len(self.STEPS)}    ·    {self.STEPS[i]}"
         self.bar["value"] = i
         if done:
             self.guide["text"] = "Pulsa «Copiar resumen» y pégalo en el chat antes de cerrar."
@@ -177,9 +204,9 @@ class Practica18A:
             self.guide["text"] = ("Hay varios equipos con ese nombre y no puedo saber cuál abriría. Elige otra opción de "
                                   "la lista, o desconecta el repetido y pulsa «Buscar equipos».")
         elif not i and self.chosen and "USB" not in self.source.get() and any("USB" in p.name for p in self.ports[0]):
-            self.guide["text"] = "Hay un micrófono USB y no está elegido. " + GUIDES[STEPS[0]]
+            self.guide["text"] = "Hay un micrófono USB y no está elegido. " + self.advice(0)
         else:
-            self.guide["text"] = GUIDES[STEPS[i]]
+            self.guide["text"] = self.advice(i)
 
         def enable(widget, yes, on="normal"):
             widget["state"] = on if yes else "disabled"
@@ -189,13 +216,13 @@ class Practica18A:
         enable(self.stop, busy and not self.job.is_set())
         enable(self.repeat, i and not busy)
         enable(self.again, i and not busy)
-        enable(self.copy, i and not busy)
+        enable(self.copy, self.reportable and not busy)
         enable(self.update, not i and not busy and self.clip is not None)
         for box in (self.source, self.dest):  # Cambiar de equipo exige otra calibración.
             enable(box, not i and not busy and self.clip is not None, "readonly")
         self.detail.configure(state="normal")
         self.detail.delete("1.0", "end")
-        self.detail.insert("end", cortes.summary(self.history, self.discarded) if i else INTRO)
+        self.detail.insert("end", self.summary() if self.reportable else self.INTRO)
         self.detail.configure(state="disabled")
 
     # Trabajo
@@ -209,19 +236,14 @@ class Practica18A:
         self.refresh(message)
 
     def start(self):
-        if self.job or self.closed or len(self.history) == len(STEPS):
+        if self.job or self.closed or len(self.history) == len(self.STEPS):
             return
         if self.clip is None:
             return self.submit("load", "Preparando a Serena…", self.loader)
         if self.chosen is None:
             return
-        clip, chosen, run, events = self.clip, self.chosen, self.run, self.events
-        reference = self.history[0].sustained if self.history else None
-
-        def take(token):
-            return run(clip, chosen, reference, token, lambda phase: events.put((token, "phase", phase)))
-
-        self.submit("take", "Guarda silencio…", take)
+        events = self.events
+        self.submit("take", "Guarda silencio…", self.action(lambda token, phase: events.put((token, "phase", phase))))
 
     def poll(self):
         if self.closed:
@@ -299,6 +321,8 @@ class Practica18A:
             if kind == "load":
                 self.clip, value = value
             message = "" if self.show_ports(value) else "El equipo elegido ya no aparece. Elige otra vez."
+        if message and kind == "take" and not cancelled:
+            self.failed(message)
         self.refresh(message)
 
     # Acciones
@@ -322,9 +346,9 @@ class Practica18A:
         self.refresh()
 
     def copy_summary(self):
-        if self.history and not self.job:
+        if self.reportable and not self.job:
             self.root.clipboard_clear()
-            self.root.clipboard_append(cortes.summary(self.history, self.discarded))
+            self.root.clipboard_append(self.summary())
             self.state["text"] = "Resumen copiado"
 
     def cancel(self):
