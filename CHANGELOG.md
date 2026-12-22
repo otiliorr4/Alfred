@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## Práctica 18A · Cortes simulados
+
+- Nueva ventana con diez tomas: una calibración y tres rondas con Serena sola, voz y teclado en orden alterno. Compara 6/8, una variante con persistencia de 80 ms más y 8/8 sobre las mismas tramas. Serena siempre termina la frase.
+- Se eligen el micrófono y las bocinas. Se localizan por nombre antes de cada toma. Si falta uno, avisa sin abrir otro.
+- El resumen separa aciertos tras la señal, prematuros, omisiones y falsos cortes con Serena sola y con teclado. El audio del micrófono no se conserva ni en memoria.
+- El flujo de la práctica 13 admite equipos concretos y terminar la frase tras una detección. La 13 y la 13B no cambian.
+- Probada con audio simulado. Falta la prueba con micrófono y bocinas.
+
 ## Práctica 17 · Conversación continua
 
 - Nueva ventana. Tras una respuesta hablada, el micrófono se abre de nuevo para seguir sin decir «Alfred», si se elige al iniciar cada sesión. La voz debe empezar en 6 s y cada llamada admite dos continuaciones.

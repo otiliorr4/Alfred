@@ -47,6 +47,8 @@ La [práctica 16B](docs/PRACTICA16B.md) añade preguntas libres por voz al núcl
 
 La [práctica 17](docs/PRACTICA17.md) deja seguir la conversación sin repetir el nombre. Ejecuta `python src/practica17.py --simulado` para probarla sin OpenAI y `python src/practica17.py` para usarla. Al pulsar F8 eliges si quieres el seguimiento en esa sesión.
 
+La [práctica 18A](docs/PRACTICA18A.md) mide cuándo se habría parado a Serena al hablar, al teclear o al oírse ella misma. Ejecuta `python src/practica18a.py`. Serena siempre termina la frase. Es local, con diez tomas iniciadas con F8.
+
 En la 16A, F8 repite el paso que falló. Si quieres investigar «otro texto», marca **Mostrar lo que oyó Small si falla** antes de iniciar. El fragmento se muestra solo en la ventana durante 15 segundos y no se copia al resumen. El resumen mide cuándo empezó y cuánto duró la actividad rechazada. Para pedir la fecha se admiten «La fecha» y «¿Qué día era hoy?». Si aparece «sin actividad», prueba **Voz suave** antes de F8. El resumen indica qué criterio detectó sonido en cada toma.
 
 ## Inicio de la consola en Windows
