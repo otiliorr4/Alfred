@@ -95,3 +95,64 @@ def test_una_ganancia_junto_a_un_cambio_de_tramo_no_se_pierde():
 @pytest.mark.parametrize("text", ["Usa Kp = 2.", "Mira https://ejemplo.com/Kd", "La clave de Ki es esa.", "Usa `Kd`."])
 def test_las_ganancias_no_saltan_los_filtros(text):
     assert spoken(text)[0] == ()
+
+
+# Práctica 17. Referencias técnicas, solo con codes=True.
+
+@pytest.mark.parametrize(("text", "said"), [
+    ("El modelo es AS5600.", "El modelo es a ese, cinco seis cero cero."),
+    ("El encoder KY-040 funciona a 5 V.", "El encoder ka i griega guion cero cuatro cero funciona a 5 voltios."),
+    ("El modelo es AB-05V.", "El modelo es a be guion cero cinco, uve."),
+    ("El modelo es A-10A.", "El modelo es a guion uno cero, a."),
+    ("Compara EC11 y E6B2-CWZ6C.", "Compara e ce, uno uno y e, seis, be, dos guion ce uve doble zeta, seis, ce."),
+    ("Un 2N2222 o un 74HC595.", "Un dos, ene, dos dos dos dos o un siete cuatro, hache ce, cinco nueve cinco."),
+    ("Pulsa F8 y usa un tornillo M3.", "Pulsa efe ocho y usa un tornillo eme tres."),
+    ("Usa el **AS**5600.", "Usa el a ese, cinco seis cero cero."),
+])
+def test_deletrea_las_referencias_tecnicas_en_orden(text, said):
+    assert spoken(text, codes=True) == ((said,), "")
+    assert spoken(text) != ((said,), "")  # La 16B no cambia.
+
+
+@pytest.mark.parametrize("text", [
+    "No superes 5 V. Prueba entre 5-10 V, a -5 °C y con 0.25 A.",
+    "Mide 3.3V y 12V.", "Kp, Ki y Kd en KiCad, Kioto.", "Sube la ganancia, ka i, 3D y 4K.",
+    "El esp32 y el Python3 no son referencias.", "La dirección es A1:B2:C3.",
+])
+def test_las_cantidades_y_lo_demas_se_leen_como_en_la_16b(text):
+    assert spoken(text, codes=True) == spoken(text)
+
+
+@pytest.mark.parametrize(("text", "reason"), [
+    ("El número de serie es AB12CD34.", lab.PROTECTED),
+    ("Tu código de verificación es QX7K2.", lab.PROTECTED),
+    ("La licencia del AS5600 no importa.", lab.PROTECTED),
+    ("El PIN es AB1234.", lab.PROTECTED),
+    ("Usa la clave XK-12.", lab.PROTECTED),
+    ("Escribe 12**34**56 en el AS5600.", lab.PROTECTED),
+    ("El código es AB12**34**56.", lab.PROTECTED),
+    ("La cuenta AKIA1234ABCD5678WXYZ.", lab.CODE),
+    ("El AB-1-C-2-D sirve.", lab.CODE),
+    ("El modelo AB12-34 no existe.", lab.NUMBER),
+    ("Prueba el LM2596-3.3.", lab.NUMBER),
+    ("Mira `AS5600` en la hoja.", lab.LINK),
+    ("Mira www.ejemplo.com sobre el AS5600.", lab.LINK),
+])
+def test_el_deletreo_no_salta_los_filtros(text, reason):
+    assert spoken(text, codes=True) == ((), reason)
+    assert spoken(text, codes=True)[1] not in text
+
+
+def test_una_referencia_nunca_se_reparte_entre_dos_tramos():
+    text = ("Para medir el ángulo del eje te recomiendo un sensor magnético y una placa sencilla, "
+            "por ejemplo E6B2-CWZ6C, con un ESP32-S3 y un MPU-6050 que ya tengas en el taller.")
+    parts, reason = spoken(text, codes=True)
+    assert not reason and len(parts) > 1 and "\0" not in "".join(parts)
+    for code in ("e, seis, be, dos guion ce uve doble zeta, seis, ce", "e ese pe, tres dos guion ese, tres",
+                 "eme pe u guion seis cero cinco cero"):
+        assert sum(code in part for part in parts) == 1
+
+
+def test_un_deletreo_demasiado_largo_queda_en_pantalla_sin_recortar():
+    text = " ".join(["Compara el STM32F103C8T6 con el E6B2-CWZ6C."] * 3)
+    assert spoken(text, codes=True) == ((), lab.LONG)

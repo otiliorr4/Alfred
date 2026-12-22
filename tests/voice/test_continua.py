@@ -389,3 +389,47 @@ def test_la_carga_no_lee_la_clave(simulated):
     assert isinstance(app.session._model, lab.Simulado) == simulated
     assert voice.render.call_args.kwargs["speed"] == lab.conversacion.SPEED
     app.session.close()
+
+
+# Referencias técnicas en la copia hablada
+
+CODED = ("Para medir el ángulo del eje te recomiendo un sensor magnético y una placa sencilla, "
+         "por ejemplo E6B2-CWZ6C, con un ESP32-S3 y un MPU-6050 que ya tengas en el taller.")
+
+
+def test_la_17_deletrea_las_referencias_solo_en_la_voz():
+    chat = Chat("Alfred", "¿Qué encoder uso?", "¿Y el otro modelo?", replies=[Reply(CODED), Reply("El AB-05V va a 5 V.")])
+    chat.run()
+    assert chat.got("answer") == [CODED, "El AB-05V va a 5 V."]  # La pantalla conserva el original.
+    assert [c for r, c in chat.model.context if r == "assistant"] == [CODED]  # Lo que vio la segunda petición.
+    *first, last = chat.spoken
+    assert len(first) == 3 and sum("e, seis, be, dos guion ce uve doble zeta, seis, ce" in p for p in first) == 1
+    assert "eme pe u guion seis cero cinco cero" in first[-1] and "MPU" not in "".join(first)
+    assert last == "El a be guion cero cinco, uve va a 5 voltios."
+    assert len(chat.model.requests) == 2 and "grafía exacta" in chat.model.requests[0].instructions
+
+
+def test_la_16b_lee_las_referencias_como_antes():
+    talk = Talk("Alfred", "¿Qué encoder uso?", replies=[Reply("El modelo es AS5600.")])
+    talk.run()
+    assert talk.spoken == ["El modelo es AS5600."] and lab.Continua.codes and not lab.Conversation.codes
+
+
+def test_una_referencia_privada_queda_en_pantalla_y_corta_el_seguimiento():
+    chat = Chat("Alfred", FIRST, SECOND, replies=[Reply("El número de serie es AB12CD34.")])
+    chat.run()
+    assert chat.spoken == [lab.conversacion.ON_SCREEN] and len(chat.model.requests) == 1
+    assert chat.got("exchange")[0].screen == "contenido protegido"
+    assert chat.got("block")[0].end == "respuesta en pantalla"
+
+
+def test_esc_durante_una_respuesta_deletreada_no_lee_el_resto():
+    chat = Chat("Alfred", FIRST, SECOND, replies=[Reply(CODED)])
+
+    def play(samples, rate, cancel, ready):
+        ready()
+        if samples is not HELLO:
+            chat.cancel.set()
+
+    chat.play.side_effect = play
+    assert chat.run() == "cancelada" and chat.play.call_count == 2 and chat.record.call_count == 2

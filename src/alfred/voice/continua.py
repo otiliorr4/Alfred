@@ -29,7 +29,9 @@ UNCLEAR_FOLLOW = "No entendí la continuación. Di «Alfred» para seguir."
 class SesionContinua(SesionHablada):
     guidance = SesionHablada.guidance + (
         " La persona puede seguir hablando sin decir tu nombre. Si te falta un dato imprescindible "
-        "para responder, pregunta solo por ese dato, en una frase breve."
+        "para responder, pregunta solo por ese dato, en una frase breve. Escribe los modelos de "
+        "componentes con su grafía exacta, como AS5600, y solo si la conoces con certeza. No inventes "
+        "referencias ni escribas números de serie o códigos personales."
     )
 
 
@@ -63,6 +65,7 @@ class Block:
 
 class Continua(Conversation):
     follow = False  # La ventana lo fija antes de cada sesión. Se consume al empezar.
+    codes = True  # Deletrea los modelos de componentes en la copia hablada.
 
     def run(self, cancel, emit, ask_now):
         """Devuelve por qué terminó. Nunca se escucha mientras se calcula o habla."""

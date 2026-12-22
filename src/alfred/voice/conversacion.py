@@ -163,6 +163,8 @@ class Conversation:
         self.source, self.device = source, device
         self.rejected = Counter()
 
+    codes = False  # La 17 deletrea las referencias técnicas en la copia hablada.
+
     def run(self, cancel, emit, ask_now):
         """Devuelve por qué terminó. Cada escucha se cierra antes de calcular, enviar o hablar."""
         check(cancel)
@@ -332,7 +334,7 @@ class Conversation:
                        "respondida" if self.session.answered else "sin respuesta de la IA")
         thought = monotonic()
         emit("answer", answer)
-        parts, screen = spoken(answer)
+        parts, screen = spoken(answer, codes=self.codes)
         spoke, joins = self._speak(parts or [ON_SCREEN], cancel, emit)
         return Exchange(outcome, manual, **times, voice=spoke - thought,
                         total=spoke - heard.last_active - waited, screen=screen, joins=joins)
