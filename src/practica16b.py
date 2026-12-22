@@ -32,6 +32,12 @@ REJECTED = {
 
 
 class Practica16B:
+    title = "Alfred   ·   Práctica 16B"
+    header = "Alfred    /    16B    ·    Conversación libre"
+    intro = ("La voz se procesa en este equipo. Lo que preguntes se envía a OpenAI como texto, tras tu "
+             "permiso, y puede generar costes.")
+    stages = STAGES
+
     def __init__(self, root, loader=conversacion.load):
         self.root, self.loader = root, loader
         self.engine = self.job = self.close_deadline = self.ticket = None
@@ -40,7 +46,7 @@ class Practica16B:
         self.ask_now = Event()
         self.history = deque(maxlen=20)
         self.events = SimpleQueue()
-        root.title("Alfred   ·   Práctica 16B")
+        root.title(self.title)
         root.configure(bg=PAPER, padx=18, pady=14)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<KeyRelease-F8>", lambda _: self.start())
@@ -60,9 +66,8 @@ class Practica16B:
             w.pack(side="left", padx=(0, 8))
             return w
 
-        label(root, "Alfred    /    16B    ·    Conversación libre", 16, GREEN, True)
-        label(root, "La voz se procesa en este equipo. Lo que preguntes se envía a OpenAI como texto, tras tu "
-                    "permiso, y puede generar costes.", 10)
+        label(root, self.header, 16, GREEN, True)
+        label(root, self.intro, 10)
         panel = tk.Frame(root, bg=INK, padx=15, pady=12)
         panel.pack(fill="x", pady=9)
         self.mic = label(panel, "●   MICRÓFONO CERRADO", 10, MINT, True)
@@ -238,7 +243,7 @@ class Practica16B:
             self.level["value"] = min(max(level, QUIET_DB), LOUD_DB) - QUIET_DB
             self.mic.configure(text="●   MICRÓFONO ACTIVO" + ("   ·   TE OIGO" if heard else ""), fg=GOLD)
         elif key == "stage":
-            self.show(*STAGES[value])
+            self.show(*self.stages[value])
             self.waiting_name = value == "nombre"
             self.controls()
         elif key == "rejected":
@@ -281,9 +286,11 @@ class Practica16B:
     def copy_summary(self):
         if self.engine and not self.job and (self.history or self.engine.rejected):
             self.root.clipboard_clear()
-            self.root.clipboard_append(conversacion.summary(
-                self.history, self.engine.rejected, self.engine.session.assistant.totals))
+            self.root.clipboard_append(self.summarize())
             self.status["text"] = "Resumen copiado"
+
+    def summarize(self):
+        return conversacion.summary(self.history, self.engine.rejected, self.engine.session.assistant.totals)
 
     def unmap(self, event):
         if event.widget is self.root and self.engine is not None:

@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## Práctica 17 · Conversación continua
+
+- Nueva ventana. Tras una respuesta hablada, el micrófono se abre de nuevo para seguir sin decir «Alfred», si se elige al iniciar cada sesión. La voz debe empezar en 6 s y cada llamada admite dos continuaciones.
+- «Eso es todo», «Gracias, eso es todo» y «Termina la conversación» terminan la sesión sin consultar. «Alfred» en el seguimiento vuelve a saludar sin enviarse.
+- `dialogo.take` admite un límite de inicio que no recorta una frase ya empezada. La 16B separa la transcripción y el envío para reutilizarlos, sin cambiar su comportamiento.
+- Modo `--simulado` con respuestas fijas para probar la lógica sin OpenAI. El resumen distingue llamadas, botón y continuaciones, y por qué volvió a esperar el nombre.
+- Validada con voz y proveedor reales en dos llamadas: cuatro respuestas, dos en continuación.
+- Ronda 2: deletrea en la voz los modelos de componentes, como AS5600, KY-040 o AB-05V, antes de leer unidades. La pantalla y el proveedor conservan el original. Una referencia privada, larga o ambigua queda en pantalla. La 16B no cambia.
+- Cierre: la ronda 3 se eligió en los tres pares de una comparación a ciegas. «Serie: …», cualquier mención de un código de autenticación, como «1234 es tu código de verificación», y cualquier valor declarado tras una etiqueta inequívoca, como «El número de serie es abcdefgh y está en la caja.», quedan en pantalla. Un modelo que empieza como otro, como ESP32 y ESP32-S3, llega entero.
+- Ronda 3: la voz monta cada referencia nombre a nombre con silencios fijos y deja una pausa antes de seguir la oración. Un dato privado declarado con su valor queda en pantalla aunque no haya modelo. «modelo:AB-05V» se deletrea y «ab-05V» queda en pantalla en vez de leerse como voltios.
+
 ## Práctica 16B · Conversación libre por voz
 
 - Nueva ventana con una sesión iniciada a mano. «Alfred» abre una pregunta libre, Small la transcribe, el núcleo existente responde y Serena lo lee. Conserva la personalidad, el contexto de la ventana y el permiso previo antes de enviar nada.

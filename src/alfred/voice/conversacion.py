@@ -91,6 +91,8 @@ class Exchange:
     total: float | None = None  # Desde la última voz hasta la respuesta, sin contar el permiso.
     screen: str = ""  # Por qué la respuesta quedó solo en pantalla.
     joins: tuple = ()  # Un Join por cada cambio de tramo.
+    follow: bool = False  # Práctica 17. Llegó como continuación, sin nombre ni botón.
+    begin: float | None = None  # Práctica 17. Segundos hasta que empezó a hablar en el seguimiento.
 
 
 @dataclass(frozen=True)
@@ -108,31 +110,49 @@ class Part:
     ready: float
 
 
-def summary(history, rejected, totals):
-    lines = ["Alfred · Práctica 16B · Small + núcleo + Serena",
-             "Segundos desde la última voz. El permiso en pantalla no cuenta"]
+def voiced(history):
+    """Línea con las respuestas reproducidas por voz y los avisos de pantalla, o vacía."""
     answers = [turn for turn in history if turn.outcome == "respondida"]
-    if answers:
-        shown = Counter(turn.screen for turn in answers if turn.screen)
-        line = f"Respuestas de la IA {len(answers)} · reproducidas por voz {len(answers) - shown.total()}"
-        lines.append(line + f" · solo aviso de pantalla {shown.total()}" + (
-            " (" + ", ".join(f"{k} {n}" for k, n in sorted(shown.items())) + ")" if shown else ""))
-    for i, turn in enumerate(history, 1):
-        line = f"{i} · {'botón' if turn.manual else 'Alfred'} · {turn.outcome}"
-        for name, value in (("saludo", turn.greeting), ("pausa", turn.pause), ("Small", turn.small),
-                            ("IA", turn.model), ("Serena", turn.voice), ("total", turn.total)):
-            if value is not None:
-                line += f" · {name} {value:.2f}"
-        if turn.joins:
-            line += " · silencio entre tramos " + " y ".join(f"{j.silence:.2f}" for j in turn.joins)
-            line += " · preparación " + " y ".join(f"{j.ready:.2f}" for j in turn.joins)
-        lines.append(line + (f" · en pantalla por {turn.screen}" if turn.screen else ""))
+    if not answers:
+        return ""
+    shown = Counter(turn.screen for turn in answers if turn.screen)
+    line = f"Respuestas de la IA {len(answers)} · reproducidas por voz {len(answers) - shown.total()}"
+    return line + f" · solo aviso de pantalla {shown.total()}" + (
+        " (" + ", ".join(f"{k} {n}" for k, n in sorted(shown.items())) + ")" if shown else "")
+
+
+def describe(turn, i, via):
+    """Una línea de tiempos y categorías. Nunca contiene lo que se dijo."""
+    line = f"{i} · {via} · {turn.outcome}"
+    for name, value in (("empezó a hablar", turn.begin), ("saludo", turn.greeting), ("pausa", turn.pause),
+                        ("Small", turn.small), ("IA", turn.model), ("Serena", turn.voice),
+                        ("total", turn.total)):
+        if value is not None:
+            line += f" · {name} {value:.2f}"
+    if turn.joins:
+        line += " · silencio entre tramos " + " y ".join(f"{j.silence:.2f}" for j in turn.joins)
+        line += " · preparación " + " y ".join(f"{j.ready:.2f}" for j in turn.joins)
+    return line + (f" · en pantalla por {turn.screen}" if turn.screen else "")
+
+
+def tail(rejected, totals):
+    lines = []
     if rejected:
         lines.append("Sin saludo · " + " · ".join(f"{k} {n}" for k, n in sorted(rejected.items())))
     if totals.requests:
         lines.append(f"Consultas a la IA {totals.requests} · tokens de entrada {totals.input}"
                      f" · de salida {totals.output}")
-    return "\n".join(lines)
+    return lines
+
+
+def summary(history, rejected, totals):
+    lines = ["Alfred · Práctica 16B · Small + núcleo + Serena",
+             "Segundos desde la última voz. El permiso en pantalla no cuenta"]
+    if line := voiced(history):
+        lines.append(line)
+    for i, turn in enumerate(history, 1):
+        lines.append(describe(turn, i, "botón" if turn.manual else "Alfred"))
+    return "\n".join(lines + tail(rejected, totals))
 
 
 class Conversation:
@@ -142,6 +162,8 @@ class Conversation:
         self.speech, self.record, self.play = speech, record, play
         self.source, self.device = source, device
         self.rejected = Counter()
+
+    codes = False  # La 17 deletrea las referencias técnicas en la copia hablada.
 
     def run(self, cancel, emit, ask_now):
         """Devuelve por qué terminó. Cada escucha se cierra antes de calcular, enviar o hablar."""
@@ -218,7 +240,7 @@ class Conversation:
         """Sintetiza un tramo y ajusta su silencio exterior. El último conserva su final."""
         started = monotonic()
         try:
-            samples = render(self.voice, part, cancel) if isinstance(part, str) else part
+            samples = self._synth(part, cancel) if isinstance(part, str) else part
         except (InterruptedError, CaptureCancelled):
             raise CaptureCancelled from None
         except Exception:
@@ -226,6 +248,9 @@ class Conversation:
         after = None if final else SENTENCE if part[-1] in ".!?" else CLAUSE
         samples, first, last = recortar(samples, self.voice.hz, LEAD, after)
         return Part(samples, first, last, monotonic() - started)
+
+    def _synth(self, part, cancel):
+        return render(self.voice, part, cancel)
 
     def _speak(self, parts, cancel, emit):
         """Lee en orden. Mientras suena un tramo prepara solo el siguiente.
@@ -272,18 +297,26 @@ class Conversation:
         if heard.audio is None:
             emit("advice", heard.advice)
             return Exchange(heard.reason, manual, greeting)
-        closed = monotonic()
-        times = {"greeting": greeting, "pause": closed - heard.last_active}
-        emit("stage", "transcribiendo")
+        times = {"greeting": greeting, "pause": monotonic() - heard.last_active}
         try:
-            text = validated(recognize(self.small, heard.audio, cancel, require_all=True, limit=PHRASE,
-                                       max_new_tokens=128).text)
+            text, times["small"] = self._transcribe(heard, cancel, emit)
         except (NoTranscript, TextoInvalido):
             check(cancel)
             self._speak([UNCLEAR], cancel, emit)
             return Exchange("pregunta dudosa", manual, **times)
+        return self._send(text, heard, manual, cancel, emit, times)
+
+    def _transcribe(self, heard, cancel, emit):
+        """Devuelve el texto validado y lo que tardó Small."""
+        closed = monotonic()
+        emit("stage", "transcribiendo")
+        text = validated(recognize(self.small, heard.audio, cancel, require_all=True, limit=PHRASE,
+                                   max_new_tokens=128).text)
+        return text, monotonic() - closed
+
+    def _send(self, text, heard, manual, cancel, emit, times):
+        """Respuestas locales, o el núcleo con su permiso. Lee la respuesta o avisa de la pantalla."""
         written = monotonic()
-        times["small"] = written - closed
         emit("question_text", text)
         if intent(text) is Intent.STOP:
             return Exchange("cancelación verbal", manual, **times)
@@ -304,13 +337,13 @@ class Conversation:
                        "respondida" if self.session.answered else "sin respuesta de la IA")
         thought = monotonic()
         emit("answer", answer)
-        parts, screen = spoken(answer)
+        parts, screen = spoken(answer, codes=self.codes)
         spoke, joins = self._speak(parts or [ON_SCREEN], cancel, emit)
         return Exchange(outcome, manual, **times, voice=spoke - thought,
                         total=spoke - heard.last_active - waited, screen=screen, joins=joins)
 
 
-def load(cancel):
+def load(cancel, *, kind=Conversation, session=SesionHablada):
     """Prepara todo en local. No lee la clave ni contacta con el proveedor."""
     check(cancel)
     small = load_small()
@@ -320,4 +353,4 @@ def load(cancel):
     greeting = render(voice, GREETING, cancel)
     import alfred.llm  # noqa: F401  Su importación tarda y contaría en la primera respuesta.
     check(cancel)
-    return Conversation(small, voice, greeting, SesionHablada(), speech=speech, device=input_name)
+    return kind(small, voice, greeting, session(), speech=speech, device=input_name)

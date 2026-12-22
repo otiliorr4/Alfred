@@ -11,7 +11,7 @@ from alfred.tools import Action, Permission, PC_TOOLS, catalog, execute
 from . import silero
 from .capture import CaptureError, FPS, OPEN, SECONDS, _resample
 from .ensayo import load_small
-from .escucha import CloseError, SOFT_OPEN, Segmenter, check, input_name, listen
+from .escucha import CloseError, MUTE_START, SOFT_OPEN, VOICED_PRE, Segmenter, check, input_name, listen
 from .lectura import hora
 from .llamada import Decision, classify, identify
 from .reconocer import NoTranscript, recognize
@@ -19,6 +19,7 @@ from .serena import motor, nivel, reproducir
 
 GREETING = "¿Sí, señor?"
 MAX_CALL = 1.2  # Ambos nombres duran menos. Más voz indica una mención, aunque Small solo escriba el nombre.
+START_GRACE = .8  # Silero confirma la voz hasta 0.4 s tarde y abrir pide otras tramas fuertes.
 MIN_PHRASE = .2  # Un golpe o la cola del saludo duran menos que «Alfred» o «La hora».
 CLOCK = catalog(*PC_TOOLS)["obtener_fecha_hora"]
 
@@ -190,24 +191,39 @@ def _gate_info(gate):
 
 
 def take(cancel, emit, *, threshold=None, source=listen, soft=False, speech=None, seconds=None,
-         phrase=SECONDS):
-    """Cierra la entrada antes de remuestrear. Reutiliza el fondo solo en la pregunta."""
+         phrase=SECONDS, start=None):
+    """Cierra la entrada antes de remuestrear. Reutiliza el fondo solo en la pregunta.
+
+    Con start (17), la voz debe empezar en esos segundos desde que llega audio. Una frase que
+    empieza a tiempo puede terminar después, con los límites de siempre. Si al vencer acaba de
+    sonar algo fuerte, espera como mucho START_GRACE a que el detector confirme la voz.
+    """
     options = {} if seconds is None else {"seconds": seconds}
     gate = Segmenter(threshold=threshold, soft=soft, early=True,
                      speech=speech() if speech is not None else None, phrase=phrase)
-    segment = rate = None
-    brief = 0
+    segment = rate = live = None
+    brief = loud_at = 0
     level, heard = -120., False
     label = "Pregunta ahora" if threshold is not None else "Di el nombre ahora"
 
     def consume(block, received, hz):
-        nonlocal segment, rate, brief, level, heard
+        nonlocal segment, rate, brief, level, heard, live, loud_at
         found = gate.feed(block, received)
         rate = hz
         if found is not None and found.duration < MIN_PHRASE:
             brief += 1  # Sigue en la misma entrada y con el mismo límite de 8 s.
         else:
             segment = found
+        if start is not None and segment is None and not gate.active and gate.threshold is not None:
+            if live is None and (block.any() or gate.frames > MUTE_START):
+                live = gate.frames - 1  # Desde que llega audio, como la invitación a hablar.
+            if gate.level >= gate.threshold:
+                loud_at = gate.frames
+            waited = (gate.frames - live) / FPS if live is not None else 0
+            if waited >= start + START_GRACE or (waited >= start and gate.frames - loud_at >= VOICED_PRE):
+                return True
+            if gate.frames % 5 == 0:
+                emit("window", max(0., start - waited))
         level, heard = max(level, gate.level), heard or gate.active
         if gate.frames == 1 or gate.frames % 5 == 0:
             phase = "Guarda silencio" if gate.threshold is None else label
