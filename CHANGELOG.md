@@ -7,7 +7,8 @@
 - Corrige la diferencia de ritmo entre los relojes del micrófono y las bocinas, medida en la calibración. Informa del desfase al principio y al final y de cambios de volumen del micrófono.
 - Distingue mejora repetida, mejora en una sola frase, empeoramiento y evidencia insuficiente. El audio se procesa en memoria y se borra tras cada toma.
 - La ventana de la 18A permite reutilizar la elección de equipos, la cancelación y el cierre. Su comportamiento no cambia.
-- Probada con audio simulado. Falta la prueba con micrófono y bocinas.
+- Primera serie física con micrófono USB y bocinas: mejora repetida. La reducción fue de unos 15 dB con la misma frase y con otra nueva. Sin realinear, el eco aumentó unos 4 dB. Queda por medir con otra voz y con teclado.
+- Ronda 2: el resumen indica en cada toma si realinear ayuda o perjudica. Informa del cambio de nivel del eco sin atribuirlo al micrófono. El búfer que recibe Silero se borra también si este falla.
 
 ## Práctica 18A · Cortes simulados
 

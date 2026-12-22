@@ -31,11 +31,11 @@ Si Serena casi no llega al micrófono o este se satura, la toma no se acepta y e
 
 - **Fondo, original, fija y realineada** son niveles en dBFS por encima de 150 Hz. Más negativo es más silencioso.
 - **Reducción** es `10 log10(energía original / energía residual)`. Tres dB quitan la mitad de la energía y diez, el 90 %. Un valor negativo significa que la resta empeoró la señal.
-- **Fija** aplica el ajuste de la primera toma tal cual. **Realineada** corrige antes el desfase de esa toma. Se juzga siempre la realineada. Se decidió antes de medir, no porque salga mejor.
-- **Sobre el fondo** es el máximo que se podría reducir. Si son 9 dB, una reducción de 8 es casi completa.
+- **Fija** aplica el ajuste de la primera toma tal cual. **Realineada** corrige antes el desfase de esa toma. Se juzga siempre la realineada. Se decidió antes de medir, no porque salga mejor. El resumen indica en cada toma si realinear **ayuda**, **perjudica** o **apenas cambia**, con el límite en 3 dB. Si falta evidencia, no lo valora.
+- **Sobre el fondo** es una referencia aproximada de cuánto se podría reducir. El fondo es la mediana del silencio inicial. Si el ruido cambia durante la frase, deja de ser comparable.
 - **Desfase** es cuánto cambió el retardo respecto a la calibración, al principio y al final. Si ambos coinciden, el cambio ocurrió al abrir el audio. Si difieren, cambió durante la toma y la causa no se conoce.
-- **Ganancia** es cuánto cambió el volumen del micrófono. No se corrige. Un cambio de 1 dB o más sugiere un ajuste automático, que limita la resta.
-- **Silero** es la parte del tramo que parece voz antes y después de restar. Es un dato secundario y puede faltar.
+- **Nivel del eco** es cuánto cambió respecto a la calibración. No se corrige y limita la resta. El dato no dice la causa: puede ser el volumen, la posición o una ganancia automática del micrófono.
+- **Silero** es la parte del tramo que parece voz antes y después de restar. Es un dato secundario y puede faltar. Un 0 % no significa silencio.
 
 | Resultado de una toma | Condición |
 | --- | --- |
@@ -60,7 +60,8 @@ La conclusión solo habla de **mejora repetida** si mejoran la segunda y la terc
 ## Audio y privacidad
 
 - El micrófono se abre solo en cada toma iniciada y se cierra al terminar, antes del análisis. No se envía a las bocinas.
-- A diferencia de la [18A](PRACTICA18A.md), el sonido de la toma se guarda en la memoria del equipo mientras se analiza, alrededor de un segundo. Las grabaciones se sobrescriben con ceros al terminar, cancelar o fallar. Las copias internas de los cálculos se liberan, sin garantía de borrado inmediato.
+- A diferencia de la [18A](PRACTICA18A.md), el sonido queda en la memoria del equipo desde que empieza la toma hasta que termina el análisis, se cancela o falla. Son unos nueve segundos en total, de los que el análisis ocupa cerca de uno.
+- Al terminar se sobrescriben con ceros la grabación, su copia a 16 kHz y la que recibe Silero, también si este falla. Las señales intermedias de los cálculos y las copias internas de las bibliotecas solo se liberan. Python no garantiza cuándo desaparecen de la memoria.
 - Entre tomas solo quedan la respuesta estimada de la sala, el retardo, el ritmo y las métricas. Nada se escribe en disco.
 - El resumen no contiene audio, nombres de equipos ni rutas.
 
@@ -74,4 +75,14 @@ La conclusión solo habla de **mejora repetida** si mejoran la segunda y la terc
 
 ## Estado
 
-Probada con un flujo y una sala simulados a 44.1 y 48 kHz, y con la voz real de Serena en la sala simulada. **Falta la prueba con micrófono USB y bocinas.**
+Probada con un flujo y una sala simulados a 44.1 y 48 kHz, y con una serie física con micrófono USB y bocinas.
+
+**Mejora repetida.** La resta realineada redujo el eco unos 15 dB con la misma frase y con otra nueva, cerca del 97 % de su energía por encima de 150 Hz. Las ventanas que Silero toma por voz pasaron a 0 % en ambas.
+
+- **Realinear fue imprescindible.** El retardo cambió varios milisegundos al volver a abrir el audio. Con la resta fija el eco aumentó unos 4 dB en las dos tomas.
+- Dentro de cada toma no se apreció ningún cambio de retardo. No demuestra que los relojes sean idénticos.
+- El residuo no es silencio. Con la frase nueva quedó unos 6 dB por encima del fondo inicial.
+- Hubo una toma cancelada, de motivo desconocido, y ninguna repetida ni fallida.
+- Es una sola sesión, con la persona en silencio. No dice nada todavía sobre otra voz, el teclado ni los cortes en vivo.
+
+La serie se hizo antes de precisar los textos del resumen y el borrado del búfer de Silero. El método, las cifras y la conclusión no cambian.

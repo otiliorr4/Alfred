@@ -49,7 +49,7 @@ La [práctica 17](docs/PRACTICA17.md) deja seguir la conversación sin repetir e
 
 La [práctica 18A](docs/PRACTICA18A.md) mide cuándo se habría parado a Serena al hablar, al teclear o al oírse ella misma. Ejecuta `python src/practica18a.py`. Serena siempre termina la frase. Es local, con diez tomas iniciadas con F8. En la primera serie física ningún criterio evitó los falsos cortes con teclado.
 
-La [práctica 18A.2](docs/PRACTICA18A2.md) mide cuánto de la voz de Serena se puede restar de lo que oye el micrófono. Ejecuta `python src/practica18a2.py`. Son tres tomas en silencio, locales, iniciadas con F8.
+La [práctica 18A.2](docs/PRACTICA18A2.md) mide cuánto de la voz de Serena se puede restar de lo que oye el micrófono. Ejecuta `python src/practica18a2.py`. Son tres tomas en silencio, locales, iniciadas con F8. En la primera serie física el eco bajó unos 15 dB.
 
 En la 16A, F8 repite el paso que falló. Si quieres investigar «otro texto», marca **Mostrar lo que oyó Small si falla** antes de iniciar. El fragmento se muestra solo en la ventana durante 15 segundos y no se copia al resumen. El resumen mide cuándo empezó y cuánto duró la actividad rechazada. Para pedir la fecha se admiten «La fecha» y «¿Qué día era hoy?». Si aparece «sin actividad», prueba **Voz suave** antes de F8. El resumen indica qué criterio detectó sonido en cada toma.
 
