@@ -184,6 +184,28 @@ def test_avisa_si_el_usb_no_es_el_elegido(make):
     assert "Hay un micrófono USB" not in bench.app.guide["text"]
 
 
+def test_un_nombre_repetido_se_ve_pero_no_se_puede_usar(make):
+    twins = Port("MME", "Mic USB", copies=2, preferred=True)
+    bench = make(([twins, SHARED], [OUT, WASAPI]))
+    app = bench.app
+    assert "repetido" in app.source.get() and "Hay varios equipos" in app.guide["text"]
+    assert app.chosen is None and app.listen["state"] == "disabled"
+    app.start()
+    bench.run.assert_not_called()
+    bench.scan.return_value = [Port("MME", "Mic USB"), SHARED], [Port("MME", "Bocinas", copies=2), OTHER, WASAPI]
+    app.update.invoke()  # Se desconectó el micrófono repetido, pero hay dos bocinas iguales.
+    bench.wait()
+    assert app.selected == (USB, OUT) and app.chosen is None and "Hay varios equipos" in app.guide["text"]
+    app.dest.current(1)
+    app.refresh()
+    assert app.chosen == (USB, OTHER) and app.listen["state"] == "normal"
+    app.source.current(1)
+    app.pick_source()
+    app.dest.current(0)
+    bench.takes(1)
+    assert bench.run.call_args.args[1] == (SHARED, WASAPI)
+
+
 def test_un_error_no_avanza_ni_muestra_detalles(bench):
     app = bench.app
     bench.run.side_effect = [RuntimeError("nombre privado"), TrialError("Se perdió audio."), FIRST]

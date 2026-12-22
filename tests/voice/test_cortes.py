@@ -188,11 +188,11 @@ def test_no_conserva_el_audio_del_microfono(status):
 def test_lista_equipos_sin_alias_ni_abrirlos():
     sd, _ = fake([])
     equipment(sd, [info("Asignador - Input", 2), info("Asignador - Output", 0, 2), info(USB, 1), info(USB, 1),
-                   info(SPEAKERS, 0, 2), info(USB, 1, api=1), info(USB, 1, api=2), info(USB, 1, api=3)], (2, 4))
+                   info(SPEAKERS, 0, 2), info(USB, 1, api=1), info(USB, 1, api=2), info(USB, 1, api=3)], (3, 4))
     with patch.dict(sys.modules, {"sounddevice": sd}):
         inputs, outputs = lab.scan(Event())
-    assert [p.label for p in inputs] == ["Mic USB (1)   ·   MME", "Mic USB (2)   ·   MME", "Mic USB   ·   Windows WASAPI"]
-    assert [p.preferred for p in inputs] == [True, False, False]
+    assert [p.label for p in inputs] == ["Mic USB   ·   nombre repetido   ·   MME", "Mic USB   ·   Windows WASAPI"]
+    assert [(p.copies, p.preferred) for p in inputs] == [(2, True), (1, False)]
     assert outputs == [lab.Port("MME", SPEAKERS)] and outputs[0].preferred
     sd.Stream.assert_not_called()
 
@@ -210,7 +210,6 @@ def test_al_cambiar_la_numeracion_sigue_al_microfono_elegido():
 @pytest.mark.parametrize("devices", [
     [info(BUILTIN, 1), info(SPEAKERS, 0, 2)],  # Sin el USB.
     [info(USB, 1), info(BUILTIN, 1)],  # Sin las bocinas.
-    [info(USB, 1), info(USB, 1), info(SPEAKERS, 0, 2)],  # Ya no se sabe cuál es.
     [info(USB, 1, api=1), info(SPEAKERS, 0, 2)],
 ])
 def test_si_falta_un_equipo_avisa_sin_abrir_otro(devices):
@@ -220,6 +219,32 @@ def test_si_falta_un_equipo_avisa_sin_abrir_otro(devices):
         run(sd)
     sd.Stream.assert_not_called()
     assert not any(name in str(error.value) for name in (USB, BUILTIN, SPEAKERS))
+
+
+@pytest.mark.parametrize("devices", [
+    [info(USB, 1, rate=44100), info(USB, 1, rate=48000), info(SPEAKERS, 0, 2)],
+    [info(USB, 1, rate=48000), info(USB, 1, rate=44100), info(SPEAKERS, 0, 2)],  # En otro orden.
+    [info(USB, 1), info(SPEAKERS, 0, 2), info(SPEAKERS, 0, 2)],
+])
+def test_un_nombre_repetido_no_abre_ninguno(devices):
+    sd, _ = fake([])
+    equipment(sd, devices)
+    with patch.dict(sys.modules, {"sounddevice": sd}):
+        found = lab.scan(Event())
+    assert max(p.copies for ports in found for p in ports) == 2
+    with pytest.raises(lab.TrialError, match="más de un equipo"):
+        run(sd, chosen=(found[0][0], found[1][0]))
+    sd.Stream.assert_not_called()
+
+
+def test_el_mismo_nombre_en_dos_sistemas_o_en_dos_sentidos_es_valido():
+    sd, _ = fake(NOISE + [-43] * 200)
+    both = info(USB, 1, 2)  # Unos auriculares USB con micrófono.
+    equipment(sd, [both, info(USB, 1, 2, api=1), info(SPEAKERS, 0, 2)])
+    run(sd, chosen=(lab.Port("MME", USB), lab.Port("MME", USB)))
+    assert sd.Stream.call_args.kwargs["device"] == (0, 0)
+    run(sd, chosen=(lab.Port("Windows WASAPI", USB), lab.Port("Windows WASAPI", USB)))
+    assert sd.Stream.call_args.kwargs["device"] == (1, 1)
 
 
 def test_sin_formato_comun_o_de_otro_sistema_no_abre():
@@ -265,17 +290,55 @@ def test_recuentos_por_separado():
     assert "2 repetidas, 1 canceladas, 0 con error" in text and "8/8 (secundario)" in text
 
 
-@pytest.mark.parametrize(("cut", "early"), [(1.48, 1), (1.50, 1), (1.52, 0)])
-def test_un_corte_no_posterior_a_la_senal_es_prematuro(cut, early):
-    s = lab.score(series(voice=[(cut, cut)]), "level")
+@pytest.mark.parametrize(("criterion", "cut", "early"), [
+    ("level", 1.48, 1), ("level", 1.50, 1), ("level", 1.52, 0),
+    ("persistent", 1.52, 1), ("persistent", 1.58, 1), ("persistent", 1.60, 0)])
+def test_lo_que_empezo_en_la_senal_o_antes_es_prematuro(criterion, cut, early):
+    s = lab.score(series(voice=[(cut, cut)]), criterion)
     assert (s.early, s.hits) == (early, 1 - early)
+
+
+def voices(*takes):
+    """Una serie con controles en silencio y estas tres tomas de voz."""
+    left = iter(takes)
+    return [next(left) if step == lab.VOICE else decide([-43.] * 200) for step in lab.STEPS]
+
+
+NORMAL = [-43.] * 100 + [-25.] * 17 + [-43.] * 83
+
+
+def test_una_racha_previa_no_gana_por_decidir_despues_de_la_senal():
+    before = decide([-43.] * 67 + [-25.] * 8 + [-43.] * 125)  # Suena de 1.34 a 1.50 s.
+    assert (before.level, before.consecutive, before.persistent) == (1.46, 1.50, 1.54)
+    history = voices(before, decide(NORMAL), decide(NORMAL))
+    held = lab.score(history, "persistent")
+    assert (held.hits, held.early, held.missed) == (2, 1, 0) and lab.verdict(history).startswith("Ningún")
+    assert "Persistencia 1.54 s, prematuro (racha desde 1.46 s)" in lab.summary(history)
+
+
+def test_una_rafaga_previa_descartada_no_invalida_la_voz_posterior():
+    # Siete tramas antes de la señal no bastan. La cuenta se reinicia y decide la voz.
+    take = decide([-43.] * 60 + [-25.] * 7 + [-43.] * 33 + [-25.] * 17 + [-43.] * 83)
+    assert (take.level, take.persistent) == (1.32, 2.20)
+    history = voices(take, decide(NORMAL), decide(NORMAL))
+    assert lab.score(history, "level").early == 1 and lab.score(history, "persistent").hits == 3
+    assert lab.verdict(history).startswith("Solo la persistencia")
+    assert "Persistencia 2.20 s, 0.70 tras la señal" in lab.summary(history)
+
+
+@pytest.mark.parametrize(("first", "decided", "hits"), [(70, 1.58, 0), (71, 1.60, 1)])
+def test_frontera_de_la_racha_con_tramas(first, decided, hits):
+    take = decide([-43.] * (first - 1) + [-25.] * 20 + [-43.] * 60)
+    assert take.persistent == decided
+    assert lab.score(voices(take, decide(NORMAL), decide(NORMAL)), "persistent").hits == 2 + hits
 
 
 @pytest.mark.parametrize(("cuts", "expected"), [
     ({}, "6/8 cumple"),  # Empatan: el más simple y rápido.
     ({"keys": [(4., None)]}, "Solo la persistencia"),
     ({"voice": [(2., None)] + [(2., 2.1)] * 2}, "6/8 cumple"),
-    ({"voice": [(1.4, 1.52)] + [(2., 2.1)] * 2}, "Solo la persistencia"),
+    ({"voice": [(1.4, 1.60)] + [(2., 2.1)] * 2}, "Solo la persistencia"),
+    ({"voice": [(1.4, 1.52)] + [(2., 2.1)] * 2}, "Ningún criterio"),
     ({"keys": [(4., 4.1)]}, "Ningún criterio"),
     ({"alone": [(4., 4.1)]}, "Ningún criterio"),
     ({"voice": [(2., 2.1)] * 2}, "Ningún criterio"),

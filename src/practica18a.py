@@ -111,21 +111,30 @@ class Practica18A:
     # Equipos
 
     @property
-    def chosen(self):
+    def selected(self):
         source, dest = self.source.current(), self.dest.current()
-        return (self.ports[0][source], self.outputs[dest]) if source >= 0 and dest >= 0 else None
+        return (self.ports[0][source] if source >= 0 else None, self.outputs[dest] if dest >= 0 else None)
+
+    @property
+    def repeated(self):
+        return any(port and port.copies > 1 for port in self.selected)
+
+    @property
+    def chosen(self):
+        """Los dos equipos, si están elegidos y su nombre es inequívoco."""
+        return self.selected if all(self.selected) and not self.repeated else None
 
     def show_ports(self, ports):
         """Mantiene lo elegido si sigue ahí. Al empezar propone los predeterminados de Windows."""
-        before = self.chosen
+        before = self.selected
         self.ports = ports
         self.source["values"] = [port.label for port in ports[0]]
-        if before is None:
+        if before[0] is None:
             wanted = next((p for p in ports[0] if p.preferred), None)
         else:
             wanted = before[0] if before[0] in ports[0] else None
-        self.select_source(wanted, before[1] if before else None)
-        return before is None or self.chosen == before
+        self.select_source(wanted, before[1])
+        return before[0] is None or self.selected == before
 
     def select_source(self, port, dest=None):
         self.source.set("")
@@ -164,6 +173,9 @@ class Practica18A:
         self.bar["value"] = i
         if done:
             self.guide["text"] = "Pulsa «Copiar resumen» y pégalo en el chat antes de cerrar."
+        elif not i and self.repeated:
+            self.guide["text"] = ("Hay varios equipos con ese nombre y no puedo saber cuál abriría. Elige otra opción de "
+                                  "la lista, o desconecta el repetido y pulsa «Buscar equipos».")
         elif not i and self.chosen and "USB" not in self.source.get() and any("USB" in p.name for p in self.ports[0]):
             self.guide["text"] = "Hay un micrófono USB y no está elegido. " + GUIDES[STEPS[0]]
         else:

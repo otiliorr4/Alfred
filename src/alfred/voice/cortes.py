@@ -27,13 +27,12 @@ class Port:
     """Una entrada o una salida, por nombre. Su número cambia al conectar o desconectar equipos."""
     api: str
     name: str
-    nth: int = 0  # Posición entre los que se llaman igual.
-    twins: int = 1
+    copies: int = field(default=1, compare=False)  # Más de uno: el nombre no dice cuál se abriría.
     preferred: bool = field(default=False, compare=False)  # El predeterminado de su sistema de audio.
 
     @property
     def label(self):
-        return f"{self.name}{f' ({self.nth + 1})' if self.twins > 1 else ''}   ·   {self.api}"
+        return f"{self.name}{'   ·   nombre repetido' if self.copies > 1 else ''}   ·   {self.api}"
 
 
 @dataclass(frozen=True)
@@ -82,7 +81,7 @@ def prepare(cancel):
 # Dispositivos
 
 def _listed(sd):
-    """[(Port, número actual, datos)] de entradas y de salidas. No abre ninguno."""
+    """{Port: [(número actual, datos)]} de entradas y de salidas. No abre ninguno."""
     apis = sd.query_hostapis()
     found = {"input": [], "output": []}
     for index, info in enumerate(sd.query_devices()):
@@ -97,12 +96,11 @@ def _listed(sd):
                 entries.append((api["name"], name, index, info, api[f"default_{kind}_device"] == index))
     result = []
     for entries in found.values():
-        ports, seen = [], {}
+        named = {}
         for api, name, index, info, preferred in entries:
-            twins = sum(e[:2] == (api, name) for e in entries)
-            nth = seen[api, name] = seen.get((api, name), -1) + 1
-            ports.append((Port(api, name, nth, twins, preferred), index, info))
-        result.append(ports)
+            named.setdefault((api, name), []).append((index, info, preferred))
+        result.append({Port(*key, len(same), any(e[2] for e in same)): [e[:2] for e in same]
+                       for key, same in named.items()})
     return result
 
 
@@ -118,7 +116,7 @@ def scan(cancel):
     _reload(sd)
     if cancel.is_set():
         raise InterruptedError
-    return tuple([port for port, _, _ in ports] for ports in _listed(sd))
+    return tuple(map(list, _listed(sd)))
 
 
 def load(cancel):
@@ -129,7 +127,10 @@ def _locate(sd, chosen):
     _reload(sd)
     located = []
     for port, ports in zip(chosen, _listed(sd)):
-        match = [(index, info) for other, index, info in ports if other == port]
+        match = ports.get(port, [])
+        if len(match) > 1:
+            raise TrialError("Hay más de un equipo con el nombre elegido y no se puede saber cuál es. No se abrió "
+                             "ninguno. Desconecta el repetido y repite, o reinicia la serie para elegir otro.")
         if not match:
             raise TrialError("Falta el micrófono o las bocinas que elegiste. No se usó otro equipo. "
                              "Conéctalos y repite, o reinicia la serie para elegir.")
@@ -177,9 +178,14 @@ class Score:
                 and not self.alone_cuts and not self.key_cuts)
 
 
-def early(cut):
-    """Un corte en la misma trama de la señal tampoco pudo responder a ella."""
-    return cut <= CUE / FPS
+def began(cut, criterion):
+    """Cuándo se cumplió 6/8 por primera vez en la racha que decidió. Solo la persistencia espera después."""
+    return (round(cut * FPS) - (PERSIST - 1 if criterion == "persistent" else 0)) / FPS
+
+
+def early(cut, criterion):
+    """Lo que empezó en la señal o antes no pudo responder a ella, aunque se decidiera después."""
+    return began(cut, criterion) <= CUE / FPS
 
 
 def score(history, criterion):
@@ -189,8 +195,8 @@ def score(history, criterion):
         if step == VOICE:
             total.voices += 1
             total.missed += cut is None
-            total.early += cut is not None and early(cut)
-            total.hits += cut is not None and not early(cut)
+            total.early += cut is not None and early(cut, criterion)
+            total.hits += cut is not None and not early(cut, criterion)
         elif step == ALONE:
             total.alone += 1
             total.alone_cuts += cut is not None
@@ -211,12 +217,16 @@ def verdict(history):
     return "Ningún criterio cumple la referencia piloto (3/3 y 0/6). Conserva estos resultados."
 
 
-def _stamp(step, cut):
+def _stamp(step, take, criterion):
+    cut = getattr(take, criterion)
     if cut is None:
         return "sin corte"
     if step != VOICE:
         return f"{cut:.2f} s, falso corte"
-    return f"{cut:.2f} s, prematuro" if early(cut) else f"{cut:.2f} s, {cut - CUE / FPS:.2f} tras la señal"
+    if not early(cut, criterion):
+        return f"{cut:.2f} s, {cut - CUE / FPS:.2f} tras la señal"
+    start = began(cut, criterion)
+    return f"{cut:.2f} s, prematuro" + (f" (racha desde {start:.2f} s)" if start < cut else "")
 
 
 def summary(history, discarded=None):
@@ -227,7 +237,7 @@ def summary(history, discarded=None):
         lines.append(f"1 · {CALIBRATION} · fondo {first.background:.1f} · referencia {first.sustained:.1f} dBFS · "
                      f"Serena sobre el fondo {first.sustained - first.background:.1f} dB")
     for i, (step, take) in list(enumerate(zip(STEPS, history), 1))[1:]:
-        cuts = " · ".join(f"{name} {_stamp(step, getattr(take, key))}" for name, key in CRITERIA)
+        cuts = " · ".join(f"{name} {_stamp(step, take, key)}" for name, key in CRITERIA)
         lines.append(f"{i} · {step} · fondo {take.background:.1f} · sostenido {take.sustained:.1f} · "
                      f"umbral {take.threshold:.1f} · {cuts} · racha 6/8 {take.longest * 1000:.0f} ms")
     for name, key in CRITERIA if len(history) > 1 else ():
