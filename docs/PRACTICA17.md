@@ -83,15 +83,17 @@ Validación física: en modo real, con micrófono USB y OpenAI, dos llamadas die
 
 La 17 deletrea en la voz las referencias técnicas, como AS5600, KY-040 o 2N2222. La pantalla y lo que recibe la IA conservan el texto original.
 
-- Se reconoce como referencia una palabra con letras mayúsculas y cifras, con guiones opcionales. Empieza por letra, o por cifra si después una letra va seguida de otra cifra. 5V, 3.3V o 5-10V siguen siendo cantidades.
+- Se reconoce como referencia una palabra con letras mayúsculas y cifras, con guiones opcionales. Empieza por letra, o por cifra si después una letra va seguida de otra cifra. 5V, 3.3V o 5-10V siguen siendo cantidades. Tras «modelo:» o «sensor,» también se reconoce. Dentro de una dirección, una versión o un decimal, como A1:B2 o LM2596-3.3, no.
 - Se deletrea antes de leer unidades, signos o ganancias. Así «AB-05V» acaba en «uve» y no en «voltios».
-- Cada letra lleva su nombre («uve», «uve doble», «i griega») y cada cifra se dice por separado. Una coma separa letras y cifras en las referencias de más de tres caracteres, y «guion» separa los grupos. F8 se lee «efe ocho».
+- Cada letra lleva su nombre («uve», «uve doble», «i griega») y cada cifra se dice por separado. La voz monta la referencia nombre a nombre, con silencios fijos: unos 100 a 160 ms entre letras o cifras, algo más entre grupos y en torno a «guion», y unos 300 a 400 ms antes de seguir la oración. Al final de la respuesta no añade espera. La prosa conserva su ritmo.
+- Cada nombre se sintetiza una vez por ventana y se reutiliza. Mientras la IA piensa se preparan las cifras y «guion». Al responder se sintetizan a la vez, de tres en tres, la prosa y los nombres que falten. En una ventana nueva, el primer tramo con un modelo tarda unos 0.2 a 0.5 s más que en la ronda anterior.
 - Una referencia nunca se reparte entre dos audios. Si la respuesta deletreada no cabe en los límites de lectura, queda en pantalla entera.
-- Queda en pantalla, sin deletrear, si va junto a palabras como serie, licencia, IMEI, matrícula o código de verificación, si tiene más de 14 caracteres o cuatro guiones, o si une cifras con un guion, como 12-34. Los filtros de privacidad se aplican también después de quitar las negritas.
+- Una respuesta que declara un dato privado con su valor queda en pantalla, aunque no haya ningún modelo: «El número de serie es …», «Tu código de verificación es …», «La licencia es …», también en minúsculas, con espacios o tras quitar negritas. Mencionar sin valor «en serie» o «el usuario» no la bloquea.
+- También queda en pantalla una referencia de más de 14 caracteres o cuatro guiones, una que une cifras con un guion, como 12-34, y una letra pegada a una cantidad, como «ab-05V», para no leerla como voltios.
 - La indicación al modelo le pide escribir los modelos con su grafía exacta y solo si los conoce con certeza.
 - La 16B no cambia.
 
-`outputs/Serena-17-Referencias.wav`, fuera del repositorio, tiene 30 s de ejemplos públicos o ficticios leídos por Serena a 1.10. El criterio es poder escribir cada referencia al oírla.
+Fuera del repositorio, `outputs/Serena-17-Referencias.wav` tiene la lectura de la ronda 2 y `outputs/Serena-17-Ronda3-AB.wav` compara en 55 s la ronda 2 con la 3, con su hoja de claves. El criterio es poder escribir cada referencia al oírla y seguir la oración después.
 
 ## Límites conocidos
 
@@ -100,4 +102,4 @@ La 17 deletrea en la voz las referencias técnicas, como AS5600, KY-040 o 2N2222
 - Si Small inventa texto con un ruido que Silero tomó por voz, esa continuación se enviaría. Los filtros de confianza de Small reducen el riesgo, pero no lo eliminan.
 - Tras una despedida Serena no dice nada. La ventana muestra que la sesión terminó.
 - No se puede interrumpir a Serena con la voz.
-- Una vocal suelta al principio o al final de una referencia, como en «el A-10A», puede fundirse con la palabra de al lado. Las referencias en minúsculas o con mayúsculas y minúsculas mezcladas, como «esp32», se leen como antes.
+- La lista de etiquetas privadas es heurística. Una respuesta inocente como «El código de error es 3» queda en pantalla. Las referencias en minúsculas o con mayúsculas y minúsculas mezcladas, como «esp32», se leen como antes.
