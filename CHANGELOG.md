@@ -6,7 +6,8 @@
 - «Eso es todo», «Gracias, eso es todo» y «Termina la conversación» terminan la sesión sin consultar. «Alfred» en el seguimiento vuelve a saludar sin enviarse.
 - `dialogo.take` admite un límite de inicio que no recorta una frase ya empezada. La 16B separa la transcripción y el envío para reutilizarlos, sin cambiar su comportamiento.
 - Modo `--simulado` con respuestas fijas para probar la lógica sin OpenAI. El resumen distingue llamadas, botón y continuaciones, y por qué volvió a esperar el nombre.
-- Falta la validación con voz y proveedor reales.
+- Validada con voz y proveedor reales en dos llamadas: cuatro respuestas, dos en continuación.
+- Ronda 2: deletrea en la voz los modelos de componentes, como AS5600, KY-040 o AB-05V, antes de leer unidades. La pantalla y el proveedor conservan el original. Una referencia privada, larga o ambigua queda en pantalla. La 16B no cambia.
 
 ## Práctica 16B · Conversación libre por voz
 

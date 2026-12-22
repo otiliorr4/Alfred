@@ -77,7 +77,21 @@ Las pruebas automáticas usan el núcleo real con proveedor, voz, reloj y dispos
 
 En un ensayo con Small, Silero y Serena reales, voz sintética a velocidad real y el proveedor simulado, una llamada dio tres respuestas con un saludo. La tercera pregunta empezó a los 5.84 s y se transcribió entera. El proveedor simulado recibió uno, dos y tres mensajes, y la sesión volvió a esperar el nombre.
 
-Falta la prueba con tu voz, el micrófono USB y OpenAI.
+Validación física: en modo real, con micrófono USB y OpenAI, dos llamadas dieron cuatro respuestas leídas, dos de ellas en continuación, y ambos retornos a la espera del nombre. Se valoraron bien la naturalidad, el hilo de la conversación, la interfaz y los seis segundos. El modo simulado, todas las cancelaciones y las voces ajenas no se probaron por separado. El único problema fue que los modelos alfanuméricos eran difíciles de entender de oído.
+
+## Modelos de componentes
+
+La 17 deletrea en la voz las referencias técnicas, como AS5600, KY-040 o 2N2222. La pantalla y lo que recibe la IA conservan el texto original.
+
+- Se reconoce como referencia una palabra con letras mayúsculas y cifras, con guiones opcionales. Empieza por letra, o por cifra si después una letra va seguida de otra cifra. 5V, 3.3V o 5-10V siguen siendo cantidades.
+- Se deletrea antes de leer unidades, signos o ganancias. Así «AB-05V» acaba en «uve» y no en «voltios».
+- Cada letra lleva su nombre («uve», «uve doble», «i griega») y cada cifra se dice por separado. Una coma separa letras y cifras en las referencias de más de tres caracteres, y «guion» separa los grupos. F8 se lee «efe ocho».
+- Una referencia nunca se reparte entre dos audios. Si la respuesta deletreada no cabe en los límites de lectura, queda en pantalla entera.
+- Queda en pantalla, sin deletrear, si va junto a palabras como serie, licencia, IMEI, matrícula o código de verificación, si tiene más de 14 caracteres o cuatro guiones, o si une cifras con un guion, como 12-34. Los filtros de privacidad se aplican también después de quitar las negritas.
+- La indicación al modelo le pide escribir los modelos con su grafía exacta y solo si los conoce con certeza.
+- La 16B no cambia.
+
+`outputs/Serena-17-Referencias.wav`, fuera del repositorio, tiene 30 s de ejemplos públicos o ficticios leídos por Serena a 1.10. El criterio es poder escribir cada referencia al oírla.
 
 ## Límites conocidos
 
@@ -86,3 +100,4 @@ Falta la prueba con tu voz, el micrófono USB y OpenAI.
 - Si Small inventa texto con un ruido que Silero tomó por voz, esa continuación se enviaría. Los filtros de confianza de Small reducen el riesgo, pero no lo eliminan.
 - Tras una despedida Serena no dice nada. La ventana muestra que la sesión terminó.
 - No se puede interrumpir a Serena con la voz.
+- Una vocal suelta al principio o al final de una referencia, como en «el A-10A», puede fundirse con la palabra de al lado. Las referencias en minúsculas o con mayúsculas y minúsculas mezcladas, como «esp32», se leen como antes.
