@@ -36,7 +36,7 @@ Son unos once segundos por toma, algo más de tres minutos de audio.
 
 Cada ronda usa la misma frase de Serena para sus cinco escenarios. El orden cambia entre rondas y ningún escenario ocupa dos veces el mismo lugar.
 
-**Los resultados se ven al final**, para que no influyan en cómo se habla ni en qué se repite. **Repetir última** es solo para distracciones. El resumen anota la toma repetida y qué había dado. Una mala detección no se repite, es el dato que se busca. **Esc**, minimizar o cerrar cancelan la toma.
+**Los resultados se ven al final**, para que no influyan en cómo se habla ni en qué se repite. **Repetir última** es solo para distracciones. El resumen final anota la toma repetida y qué había dado. A mitad de la serie, **Copiar resumen** da un diagnóstico con el progreso, los descartes y las tomas no evaluables, sin adelantar resultados. Una mala detección no se repite, es el dato que se busca. **Esc**, minimizar o cerrar cancelan la toma.
 
 ## Los cuatro métodos
 
@@ -84,11 +84,23 @@ Solo vale la primera decisión de cada método. Una anterior invalida la toma au
 | Acierto | Después de lo anterior |
 | Omisión | Ninguna decisión en una toma con voz |
 | Falso corte | Cualquier decisión con Serena sola o con teclado. Si llega antes de TECLEA, el resumen lo dice |
-| No evaluable | No hubo alineación o falló Silero. Nunca cuenta como control correcto |
+| No evaluable | No hubo alineación, o Silero falló o dio valores fuera de 0 a 1. Nunca cuenta como control correcto |
 
 La referencia piloto es **9/9 con voz y 0/6 en los controles**, con las quince tomas evaluables. Otro método que la cumpla se menciona, pero no sustituye al candidato.
 
 Si falta Silero, la ventana lo dice al cargar y no deja empezar.
+
+## Si se pierde la señal del micrófono
+
+Restar a Serena de una entrada en ceros deja su voz en negativo, y Silero la oye como si alguien hablara. Un corte del micrófono podría contar como acierto. Por eso cada toma, también las dos de preparación, comprueba la grabación original antes de analizarla.
+
+- Se buscan tramos de **5 ms o más con todas las muestras idénticas**, sean ceros u otro valor congelado. Si suman **20 ms**, la toma se descarta como pérdida de captura. Se avisa, consta en el resumen y se repite con F8.
+- Solo se mira donde la medición usa el audio: el silencio que mide el fondo y desde que llega la voz de Serena hasta que termina su frase. El arranque y la cola no cuentan.
+- La regla no conoce el escenario ni las señales.
+- Un micrófono que funciona tiene ruido. Una voz suave, una pausa o un cruce por cero no repiten el mismo valor durante 5 ms, ni siquiera con un ruido de −96 dBFS a 16 bits.
+- **Margen.** En la simulación hicieron falta unos 160 ms de ceros seguidos para fingir una voz.
+
+**Lo que no detecta.** No adivina otras causas. Una bajada parcial de la ganancia, un silencio con ruido o pérdidas repetidas de menos de 5 ms pueden pasar. En la simulación, bajar la ganancia 6 dB a mitad de la frase también fingió una voz, y bajarla 3 dB no. Un micrófono que entrega silencio digital en las pausas se rechazará, porque la resta tampoco sería fiable con él.
 
 ## Alineación con menos audio
 
@@ -106,6 +118,7 @@ Con las mismas tomas se calcula qué habría pasado al alinear con 0.1, 0.3 o 0.
 
 - Tres tomas por escenario sirven para elegir el siguiente paso, no para garantizar un porcentaje. Con 9 de 9, el fallo real aún podría rondar el 28 % (límite superior al 95 %).
 - En la toma mixta, una detección tras HABLA es compatible con la voz, pero el teclado sigue sonando y también pudo causarla. La toma de teclado solo ayuda a valorarlo.
+- Un cambio de ganancia del micrófono durante la toma, automático o no, deja parte de Serena sin restar y puede parecer una voz.
 - Detecta actividad de voz. No sabe quién habla. Una televisión u otra persona también podrían activarlo.
 - No mide si se conservan las palabras.
 - «Voz normal» y «voz suave» dependen de cada persona. El resumen incluye su nivel.

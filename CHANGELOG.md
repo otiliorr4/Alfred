@@ -8,6 +8,7 @@
 - Las señales TECLEA y HABLA se anotan al pintarse. Una señal tardía invalida la toma. Los resultados se ven al terminar la serie y lo repetido queda anotado.
 - Compara, solo como diagnóstico, la alineación con 0.1, 0.3, 0.5 y 1.5 s.
 - Piezas compartidas para reutilizar la captura de la 18A.2, la combinación de la 13B y los avisos del flujo. Las prácticas anteriores se comportan igual.
+- Ronda 2: una toma que pierde la señal del micrófono se descarta. Antes, restar a Serena de una entrada en ceros podía contar como voz. Las puntuaciones de Silero fuera de 0 a 1 o con otra forma ya no se aceptan, tampoco en la 18A.2. La copia a mitad de la serie no adelanta resultados. Los parámetros del experimento no cambian.
 - Probada con dobles y simulación. Pendiente de la serie física. La 18A.2 se integró en la PR 17.
 
 ## Práctica 18A.2 · Reducción del eco
