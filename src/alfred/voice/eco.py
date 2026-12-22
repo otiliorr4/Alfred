@@ -266,18 +266,21 @@ def evaluate(mic, played, model, vad=None):
 
 
 def scores(vad, x):
-    """Puntuación de voz de cada ventana completa de 32 ms. None si Silero falta o falla."""
+    """Puntuación de voz, de 0 a 1, de cada ventana completa de 32 ms. None si Silero falta, falla o da otra cosa."""
     size = filtro_voz.WINDOW
     count = len(x) // size
     padded = np.zeros((count + 1) * size, dtype=np.float32)  # Una ventana extra, como en la 13B.
     try:
         padded[:count * size] = x[:count * size]
-        result = np.array(vad(padded)).reshape(-1)[:count]
+        result = np.array(vad(padded)).reshape(-1)
     except Exception:
         return None
     finally:
         padded.fill(0)  # También si Silero falla.
-    return result if len(result) == count and np.isfinite(result).all() else None
+    if len(result) != count + 1 or result.dtype.kind not in "fiu":
+        return None
+    result = result[:count]
+    return result if ((result >= 0) & (result <= 1)).all() else None  # NaN tampoco lo cumple.
 
 
 def _voices(vad, *signals):
@@ -334,7 +337,9 @@ def load(cancel):
 
 @contextmanager
 def capture(clip, hz, chosen, cancel, notify, gate=None):
-    """Una toma con el flujo ya cerrado: micrófono y salida a 16 kHz, y frecuencia usada. Al salir borra el audio."""
+    """Una toma con el flujo ya cerrado: micrófono y salida a 16 kHz, frecuencia usada y micrófono sin convertir.
+
+    Al salir borra el audio."""
     if cancel.is_set():
         raise InterruptedError
     import sounddevice as sd
@@ -360,7 +365,7 @@ def capture(clip, hz, chosen, cancel, notify, gate=None):
         if np.count_nonzero(np.abs(mic) >= .99) >= 3:
             raise Saturated("El micrófono se saturó. Baja el volumen y empieza la serie otra vez.")
         heard = _resample(mic.ravel(), rate)
-        yield heard, _resample(played, rate), rate
+        yield heard, _resample(played, rate), rate, mic.ravel()
         if cancel.is_set():
             raise InterruptedError
     finally:
@@ -371,7 +376,7 @@ def capture(clip, hz, chosen, cancel, notify, gate=None):
 
 def measure(voice, step, chosen, model, cancel, notify):
     """Una toma. La primera devuelve la calibración. Las otras necesitan su modelo y no lo cambian."""
-    with capture(voice.clips[PLAYS[step]], voice.hz, chosen, cancel, notify) as (heard, sent, _):
+    with capture(voice.clips[PLAYS[step]], voice.hz, chosen, cancel, notify) as (heard, sent, *_):
         result = fit(heard, sent) if step == 0 else evaluate(heard, sent, model, voice.vad)
     return result
 

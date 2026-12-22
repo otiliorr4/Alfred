@@ -54,7 +54,7 @@ class Practica18A3(Practica18A2):
         takes = self.history[2:]
         text = ("Tomas registradas:\n" + "\n".join(f"{i} · {s}" for i, (s, _) in enumerate(zip(self.STEPS, self.history), 1))
                 + "\n\nLos resultados aparecen al final, para que no influyan en las tomas que faltan.")
-        blind = sum(t.rest is None or not (t.mic.vad and t.rest.vad) for t in takes)
+        blind = sum(lab._blind(t) is not None for t in takes)
         if blind:
             text += (f"\n\nNo se pudieron evaluar del todo: {blind}. Quedan anotadas y no hay que repetirlas. Si pasa más de "
                      "una vez, copia el resumen y avisa antes de seguir.")

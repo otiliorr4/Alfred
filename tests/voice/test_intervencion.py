@@ -240,6 +240,26 @@ def test_sin_alineacion_solo_se_evalua_el_microfono(ready):
         lab.analyse(mic, PLAYED["ronda 1"], ready[0], None, None, {})
 
 
+def test_los_limites_de_silero_son_validos_y_lo_demas_no_se_evalua(ready):
+    seen = []
+
+    def giving(change):
+        return lambda x: seen.append(x) or change(np.full(len(x) // 512, .2))
+
+    x = np.ones(5130)
+    for value in (0., 1.):
+        assert (eco.scores(giving(lambda s: s * 0 + value), x) == value).all()
+    bad = (lambda s: s - .21, lambda s: s + .81, lambda s: s * np.nan, lambda s: s + np.inf, lambda s: s[:-1],
+           lambda s: np.stack([s, s], 1), lambda s: s.astype(str), lambda s: s + 0j, lambda s: s > 0, lambda s: None,
+           lambda s: 1 / 0)
+    assert [eco.scores(giving(f), x) for f in bad] == [None] * len(bad)
+    assert len(seen) == 13 and not any(a.any() for a in seen)
+    for value in (-1., 1.1):
+        take = analyse(ready, scene(VOICE), VOICE, lambda x: np.full(len(x) // 512, value))
+        assert [lab.outcome(3, take, m) for m in (MIC_VAD, REST_VAD)] == [lab.UNKNOWN] * 2
+        assert lab.outcome(3, take, REST) == lab.HIT
+
+
 @pytest.mark.parametrize("vad", [None, Mock(side_effect=RuntimeError), lambda x: silero(x) * np.nan])
 def test_sin_silero_no_se_inventan_controles_correctos(ready, vad):
     take = analyse(ready, scene(ALONE), vad=vad)
@@ -452,6 +472,98 @@ def test_un_fallo_del_analisis_borra_tambien_el_residuo(ready, audio, monkeypatc
     assert audio() == []
 
 
+# Pérdida de señal
+
+def losing(sd, start, stop, value=0.):
+    """Sustituye la entrada entre dos instantes, en segundos desde la voz de Serena, sin que el controlador avise."""
+    play = sd.Stream.return_value.start.side_effect
+
+    def begin():
+        options = sd.Stream.call_args.kwargs
+        size, callback, at = options["blocksize"], options["callback"], iter(range(10 ** 6))
+
+        def spoiled(data, *args):
+            t = (next(at) - live.BACKGROUND + np.arange(size) / size) / 50 - ONSET
+            data[(t >= start) & (t < stop)] = value
+            callback(data, *args)
+
+        options["callback"] = spoiled
+        play()
+
+    sd.Stream.return_value.start.side_effect = begin
+    return sd
+
+
+@pytest.mark.parametrize("step", [0, 1, *(step_of(s) for s in (ALONE, VOICE, KEYS))])
+@pytest.mark.parametrize(("start", "stop", "value"), [
+    (.5, .8, 0.), (2.5, 3., 0.), (4.6, 4.7, 0.), (4.4, 99., 0.), (4.4, 99., .02), (-.4, -.1, 0.)],
+    ids=["alineación", "tras alinear", "en medio", "hasta el final", "valor congelado", "fondo"])
+def test_perder_la_senal_descarta_cualquier_toma(prepared, audio, step, start, stop, value):
+    marks = lab.Marks()
+    sd = losing(fake([130], RATE, gain=.2, extra=acting(step, marks))[0], start, stop, value)
+    with pytest.raises(lab.TrialError, match="Se perdió la señal"):
+        run(sd, step, prepared[:step], marks)
+    assert audio() == [] and sd.Stream.return_value.close.call_count == 1
+
+
+def test_calibrar_sin_senal_no_aconseja_subir_el_volumen():
+    with pytest.raises(lab.TrialError, match="Se perdió la señal"):
+        run(losing(fake([130], RATE, gain=.2)[0], .15, 99.), 0)
+
+
+@pytest.mark.parametrize("scenario", lab.SPOKEN)
+def test_una_entrada_silenciada_ya_no_parece_una_voz(prepared, scenario, monkeypatch):
+    """Sin la comprobación, restar a Serena de una entrada en ceros la deja en negativo y cuenta como acierto."""
+    step, marks = step_of(scenario), lab.Marks()
+
+    def muted():
+        return losing(fake([130], RATE, gain=.2, extra=acting(step, marks, speak=False))[0], 4.42, 99.)
+
+    with pytest.raises(lab.TrialError, match="Se perdió la señal"):
+        run(muted(), step, prepared, marks)
+    monkeypatch.setattr(lab, "lost", lambda *_: 0.)
+    assert lab.outcome(step, run(muted(), step, prepared, marks), REST_VAD) == lab.HIT
+
+
+@pytest.mark.parametrize(("start", "stop"), [(-1.2, -.99), (-.04, .08), (7.6, 99.), (3., 3.01)],
+                         ids=["arranque", "antes del eco", "cola", "una pérdida de 10 ms"])
+def test_lo_que_no_afecta_a_la_medicion_se_admite(prepared, start, stop):
+    sd = losing(fake([130], RATE, gain=.2)[0], start, stop)
+    take = run(sd, 2, prepared)
+    assert [lab.outcome(2, take, m) for m in lab.METHODS] == [lab.CLEAN] * 4
+
+
+@pytest.mark.parametrize("rate", [16000, 44100, 48000])
+def test_mide_solo_muestras_identicas_dentro_del_tramo(rate):
+    x = np.random.default_rng(2).normal(size=rate).astype("float32") * .001
+    whole = ((0., 1.),)
+
+    def spoil(*spans, value=0.):
+        y = x.copy()
+        for a, seconds in spans:
+            y[round(a * rate):round(a * rate) + round(seconds * rate)] = value
+        return y
+
+    one = 2 / rate
+    assert lab.lost(x, rate, whole) == 0 and lab.lost(np.zeros(rate), rate, whole) == 1
+    assert lab.lost(spoil((.2, .004)), rate, whole) == 0
+    assert lab.lost(spoil((.2, .006)), rate, whole) == pytest.approx(.006, abs=one)
+    assert lab.lost(spoil((.2, .1), value=-.3), rate, whole) == pytest.approx(.1, abs=one)
+    assert lab.lost(spoil((.2, .008), (.4, .008), (.9, .1)), rate, whole) == pytest.approx(.116, abs=3 * one)
+    assert lab.lost(spoil((.2, .1)), rate, ((0., .25), (.28, .5))) == pytest.approx(.07, abs=2 * one)
+    assert lab.lost(spoil((.2, .1)), rate, ((.3, .9),)) == pytest.approx(0, abs=one)
+
+
+@pytest.mark.parametrize("level", [-96., -90., -70.])
+def test_un_sonido_debil_o_una_pausa_no_son_una_perdida(level):
+    """Con 16 bits y un ruido de un solo escalón, muy por debajo del de una habitación."""
+    x = np.random.default_rng(4).normal(size=5 * 48000) * 10 ** (level / 20)
+    x[48000:96000] += tone(48000, PERSON, 48000) * 10 ** (-60 / 20)
+    x = (np.round(x * 32767) / 32767).astype("float32")
+    assert lab.lost(x, 48000, ((0., 5.),)) == 0
+    assert lab.lost(tone(48000, 50, 48000), 48000, ((0., 1.),)) == 0  # Cruces por cero.
+
+
 # Puntuación
 
 def made(scenario, combined=None, level=None, *, vad=True, rest=True):
@@ -527,11 +639,19 @@ def test_un_falso_corte_anterior_a_teclea_no_se_atribuye_al_teclado():
         assert f"falso corte {part}" in lab._why(step_of(KEYS), made(KEYS, at), REST_VAD)
 
 
-@pytest.mark.parametrize("n", [0, 1, 2, 3])
-def test_el_resumen_parcial_no_decide(n):
-    text = lab.summary(history(perfect())[:n])
-    assert "Serie incompleta. Sin decisión." in text and "cumple" not in text
-    assert ("Evaluadas" in text) == (n > 2)
+@pytest.mark.parametrize("n", [0, 1, 2, 7, 16])
+def test_el_resumen_parcial_informa_del_progreso_sin_resultados(n):
+    takes = perfect()
+    takes[3], takes[4] = made(SOFT, rest=False), made(MIXED, vad=False)
+    text = lab.summary(history(takes)[:n], {"repetidas": 1, "canceladas": 2, "fallidas": 1}, [(1, "Se perdió audio.")],
+                       [(3, lab.MISSED)])
+    for part in (f"Copia parcial, {n} de 17 tomas", "Serie incompleta. Sin decisión.", "2 canceladas",
+                 "Fallida la 2: Se perdió audio.", "Repetida la 4, voz normal\n"):
+        assert part in text, part
+    assert ("No evaluable la 6, voz suave: sin alineación" in text) == (n > 5)
+    assert ("No evaluable la 7, teclado y voz: Silero no respondió" in text) == (n > 6)
+    for word in ("CANDIDATO", "6/8", "acierto", "corte ", "omisión", "cumple", "umbral", "HABLA", "/3"):
+        assert word not in text, word
 
 
 def test_no_importa_el_nucleo_ni_el_reconocedor_ni_escribe():

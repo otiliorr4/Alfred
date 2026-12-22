@@ -44,6 +44,7 @@ AFTER = 3.  # Voz de Serena que debe quedar tras la señal de hablar.
 WINDOW = 8  # Tramas de 20 ms de cada decisión de nivel.
 MARGIN = .1  # Lo que suena antes no puede ser una respuesta a la pantalla. Cubre además el retardo de la entrada.
 PREFIXES = .1, .3, .5, 1.5
+FROZEN, LOST = .005, .02  # Segundos de muestras idénticas que cuentan como pérdida y total que invalida la toma.
 
 MIC, REST = "mic", "rest"
 # Método: ruta y si exige además a Silero. El candidato se eligió antes de medir.
@@ -186,6 +187,27 @@ def decide(x, start, background, reference, vad):
 
 # Análisis
 
+def lost(x, rate, spans):
+    """Segundos sin señal dentro de spans, en la entrada sin convertir.
+
+    Un micrófono que funciona tiene ruido y nunca repite el mismo valor durante milisegundos, tampoco con una voz
+    suave o en una pausa. Restar el eco de una entrada perdida deja a Serena en negativo, y Silero la oye como voz.
+    """
+    same = np.concatenate([[False], x[1:] == x[:-1], [False]])
+    edges = np.flatnonzero(same[1:] != same[:-1])
+    first, last = edges[::2], edges[1::2] + 1
+    long = last - first >= FROZEN * rate
+    return sum(np.maximum(0, np.minimum(last[long], b * rate) - np.maximum(first[long], a * rate)).sum()
+               for a, b in spans) / rate
+
+
+def _intact(x, rate, begin, end):
+    """Exige señal en el silencio que mide el fondo y en el tramo indicado. No conoce el escenario ni las señales."""
+    if lost(x, rate, ((.1, eco.PRE - .05), (begin / RATE, end / RATE))) >= LOST:
+        raise TrialError("Se perdió la señal del micrófono durante la toma. Comprueba el cable y que no esté "
+                         "silenciado, y repite con F8.")
+
+
 def analyse(raw, played, model, reference, vad, seen):
     """Con reference None devuelve la referencia. La alineación usa solo el inicio, antes de cualquier señal."""
     played, mic = eco._high(played), eco._high(raw)
@@ -227,15 +249,21 @@ def measure(voice, step, chosen, prepared, marks, cancel, notify):
     due = {cue: round((eco.PRE + voice.starts[name] + WHEN[cue]) * FPS) for cue in cues}
     fitted, reference = (*prepared, None, None)[:2]
     try:
-        with eco.capture(voice.clips[name], voice.hz, chosen, cancel, notify, Clock(due, marks)) as (heard, sent, rate):
+        with eco.capture(voice.clips[name], voice.hz, chosen, cancel, notify, Clock(due, marks)) as (heard, sent, rate, mic):
+            if step and rate != fitted.rate:
+                raise TrialError("Cambió la configuración de audio desde la calibración. Reinicia la serie.")
+            played = eco._high(sent)
             if step == 0:
+                # Aún no se conoce el retardo. Tras ajustar se comprueba el tramo completo.
+                first, last = eco._spoken(played)
+                _intact(mic, rate, first + round(eco.LATENCY * RATE), last)
                 result = Fitted(eco.fit(heard, sent), rate)
                 if result.model.delay + eco.LEAD + eco.PREFIX + eco.GUARD > (WHEN[TYPE] - SAFE) * RATE:
                     raise TrialError("El sonido tarda demasiado en llegar al micrófono y la alineación se mezclaría con "
                                      "las señales. Usa bocinas con cable y repite.")
-            else:
-                if rate != fitted.rate:
-                    raise TrialError("Cambió la configuración de audio desde la calibración. Reinicia la serie.")
+            begin, _, end = eco.span(played, result.model if step == 0 else fitted.model, len(heard))
+            _intact(mic, rate, begin, end)
+            if step:
                 if any(cue not in marks.seen or marks.seen[cue] - due[cue] > LATE * FPS for cue in cues):
                     raise TrialError("La pantalla mostró tarde la señal. Cierra otras aplicaciones y repite.")
                 result = analyse(heard, sent, fitted.model, reference, voice.vad, marks.seen)
@@ -338,6 +366,13 @@ def _detail(step, take):
     return text
 
 
+def _blind(take):
+    """Por qué no se pudieron evaluar todos los métodos. None si se pudo. No revela ningún resultado."""
+    if take.rest is None:
+        return "sin alineación"
+    return None if take.mic.vad and take.rest.vad else "Silero no respondió"
+
+
 def _low(name):
     return name if name == ALONE else name.lower()
 
@@ -371,8 +406,8 @@ def _prefixes(takes):
 
 
 def summary(history, discarded=None, failures=(), redone=()):
-    """Sin audio, nombres de equipos, rutas ni textos."""
-    takes = history[2:]
+    """Sin audio, nombres de equipos, rutas ni textos. Con la serie a medias no incluye ningún resultado."""
+    takes, done = history[2:], len(history) == len(STEPS)
     lines = ["Alfred · Práctica 18A.3 · Cortes simulados, Serena siempre termina"]
     if history:
         c = history[0].calibration
@@ -382,7 +417,11 @@ def summary(history, discarded=None, failures=(), redone=()):
             text += (f", la resta quita {r.drop:.1f} dB. Nivel sostenido de Serena: micrófono {r.mic:.1f}, "
                      f"residuo {r.rest:.1f} dBFS")
         lines.append(text)
-    if takes:
+    if not done:
+        lines.append(f"Copia parcial, {len(history)} de {len(STEPS)} tomas. Los resultados aparecen al terminar.")
+        lines += [f"· No evaluable la {i + 1}, {_low(STEPS[i])}: {_blind(take)}" for i, take in enumerate(takes, 2)
+                  if _blind(take)]
+    else:
         lines.append(f"Evaluadas {len(takes)} de 15. Aciertos con voz sobre 3 y falsos cortes en controles sobre 3:")
         for method in METHODS:
             total = tally(takes, method)
@@ -406,10 +445,12 @@ def summary(history, discarded=None, failures=(), redone=()):
     counts = discarded or {}
     lines.append(f"Tomas descartadas: {counts.get('repetidas', 0)} repetidas, {counts.get('canceladas', 0)} canceladas, "
                  f"{counts.get('fallidas', 0)} fallidas")
-    lines += [f"· Repetida la {i + 1}, {_low(STEPS[i])}: el candidato dio «{text}»" for i, text in redone]
+    lines += [f"· Repetida la {i + 1}, {_low(STEPS[i])}" + (f": el candidato dio «{text}»" if done else "")
+              for i, text in redone]
     lines += [f"· Fallida la {i + 1}: {text}" for i, text in failures]
-    lines += [verdict(takes),
-              "El tiempo desde HABLA incluye tu reacción y no es latencia. El análisis es posterior a la toma. Detectar "
-              "actividad no dice quién habla ni si se entienden las palabras. Con teclado y voz, el teclado también "
-              "pudo causar la detección."]
+    lines.append(verdict(takes))
+    if done:
+        lines.append("El tiempo desde HABLA incluye tu reacción y no es latencia. El análisis es posterior a la toma. "
+                     "Detectar actividad no dice quién habla ni si se entienden las palabras. Con teclado y voz, el "
+                     "teclado también pudo causar la detección.")
     return "\n".join(lines)

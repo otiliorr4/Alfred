@@ -182,11 +182,30 @@ def test_repetir_deja_constancia_de_lo_que_dio_el_candidato(bench):
     app.repeat.invoke()
     assert app.redone == [(3, lab.MISSED), (2, lab.CLEAN)]
     assert len(app.history) == 2 and "omisión" not in shown(app)
+    assert "Repetida la 4, voz normal\n" in app.summary() and "omisión" not in app.summary()
+    bench.run.side_effect = lambda voice, step, *_: result(step)
+    bench.takes(15)
     assert "Repetida la 4, voz normal: el candidato dio «omisión»" in app.summary()
     app.again.invoke()
     assert app.redone and app.history
     app.again.invoke()
     assert not app.redone and not app.history and app.discarded["repetidas"] == 0
+
+
+def test_la_copia_parcial_sirve_de_diagnostico_sin_adelantar_resultados(bench):
+    app = bench.app
+    bench.run.side_effect = [FIRST, SECOND, result(2), lab.TrialError("Se perdió la señal."), result(3, None),
+                             made(lab.KEYS, rest=False), *(result(i) for i in range(5, 17))]
+    bench.takes(6)
+    app.copy.invoke()
+    text = bench.copy.call_args.args[0]
+    for part in ("5 de 17 tomas", "No evaluable la 5, teclado: sin alineación", "Fallida la 4: Se perdió la señal.",
+                 "1 fallidas"):
+        assert part in text and "resultados aparecen al" in text, part
+    assert not any(word in text for word in ("omisión", "acierto", "CANDIDATO", "6/8", "sin corte"))
+    bench.takes(12)
+    app.copy.invoke()
+    assert "CANDIDATO" in bench.copy.call_args.args[0] and "omisión" in bench.copy.call_args.args[0]
 
 
 def test_un_fallo_de_captura_no_avanza_y_consta(bench):
