@@ -109,6 +109,8 @@ La [práctica 17](docs/PRACTICA17.md) usa `src/practica17.py`, que hereda la ven
 
 La [práctica 18A](docs/PRACTICA18A.md) usa `src/practica18a.py` y `voice/cortes.py`. `cortes.Detector` hereda del detector de la 13 y añade la persistencia sobre las mismas tramas. `cortes.measure` reutiliza el flujo dúplex de `interrupcion._stream` con `complete=True`, que termina la frase aunque haya detección, y con los equipos elegidos. Los guarda como `Port`, por nombre, y los localiza de nuevo tras recargar PortAudio, porque su número cambia al desconectar uno. Un nombre repetido en el mismo sistema de audio no se abre. Un solo hilo de la ventana hace todas las llamadas de audio. El tipo de toma y la señal solo llegan a `score` y `summary`, con las decisiones ya tomadas. Allí `began` distingue el inicio de la racha de la hora en que decide la persistencia. No importa el núcleo ni el reconocedor.
 
+La [práctica 18A.2](docs/PRACTICA18A2.md) usa `src/practica18a2.py`, que hereda la ventana de la 18A, y `voice/eco.py`. `eco.measure` entrega a `interrupcion._stream` la frase con silencio alrededor y recoge el micrófono en un búfer de RAM que se borra al salir. `fit` produce un `Model` con la respuesta de la sala, el retardo y el ritmo. `evaluate` lo aplica sin cambiarlo y separa el tramo que estima el desfase del que se puntúa. Solo `Model` y las métricas pasan de una toma a otra. Silero es opcional.
+
 ## Recorrido de un turno
 
 1. La interfaz llama a `Assistant.submit(texto)`. «Recuerda que …» sin pregunta se guarda aquí mismo, sin enviarlo.
