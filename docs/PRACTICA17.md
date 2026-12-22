@@ -1,0 +1,88 @@
+# Práctica 17 · Conversación continua
+
+Llamas a Alfred una vez y sigues hablando. Tras cada respuesta, el micrófono vuelve a abrirse unos segundos para que preguntes otra cosa o aclares un dato sin decir «Alfred». Todo lo demás funciona como en la [práctica 16B](PRACTICA16B.md): Small y Serena en el equipo, el núcleo de Alfred con su permiso y solo consultas de lectura.
+
+## Primero sin coste
+
+La simulación usa tu micrófono, Small y Serena, pero no consulta a OpenAI. Sus respuestas son fijas y dicen cuántos mensajes tuyos lleva la sesión, para comprobar que se conserva el hilo. La ventana muestra **SIMULACIÓN** en el título y en el resumen.
+
+```powershell
+.\.venv\Scripts\python.exe src\practica17.py --simulado
+```
+
+## Con OpenAI
+
+**Cada pregunta, también cada continuación, puede generar costes.**
+
+```powershell
+.\.venv\Scripts\python.exe src\practica17.py
+```
+
+## Guion principal
+
+Espera **Listo para empezar** y pulsa **F8**. La ventana pregunta si quieres el seguimiento. Elige **Activar el seguimiento**.
+
+| Paso | Qué haces | Qué debe pasar |
+| --- | --- | --- |
+| 1 | «Alfred» y espera el saludo | Serena dice «¿Sí, señor?» una sola vez. |
+| 2 | «El motor de mi proyecto oscila al cambiar la referencia del PID. ¿Qué revisarías primero?» | Aparece tu pregunta y el permiso. Pulsa **Permitir en esta ventana**. Serena responde. |
+| 3 | Espera **Puedes seguir hablando** y di «¿Y si reduzco esa ganancia a la mitad?» | Responde sin otro saludo ni otro permiso, sobre la misma ganancia. |
+| 4 | Otra vez tras la señal: «¿Cómo comprobaría si mejoró?» | Responde y vuelve a **Di «Alfred»**. |
+
+En tandas separadas, empezando cada una con «Alfred» y una pregunta:
+
+- **Silencio.** Tras la respuesta no digas nada. A los 6 s vuelve a **Di «Alfred»** sin hablar ni enviar nada.
+- **«Eso es todo».** Dilo tras una respuesta. La sesión termina y el micrófono se cierra.
+- **Sin seguimiento.** Al pulsar F8 elige **Solo con el nombre**. Tras cada respuesta hay que volver a decir «Alfred».
+- Si no reconoce tu «Alfred», **F9** sigue preguntando sin el nombre.
+
+Al terminar pulsa **Copiar resumen**. No incluye lo que se dijo. Anota también si 6 s te dieron tiempo para pensar, si siempre supiste cuándo escuchaba, si cada respuesta siguió el tema y si se envió algo que no querías.
+
+## Cuándo escucha
+
+- Nunca antes de F8 ni mientras eliges el modo. El seguimiento se elige en cada sesión y termina con ella.
+- **Di «Alfred»**: el micrófono está abierto, esperando la llamada. **Puedes seguir hablando**: está abierto para una continuación y muestra los segundos que quedan. **Micrófono cerrado**: no escucha.
+- Tras una respuesta, el micrófono no se abre hasta que la salida de audio terminó y pasó un cuarto de segundo, para no oír la cola de Serena. Nunca escucha mientras habla.
+- Los 6 s limitan cuándo empiezas a hablar, no cuánto dura la frase. Una frase que empieza a tiempo sigue con los límites de la 16B: hasta 12 s y cierre tras un segundo de silencio. Si al vencer acaba de sonar algo, espera como mucho 0.8 s a que se confirme la voz.
+- Cada llamada admite la pregunta y **dos continuaciones**. Después vuelve a **Di «Alfred»**. El contexto se conserva hasta cerrar la ventana.
+- No hay seguimiento tras una respuesta que quedó en pantalla, una pregunta que no entendió o un fallo. Vuelve a esperar el nombre sin pedir que repitas.
+- La sesión dura como máximo cinco minutos y termina tras un minuto sin un intercambio. El silencio, el ruido o una voz rechazada no la prolongan.
+- Esc, minimizar o cerrar terminan la sesión en cualquier momento. Lo que llegue después se descarta. Cancelar no recupera lo ya enviado.
+
+## Qué se envía
+
+- El permiso de la 16B, con tu primera pregunta visible. **Vale para esa pregunta y las siguientes de esta ventana, también las continuaciones sin nombre.** Si dices que no, la sesión termina sin enviar.
+- Con el seguimiento, **cualquier voz cercana que empiece en esos 6 s puede transcribirse y enviarse**, también la de otra persona. Silero distingue la voz del ruido, pero no a quién pertenece.
+- No se envían el audio, las tomas sin voz, las que Small no entiende ni las que duran demasiado. «Alfred» solo vuelve a saludar sin enviarse. «Alfredo» no activa nada.
+- «Eso es todo», «Gracias, eso es todo» y «Termina la conversación», como frase completa, terminan la sesión sin consultar. «No termines la conversación» o «Gracias, pero ¿y si bajo la ganancia?» van a la IA como cualquier pregunta. «Cancela» y «Nada» siguen volviendo a esperar el nombre.
+
+## Cómo leer el resumen
+
+Se mantienen los tiempos de la 16B. Además:
+
+| Dato | Significa |
+| --- | --- |
+| tras «Alfred», tras el botón, en continuación | Cómo empezó cada respuesta de la IA |
+| empezó a hablar | Segundos desde la invitación hasta tu voz en una continuación. Sirve para ajustar los 6 s |
+| Llamada | Qué siguió a cada llamada: respuestas y por qué volvió a esperar el nombre o terminó |
+| Consultas a la IA | Peticiones al proveedor. Una respuesta puede necesitar más de una si consulta el equipo |
+
+## Ajustes
+
+Los 6 s y las dos continuaciones son valores de prueba. Están juntos al principio de `src/alfred/voice/continua.py`, en `FOLLOW` y `FOLLOWUPS`.
+
+## Verificación
+
+Las pruebas automáticas usan el núcleo real con proveedor, voz, reloj y dispositivos simulados. Cubren el hilo en tres respuestas, la aclaración breve, el silencio, la voz que empieza a 5.8 s, la voz tras los 6 s, el teclado, el retardo del detector, despedidas y negaciones, «Alfred» y «Alfredo» en el seguimiento, el permiso rechazado, los límites de tiempo y Esc en cada etapa.
+
+En un ensayo con Small, Silero y Serena reales, voz sintética a velocidad real y el proveedor simulado, una llamada dio tres respuestas con un saludo. La tercera pregunta empezó a los 5.84 s y se transcribió entera. El proveedor simulado recibió uno, dos y tres mensajes, y la sesión volvió a esperar el nombre.
+
+Falta la prueba con tu voz, el micrófono USB y OpenAI.
+
+## Límites conocidos
+
+- Los de la 16B, incluidos el ritmo de 1.10 y el espaciado de las enumeraciones técnicas.
+- Una persona cercana puede iniciar una continuación. No hay identificación del hablante.
+- Si Small inventa texto con un ruido que Silero tomó por voz, esa continuación se enviaría. Los filtros de confianza de Small reducen el riesgo, pero no lo eliminan.
+- Tras una despedida Serena no dice nada. La ventana muestra que la sesión terminó.
+- No se puede interrumpir a Serena con la voz.

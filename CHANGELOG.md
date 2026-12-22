@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## Práctica 17 · Conversación continua
+
+- Nueva ventana. Tras una respuesta hablada, el micrófono se abre de nuevo para seguir sin decir «Alfred», si se elige al iniciar cada sesión. La voz debe empezar en 6 s y cada llamada admite dos continuaciones.
+- «Eso es todo», «Gracias, eso es todo» y «Termina la conversación» terminan la sesión sin consultar. «Alfred» en el seguimiento vuelve a saludar sin enviarse.
+- `dialogo.take` admite un límite de inicio que no recorta una frase ya empezada. La 16B separa la transcripción y el envío para reutilizarlos, sin cambiar su comportamiento.
+- Modo `--simulado` con respuestas fijas para probar la lógica sin OpenAI. El resumen distingue llamadas, botón y continuaciones, y por qué volvió a esperar el nombre.
+- Falta la validación con voz y proveedor reales.
+
 ## Práctica 16B · Conversación libre por voz
 
 - Nueva ventana con una sesión iniciada a mano. «Alfred» abre una pregunta libre, Small la transcribe, el núcleo existente responde y Serena lo lee. Conserva la personalidad, el contexto de la ventana y el permiso previo antes de enviar nada.
