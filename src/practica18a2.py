@@ -10,8 +10,8 @@ class Practica18A2(Practica18A):
     NAME = "18A.2"
     HEADING = "¿Cuánto eco de Serena podemos reducir?"
     NOTE = "Tres tomas en silencio. Aquí nada interrumpe a Serena."
-    PRIVACY = ("El micrófono se abre solo en cada toma. El sonido se procesa unos segundos en la memoria de este equipo "
-               "y se borra. No se guarda, no se transcribe y no sale de aquí.")
+    PRIVACY = ("El micrófono se abre solo en cada toma. El sonido queda en la memoria de este equipo hasta que "
+               "termina el análisis o se cancela, y se borra. No se guarda en disco, no se transcribe y no sale de aquí.")
     STEPS, DONE = eco.STEPS, "Tres de tres"
     INTRO = ("Alfred sabe exactamente qué reproduce. Aquí medimos cuánto de ese sonido puede restar de lo que oye tu "
              "micrófono, también al volver a abrir el audio y con una frase distinta.\n\n"

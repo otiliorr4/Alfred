@@ -29,6 +29,7 @@ FINE = 8  # Sobremuestreo para desplazar fracciones de muestra.
 HEADROOM = 6.  # dB que debe superar Serena al fondo para poder medir.
 BETTER, WORSE = 3., -1.  # Reducción en dB. Fijados antes de la prueba física.
 MOVED = .1  # ms de cambio dentro de una toma que se avisan.
+INSUFFICIENT = "evidencia insuficiente"
 FOCUS = .4  # Parte de la respuesta que deben reunir 100 ms para creer el retardo.
 ARRIVAL = .3  # El sonido directo es lo primero que llega a esta parte del pico. Un rebote puede ser mayor.
 DRIFTS = np.arange(-300., 301., 20.)  # Partes por millón.
@@ -61,7 +62,7 @@ class Take:
     aligned: float | None
     shift: float | None
     final: float | None
-    gain: float | None  # Cambio de volumen del micrófono en dB. Solo se informa.
+    gain: float | None  # Cambio del nivel del eco en dB respecto a la calibración. Solo se informa.
     speech: tuple[float, float] | None = None  # Ventanas con voz según Silero, antes y después.
 
     @property
@@ -254,9 +255,11 @@ def _voices(vad, *signals):
         for x in signals:
             count = len(x) // size
             padded = np.zeros((count + 1) * size, dtype=np.float32)  # Una ventana extra, como en la 13B.
-            padded[:count * size] = x[:count * size]
-            scores = np.asarray(vad(padded)).reshape(-1)[:count]
-            padded.fill(0)
+            try:
+                padded[:count * size] = x[:count * size]
+                scores = np.array(vad(padded)).reshape(-1)[:count]
+            finally:
+                padded.fill(0)  # También si Silero falla.
             if len(scores) != count or not np.isfinite(scores).all():
                 return None
             result.append(float(np.mean(scores >= filtro_voz.MIN_SCORE)))
@@ -341,7 +344,7 @@ def measure(voice, step, chosen, model, cancel, notify):
 def outcome(take):
     """La resta realineada es la que se juzga. Se decidió antes de medir, no por ser la mejor."""
     if take.aligned is None or take.headroom < HEADROOM:
-        return "evidencia insuficiente"
+        return INSUFFICIENT
     gain = take.original - take.aligned
     return "mejora" if gain >= BETTER else "empeora" if gain <= WORSE else "sin cambio claro"
 
@@ -350,7 +353,7 @@ def verdict(history):
     if len(history) < len(STEPS):
         return "Serie incompleta. Sin conclusión."
     same, new = map(outcome, history[1:])
-    if "evidencia insuficiente" in (same, new):
+    if INSUFFICIENT in (same, new):
         return f"Evidencia insuficiente. Frase A: {same}. Frase B: {new}."
     if same == new == "mejora":
         return "Mejora repetida: la resta redujo el eco al reabrir el audio y también con una frase nueva."
@@ -363,18 +366,25 @@ def verdict(history):
 
 
 def _timing(history):
-    takes = [t for t in history[1:] if t.aligned is not None]
-    if not takes:
-        return "Desfase indeterminado. No se puede saber si importa."
-    lost = max(t.fixed - t.aligned for t in takes)
-    lines = [f"El desfase importa: sin realinear se pierden hasta {lost:.1f} dB." if lost >= BETTER else
-             "En estas tomas realinear apenas cambió el resultado."]
-    moved = [t.final - t.shift for t in takes if t.final is not None]
-    if any(abs(m) >= MOVED for m in moved):
-        lines.append(f"El desfase cambió hasta {max(moved, key=abs):+.2f} ms dentro de una toma. La causa no se conoce.")
-    if any(abs(t.gain) >= 1 for t in takes):
-        lines.append("El volumen del micrófono cambió respecto a la calibración. Puede ser un ajuste automático de "
-                     "ganancia y limita la resta.")
+    """Cuánto ayuda o perjudica realinear en cada toma. No cambia cuál se juzga."""
+    effects, moved, level = [], [], []
+    for name, take in zip(PLAYS[1:], history[1:]):
+        if outcome(take) == INSUFFICIENT:
+            effects.append(f"frase {name}, no se puede valorar")
+            continue
+        gain = take.fixed - take.aligned
+        word = "ayuda" if gain >= BETTER else "perjudica" if gain <= -BETTER else "apenas cambia"
+        effects.append(f"frase {name}, {word} ({gain:+.1f} dB)")
+        if take.final is not None and abs(take.final - take.shift) >= MOVED:
+            moved.append(f"frase {name}, {take.final - take.shift:+.2f} ms")
+        if abs(take.gain) >= 1:
+            level.append(f"frase {name}, {take.gain:+.1f} dB")
+    lines = [f"Realinear frente a la resta fija: {'; '.join(effects)}."]
+    if moved:
+        lines.append(f"El desfase cambió dentro de la toma: {'; '.join(moved)}. La causa no se conoce.")
+    if level:
+        lines.append(f"El nivel del eco cambió respecto a la calibración: {'; '.join(level)}. No se corrige y limita "
+                     "la resta. La ganancia automática del micrófono es solo una explicación posible.")
     return " ".join(lines)
 
 
@@ -393,18 +403,19 @@ def summary(history, discarded=None, failures=()):
     for i, t in enumerate(history[1:], 2):
         aligned = ("realineada indeterminada" if t.aligned is None else
                    f"realineada {t.aligned:.1f} (reducción {t.original - t.aligned:.1f} dB)")
-        gain = "" if t.gain is None else f" · ganancia {t.gain:+.1f} dB"
+        gain = "" if t.gain is None else f" · nivel del eco {t.gain:+.1f} dB"
         voices = "" if t.speech is None else f" · Silero {t.speech[0]:.0%} → {t.speech[1]:.0%}"
         lines.append(f"{i} · {STEPS[i - 1]} · fondo {t.background:.1f} · original {t.original:.1f} · sobre el fondo "
                      f"{t.headroom:.1f} dB · resta fija {t.fixed:.1f} (reducción {t.original - t.fixed:.1f} dB) · "
                      f"{aligned} · desfase {_ms(t.shift)}, al final {_ms(t.final)}{gain}{voices} · {outcome(t)}")
     lines.append(verdict(history))
-    if len(history) == len(STEPS):
+    if len(history) > 1:
         lines.append(_timing(history))
     counts = discarded or {}
     lines.append(f"Tomas descartadas: {counts.get('repetidas', 0)} repetidas, {counts.get('canceladas', 0)} canceladas, "
                  f"{counts.get('fallidas', 0)} fallidas")
     lines += [f"Fallo en la toma {step + 1}: {text}" for step, text in failures]
-    lines.append("La reducción no puede superar lo que Serena destaca sobre el fondo. No demuestra que se conserve tu "
-                 "voz, que desaparezca el teclado ni que funcione en vivo.")
+    lines.append("Lo que Serena destaca sobre el fondo es una referencia aproximada de la reducción posible. El fondo se "
+                 "mide en el silencio inicial y puede cambiar. La reducción no demuestra que se conserve tu voz, que "
+                 "desaparezca el teclado ni que funcione en vivo.")
     return "\n".join(lines)

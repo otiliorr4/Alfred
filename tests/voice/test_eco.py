@@ -172,7 +172,8 @@ def test_distingue_un_retardo_nuevo_de_un_cambio_dentro_de_la_toma(model):
     jumped = lab.evaluate(jump, A, model)
     assert abs(jumped.shift) < .01 and jumped.final == pytest.approx(5, abs=.01)
     c = lab.Calibration(model, -60., -30., 20.)
-    assert "cambió hasta" in lab.summary([c, reopened, jumped]) and "cambió hasta" not in lab.summary([c, reopened, reopened])
+    assert "dentro de la toma: frase B, +5.00 ms. La causa no se conoce" in lab.summary([c, reopened, jumped])
+    assert "dentro de la toma" not in lab.summary([c, reopened, reopened])
 
 
 def tone(played):
@@ -191,7 +192,7 @@ def test_sin_una_senal_reconocible_el_desfase_queda_indeterminado(model, case):
     assert np.isfinite([take.background, take.original, take.fixed]).all()
     assert lab.outcome(take) == "evidencia insuficiente"
     text = lab.summary([lab.Calibration(model, -60., -30., 20.), take, take])
-    assert "Evidencia insuficiente" in text and "Desfase indeterminado" in text and "nan" not in text
+    assert "Evidencia insuficiente" in text and "frase A, no se puede valorar; frase B, no se puede valorar" in text and "nan" not in text
 
 
 def test_cerca_del_fondo_no_se_considera_eficaz(model):
@@ -200,10 +201,17 @@ def test_cerca_del_fondo_no_se_considera_eficaz(model):
     assert lab.outcome(replace(take, original=-54.)) == "mejora"
 
 
-def test_un_cambio_de_volumen_se_informa_sin_corregirlo(model):
-    take = lab.evaluate(heard(A, 131) * 2, A, model)
-    assert take.gain == pytest.approx(6.02, abs=.1) and reduction(take)[1] == pytest.approx(6.02, abs=.3)
-    assert "ajuste automático" in lab.summary([lab.Calibration(model, -60., -30., 20.), take, take])
+@pytest.mark.parametrize("factor", [2, .5])
+@pytest.mark.parametrize("cause", ["micrófono", "sala"])
+def test_un_cambio_de_nivel_se_informa_sin_atribuirlo(model, cause, factor):
+    """El mismo dato sale si cambia el micrófono o el camino del sonido. No se puede afirmar cuál."""
+    mic = heard(A, 131) * factor if cause == "micrófono" else heard(A, 131, h=room() * factor)
+    take = lab.evaluate(mic, A, model)
+    change = 20 * np.log10(factor)
+    assert take.gain == pytest.approx(change, abs=.1)
+    text = lab.summary([lab.Calibration(model, -60., -30., 20.), take, take])
+    assert f"nivel del eco cambió respecto a la calibración: frase A, {change:+.1f} dB" in text and "solo una explicación" in text
+    assert "micrófono cambió" not in text
 
 
 def test_silero_es_opcional_y_secundario(model):
@@ -217,6 +225,29 @@ def test_silero_es_opcional_y_secundario(model):
     for broken in (Mock(side_effect=RuntimeError), Mock(return_value=np.zeros(3)),
                    Mock(side_effect=lambda x: np.full(len(x) // 512, np.nan))):
         assert lab.evaluate(mic, A, model, broken) == without
+
+
+@pytest.mark.parametrize("fails_at", [0, 1])
+def test_el_bufer_de_silero_se_borra_aunque_falle(model, fails_at):
+    kept = []
+
+    def vad(x):
+        assert x.any()
+        kept.append(x)
+        if len(kept) == fails_at + 1:
+            raise RuntimeError
+        return np.ones(len(x) // 512)
+
+    mic = heard(A, 131)
+    take = lab.evaluate(mic, A, model, vad)
+    assert len(kept) == fails_at + 1 and not any(x.any() for x in kept)
+    assert take == lab.evaluate(mic, A, model) and lab.outcome(take) == "mejora"
+
+
+def test_las_puntuaciones_no_dependen_del_bufer_borrado(model):
+    vad = Mock(side_effect=lambda x: np.abs(x[::512]) * 0 + 1)
+    view = Mock(side_effect=lambda x: x.__setitem__(slice(0, len(x) // 512), 1) or x[:len(x) // 512])
+    assert lab.evaluate(heard(A, 131), A, model, vad).speech == lab.evaluate(heard(A, 131), A, model, view).speech == (1., 1.)
 
 
 # La toma
@@ -290,7 +321,7 @@ def test_tres_tomas_con_retardos_distintos(rate, buffers):
     history = [c, take(sd, 1, c.model), take(sd, 2, c.model)]
     assert [t.shift for t in history[1:]] == [pytest.approx(23, abs=.03), pytest.approx(-22, abs=.03)]
     assert [lab.outcome(t) for t in history[1:]] == ["mejora"] * 2 and lab.verdict(history).startswith("Mejora repetida")
-    assert "El desfase importa" in lab.summary(history)
+    assert lab.summary(history).count("ayuda (+") == 2
     assert sd.Stream.call_count == sd.Stream.return_value.close.call_count == 3
     assert all(call.kwargs["device"] == (2, 1) for call in sd.Stream.call_args_list)
     assert [c.args[0] for c in phases.call_args_list][-1] == "analysis"
@@ -393,6 +424,50 @@ def test_juzga_la_resta_realineada_aunque_la_fija_salga_mejor():
     assert lab.outcome(replace(GOOD, fixed=-65., aligned=-50.)) == "sin cambio claro"
 
 
+def series(model, *takes):
+    return lab.summary([lab.Calibration(model, -70., -50., 18.), *takes])
+
+
+@pytest.mark.parametrize(("fixed", "text"), [
+    (-62., "ayuda (+3.0 dB)"), (-62.1, "apenas cambia (+2.9 dB)"), (-65., "apenas cambia (+0.0 dB)"),
+    (-67.9, "apenas cambia (-2.9 dB)"), (-68., "perjudica (-3.0 dB)"), (-95., "perjudica (-30.0 dB)")])
+def test_el_efecto_de_realinear_conserva_el_signo(model, fixed, text):
+    take = replace(GOOD, fixed=fixed)
+    assert f"frase A, {text}." in series(model, take) and lab.outcome(take) == "mejora"
+
+
+def test_el_efecto_se_informa_por_toma_y_no_cambia_la_conclusion(model):
+    harmed = replace(GOOD, fixed=-68., aligned=-48.)  # La fija era mejor, pero no es la que se juzga.
+    text = series(model, GOOD, harmed)
+    assert "frase A, ayuda (+13.0 dB); frase B, perjudica (-20.0 dB)" in text
+    assert "Mejora solo con la frase A. Con la B: empeora" in text
+    assert "frase A, perjudica (-20.0 dB); frase B, ayuda (+13.0 dB)" in series(model, harmed, GOOD)
+
+
+@pytest.mark.parametrize("blind", [WEAK, LOST])
+def test_sin_evidencia_no_se_valora_el_desfase_ni_el_nivel(model, blind):
+    blind = replace(blind, final=9., **({} if blind.gain is None else {"gain": 7.}))
+    text = series(model, blind, GOOD)
+    assert "frase A, no se puede valorar; frase B, ayuda" in text
+    assert "dentro de la toma" not in text and "nivel del eco cambió" not in text
+
+
+def test_un_salto_durante_la_toma_muestra_cuanto_perjudica_realinear(model):
+    """Reproducción de la auditoría: el retardo vuelve al de la calibración justo tras el tramo que lo estima."""
+    def jump(played):
+        mic = heard(played, 135, seed=35)
+        begin = lab._spoken(lab._high(played))[0] + model.delay + lab.LEAD
+        k = begin + lab.PREFIX + lab.GUARD // 2
+        mic[k:] = heard(played, 130, seed=35)[k:]
+        return lab.evaluate(mic, played, model)
+
+    takes = [jump(A), jump(B)]
+    assert all(reduction(t)[0] > 30 and reduction(t)[1] < -1 for t in takes)
+    text = series(model, *takes)
+    assert text.count("perjudica (-3") == 2 and text.count("-5.00 ms") == 2 and "apenas" not in text
+    assert "La resta empeora la señal" in text
+
+
 def test_el_resumen_separa_la_calibracion_y_cuenta_los_descartes(model):
     c = lab.Calibration(replace(model, delay=2000, drift=31.6), -70., -50., 18.)
     text = lab.summary([c, GOOD, replace(GOOD, fixed=-49.)], {"repetidas": 1, "canceladas": 2, "fallidas": 1},
@@ -400,7 +475,7 @@ def test_el_resumen_separa_la_calibracion_y_cuenta_los_descartes(model):
     assert "retardo 130.0 ms" in text and "+32 ppm" in text and "18.0 dB (no es una prueba)" in text
     assert "resta fija -49.0 (reducción -1.0 dB) · realineada -65.0 (reducción 15.0 dB)" in text
     assert "1 repetidas, 2 canceladas, 1 fallidas" in text and "Fallo en la toma 2: Se perdió audio." in text
-    assert "sin realinear se pierden hasta 16.0 dB" in text
+    assert "frase A, ayuda (+13.0 dB); frase B, ayuda (+16.0 dB)" in text
     assert "Serie incompleta" in lab.summary([], failures=[(0, "Serena casi no llega")])
 
 
