@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## Práctica 18A.2 · Reducción del eco
+
+- Nueva ventana con tres tomas en silencio. La primera ajusta cómo llega Serena al micrófono y las otras dos miden la resta al volver a abrir el audio, con la misma frase y con otra.
+- Compara la entrada original, la resta fija y la realineada sobre las mismas muestras. El tramo que estima el desfase no se puntúa y el ajuste queda congelado.
+- Corrige la diferencia de ritmo entre los relojes del micrófono y las bocinas, medida en la calibración. Informa del desfase al principio y al final y de cambios de volumen del micrófono.
+- Distingue mejora repetida, mejora en una sola frase, empeoramiento y evidencia insuficiente. El audio se procesa en memoria y se borra tras cada toma.
+- La ventana de la 18A permite reutilizar la elección de equipos, la cancelación y el cierre. Su comportamiento no cambia.
+- Probada con audio simulado. Falta la prueba con micrófono y bocinas.
+
 ## Práctica 18A · Cortes simulados
 
 - Nueva ventana con diez tomas: una calibración y tres rondas con Serena sola, voz y teclado en orden alterno. Compara 6/8, una variante con persistencia de 80 ms más y 8/8 sobre las mismas tramas. Serena siempre termina la frase.
