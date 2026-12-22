@@ -87,16 +87,22 @@ def _settings(sd):
     channels = min(2, dest["max_output_channels"])
     if channels < 1 or source["hostapi"] != dest["hostapi"]:
         raise TrialError("Usa el micrófono y las bocinas de la laptop y vuelve a abrir la práctica.")
+    return _rate(sd, source, dest, channels), channels
+
+
+def _rate(sd, source, dest, channels, device=None):
+    """Frecuencia común. device es (entrada, salida). Sin él se usan los predeterminados."""
+    into, out = ({}, {}) if device is None else ({"device": device[0]}, {"device": device[1]})
     rates = (round(source["default_samplerate"]), round(dest["default_samplerate"]), 48000, 44100)
     for rate in dict.fromkeys(rates):
         if not 8000 <= rate <= 192000 or rate % FPS:
             continue
         try:
-            sd.check_input_settings(channels=1, samplerate=rate, dtype="float32")
-            sd.check_output_settings(channels=channels, samplerate=rate, dtype="float32")
+            sd.check_input_settings(channels=1, samplerate=rate, dtype="float32", **into)
+            sd.check_output_settings(channels=channels, samplerate=rate, dtype="float32", **out)
         except sd.PortAudioError:
             continue
-        return rate, channels
+        return rate
     raise TrialError("La entrada y la salida necesitan una frecuencia de audio común.")
 
 
@@ -126,8 +132,11 @@ def measure(clip, reference, cancel, notify, *, compare=None):
         mic.fill(0)
 
 
-def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=None):
+def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=None, *,
+            complete=False, device=None):
+    """Con complete, la salida llega al final aunque el detector decida cortar."""
     size = rate // FPS
+    cuts = mic is None and not complete
     done = Event()
     failed = False
     pos = 0
@@ -154,7 +163,7 @@ def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=No
             raise sd.CallbackAbort from None
         if calibrating:
             return
-        if (mic is None and gate.stop is not None) or cancel.is_set():
+        if (cuts and gate.stop is not None) or cancel.is_set():
             raise sd.CallbackAbort
         count = min(frames, len(samples) - pos)
         out[:count] = samples[pos:pos+count, None]
@@ -165,7 +174,8 @@ def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=No
     if cancel.is_set():
         raise InterruptedError
     stream = sd.Stream(samplerate=rate, blocksize=size, channels=(1, channels), dtype="float32",
-                       callback=audio, finished_callback=done.set, latency="low")
+                       callback=audio, finished_callback=done.set, latency="low",
+                       **({} if device is None else {"device": device}))
     try:
         if cancel.is_set():
             raise InterruptedError
@@ -185,7 +195,7 @@ def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=No
         stream.close()
     if cancel.is_set():
         raise InterruptedError
-    if failed or (pos != len(samples) and (mic is not None or gate.stop is None)):
+    if failed or (pos != len(samples) and (not cuts or gate.stop is None)):
         raise TrialError("Se perdió audio. Cierra otras aplicaciones de audio y repite.")
     return gate.result()
 
