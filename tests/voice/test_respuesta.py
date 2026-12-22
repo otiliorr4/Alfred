@@ -144,7 +144,8 @@ def test_cada_referencia_se_lee_por_grupos():
     "El esp32 y el Python3 no son referencias.", "La dirección es A1:B2:C3.",
     "Conecta las resistencias en serie.", "El usuario puede elegir el idioma.",
     "Pon dos resistencias en serie y la total es 20 kΩ.", "El código de colores es marrón y negro.",
-    "Activa la licencia y el ajuste es 5 V.",
+    "Activa la licencia y el ajuste es 5 V.", "Esta serie tiene tres capítulos.", "La licencia es GPL.",
+    "El código de verificación es temporal y caduca pronto.",
 ])
 def test_las_cantidades_y_lo_demas_se_leen_como_en_la_16b(text):
     assert spoken(text, codes=True) == spoken(text) and spoken(text)[0]
@@ -161,6 +162,13 @@ def test_las_cantidades_y_lo_demas_se_leen_como_en_la_16b(text):
     ("Su IMEI 3567 8901 aparece abajo.", lab.PROTECTED),
     ("El usuario es **ana**1990.", lab.PROTECTED),
     ("Tu código\nde verificación es 4 4 1.", lab.PROTECTED),
+    ("Serie: AB12CD34.", lab.PROTECTED),
+    ("El número de serie es ABCDEFGH.", lab.PROTECTED),
+    ("**Serie:** AB12CD34.", lab.PROTECTED),
+    ("Tu código de verificación es QWERTY.", lab.PROTECTED),
+    ("Tu código de verificación es **qwerty**.", lab.PROTECTED),
+    ("El código de verificación que recibiste es XY01.", lab.PROTECTED),
+    ("La clave de producto es «ABCD-EFGH».", lab.PROTECTED),
     ("El PIN es AB1234.", lab.PROTECTED),
     ("Usa la clave XK-12.", lab.PROTECTED),
     ("Escribe 12**34**56 en el AS5600.", lab.PROTECTED),
@@ -189,3 +197,26 @@ def test_una_referencia_nunca_se_reparte_entre_dos_tramos():
 def test_un_deletreo_demasiado_largo_queda_en_pantalla_sin_recortar():
     text = " ".join(["Compara el STM32F103C8T6 con el E6B2-CWZ6C."] * 3)
     assert spoken(text, codes=True) == ((), lab.LONG)
+
+
+@pytest.mark.parametrize(("text", "codes"), [
+    ("Compara el ESP32 y el ESP32-S3.", ["ESP32", "ESP32-S3"]),
+    ("Compara el ESP32-S3 y el ESP32.", ["ESP32-S3", "ESP32"]),
+    ("Compara el EC1 y el EC11.", ["EC1", "EC11"]),
+    ("Compara el EC11 y el EC1.", ["EC11", "EC1"]),
+    ("El AS5600 y otro AS5600.", ["AS5600", "AS5600"]),
+    ("Usa el EC11, o sea e ce, uno uno.", ["EC11"]),  # La prosa que coincide con el deletreo sigue siendo prosa.
+])
+def test_cada_aparicion_llega_entera_y_en_orden(text, codes):
+    parts, reason = spoken(text, codes=True)
+    assert not reason and re.findall(f"{M}(.*?){M}", "".join(parts)) == codes
+    assert re.sub(f"{M}(.*?){M}", r"\1", "".join(parts)) == text  # Sin restos fuera de la marca.
+
+
+def test_las_apariciones_repetidas_conservan_su_orden_entre_tramos():
+    text = ("Primero prueba el ESP32 con el sensor apagado y revisa que la placa arranque sin errores, "
+            "luego cambia al ESP32-S3. Si falla el ESP32-S3, vuelve al ESP32 y compara las dos lecturas.")
+    parts, reason = spoken(text, codes=True)
+    assert not reason and len(parts) > 1
+    assert [c for part in parts for c in re.findall(f"{M}(.*?){M}", part)] == ["ESP32", "ESP32-S3", "ESP32-S3", "ESP32"]
+    assert all(part.count(M) % 2 == 0 for part in parts)  # Ninguna referencia cruza un cambio de tramo.

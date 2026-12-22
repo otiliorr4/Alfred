@@ -12,6 +12,7 @@ LONG, FORMAT, SPLIT = "longitud", "formato", "límite de tramos"
 PROTECTED, LINK, NUMBER = "contenido protegido", "enlace o código", "cifra ambigua"
 CODE, DOUBT = "referencia larga", "referencia dudosa"
 MARK = "\x1f"  # Rodea cada referencia en los tramos de la 17. La voz la monta letra a letra.
+_OPEN, _CLOSE = "\x02", "\x03"  # Delimitan cada deletreo provisional hasta repartir los tramos.
 
 _PROTECTED = re.compile(r"\d{6}|\b(?:claves?|contrase[nñ]as?|tokens?|secretos?|pin(?:s|es)?)\b", re.IGNORECASE)
 _LINK = re.compile(r"`|://|\bwww\.|[a-z]\.[a-z]|\S{31}", re.IGNORECASE)
@@ -45,19 +46,24 @@ _LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [name.replace("_", " ") for na
     "a be ce de e efe ge hache i jota ka ele eme ene o pe cu erre ese te u uve uve_doble equis i_griega zeta"
 ).split()]))
 CODE_LONG, CODE_GROUPS = 14, 4  # Más caracteres o grupos no se aprenden de oído.
-# Una etiqueta de dato privado seguida de su valor, con alguna cifra. «Conecta las resistencias en serie»
-# o «El usuario puede elegir» no tienen valor. La etiqueta vale sola, sin depender de que haya un modelo.
+# Una etiqueta de dato privado seguida de su valor. «Conecta las resistencias en serie», «Esta serie tiene
+# tres capítulos» o «El usuario puede elegir» no declaran ninguno. No depende de que haya un modelo.
 _LABEL = (r"(?:n[uú]mero|n\.?\s?º)\s+de\s+(?:serie|cuenta|tarjeta|pasaporte|cliente|socio|pedido|tel[eé]fono)"
-          r"|serial|s/n|licencia|clave\s+de\s+producto|c[oó]digo(?:\s+de\s+[^\W\d_]+)?|imei|mac"
+          r"|serie(?=\s*[:=])|serial|s/n|licencia|clave\s+de\s+producto|c[oó]digo(?:\s+de\s+[^\W\d_]+)?|imei|mac"
           r"|matr[ií]cula|usuario|pasaporte|curp|rfc|dni|nif|nie|clabe|iban|folio|cuenta\s+bancaria")
-_VALUE = r"[«\"'(]?(?:[^\W\d_]{1,4}\s+)?[^\s]*\d"
+# Un código que sirve para entrar o verificar. Su valor puede ser solo letras.
+_SECRET = (r"c[oó]digo\s+de\s+(?:verificaci[oó]n|acceso|seguridad|activaci[oó]n|confirmaci[oó]n|desbloqueo"
+           r"|recuperaci[oó]n)|clave\s+de\s+producto")
+# Unas palabras entre la etiqueta y el verbo: «El código de verificación que recibiste es…».
+_BETWEEN = r"(?:\s+(?!(?:y|e|o|u|ni|pero|porque|cuando|si|aunque)\b)[^\W\d_]+){0,3}"
+_SAID = r"(?:\s*[:=]\s*|\s+(?:es|son|era|ser[aá]|ser[ií]a|queda):?\s+)"
+# Un valor con alguna cifra o en mayúsculas, como XY 0001 o QWERTY.
+_VALUE = r"[«\"'(]?(?:[^\W\d_]{1,4}\s+)?(?:[^\s]*\d|(?-i:[A-Z][A-Z0-9-]{3,})(?![\w-]))"
 _PRIVATE = re.compile(
-    rf"\b(?:{_LABEL})\b(?:"
-    # Con un verbo o dos puntos, admite unas palabras en medio: «El número de serie de tu placa es…».
-    rf"(?:\s+(?!(?:y|e|o|u|ni|pero|que|porque|cuando|si|aunque)\b)[^\W\d_]+){{0,3}}"
-    rf"(?:\s*[:=]\s*|\s+(?:es|son|era|ser[aá]|ser[ií]a|queda):?\s+){_VALUE}"
-    # Sin verbo, el valor va justo detrás: «IMEI 35…», «licencia AbC1…».
-    rf"|\s+[«\"'(]?[^\s]*\d)", re.IGNORECASE)
+    rf"\b(?:{_LABEL})\b(?:{_BETWEEN}{_SAID}{_VALUE}"
+    rf"|\s+[«\"'(]?[^\s]*\d)"  # Sin verbo, el valor va justo detrás: «IMEI 35…», «licencia AbC1…».
+    # Tras un código de verificación, cualquier palabra que cierre la frase: «… es qwerty.».
+    rf"|\b(?:{_SECRET})\b{_BETWEEN}{_SAID}[«\"'(]?[^\W_]+(?=[»\"')]?\s*(?:[.,;!?]|$))", re.IGNORECASE)
 # Una letra pegada a una cantidad, como «ab-05V»: puede ser un modelo. No se lee como voltios.
 _GLUED = re.compile(rf"[^\W\d_]-?\d+(?:[.,]\d+)?(?:{'|'.join(sorted(_UNITS, key=len, reverse=True))}){_ALONE}")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
@@ -92,7 +98,11 @@ def _spell(code):
 
 
 def _codes(text):
-    """(texto con las referencias deletreadas, [(referencia, deletreo)]), o (None, motivo)."""
+    """(texto con cada referencia deletreada entre _OPEN y _CLOSE, [referencias en orden]), o (None, motivo).
+
+    El deletreo va sin espacios hasta el final, para que ninguna división lo corte. Cada aparición se
+    identifica por su posición, no por su grafía: ESP32 no se confunde con el principio de ESP32-S3.
+    """
     if _PRIVATE.search(text):
         return None, PROTECTED
     found = [m[0] for m in _CODE.finditer(text) if not re.search(r"\d-\d", m[0])]  # «12-34» sigue siendo cifra.
@@ -103,8 +113,8 @@ def _codes(text):
     def spell(match):
         if match[0] not in found:
             return match[0]
-        spelled.append((match[0], _spell(match[0])))
-        return spelled[-1][1]
+        spelled.append(match[0])
+        return _OPEN + _spell(match[0]).replace(" ", "\0") + _CLOSE
 
     text = _CODE.sub(spell, text)
     return (None, DOUBT) if _GLUED.search(text) else (text, spelled)
@@ -169,19 +179,20 @@ def spoken(text, *, codes=False):
     if copy is None:
         return (), NUMBER
     copy = re.sub(r"\s+,", ",", " ".join(copy.split()))
-    if len(copy) > LIMIT:
+    said = re.sub(f"[{_OPEN}{_CLOSE}]", "", copy).replace("\0", " ")  # Lo que de verdad se leerá.
+    if len(said) > LIMIT:
         return (), LONG
-    if _PROTECTED.search(copy):
+    if _PROTECTED.search(said):
         return (), PROTECTED
-    phrase = chat(copy)  # El filtro de siempre decide sobre lo que de verdad se leerá.
+    phrase = chat(said)  # El filtro de siempre decide sobre lo que de verdad se leerá.
     if not phrase:
         return (), FORMAT
-    for _, said in spelled:  # Una referencia nunca se reparte entre dos audios.
-        phrase = phrase.replace(said, said.replace(" ", "\0"))
+    if spelled:
+        phrase = copy  # La misma frase, con cada deletreo aún indivisible y delimitado.
     for limit in (127, PART):  # Tramos más cortos empiezan antes. Los largos solo si hacen falta.
         parts = _split(phrase, limit)
         if len(parts) <= PARTS and all(len(part) <= PART for part in parts):
-            for code, said in spelled:  # Se mide con el deletreo escrito y se entrega la referencia marcada.
-                parts = [part.replace(said.replace(" ", "\0"), MARK + code + MARK) for part in parts]
-            return tuple(part.replace("\0", " ") for part in parts), ""
+            order = iter(spelled)  # Cada deletreo vuelve a ser su referencia, en el mismo orden.
+            return tuple(re.sub(f"{_OPEN}[^{_CLOSE}]*{_CLOSE}", lambda m: MARK + next(order) + MARK, part)
+                         for part in parts), ""
     return (), SPLIT

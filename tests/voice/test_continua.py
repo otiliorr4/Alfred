@@ -419,7 +419,9 @@ def test_la_16b_lee_las_referencias_como_antes():
 
 
 @pytest.mark.parametrize("answer", ["El número de serie es ab12cd34.", "Tu código de verificación es 123 456.",
-                                    "La licencia es AbC1dE2."])
+                                    "La licencia es AbC1dE2.", "Serie: AB12CD34.", "**Serie:** AB12CD34.",
+                                    "Tu código de verificación es QWERTY.",
+                                    "El código de verificación que recibiste es XY01."])
 def test_un_dato_privado_queda_en_pantalla_y_corta_el_seguimiento(answer):
     chat = Chat("Alfred", FIRST, SECOND, replies=[Reply(answer)])
     chat.run()
@@ -427,7 +429,17 @@ def test_un_dato_privado_queda_en_pantalla_y_corta_el_seguimiento(answer):
     assert chat.got("exchange")[0].screen == "contenido protegido"
     assert chat.got("block")[0].end == "respuesta en pantalla" and "seguimiento" not in chat.listens()
     text = lab.summary(chat.got("exchange") + chat.got("block"), chat.app.rejected, chat.session.assistant.totals)
-    assert not any(t in text.casefold() for t in ("ab12", "123", "abc1", "serie", "licencia"))
+    assert not any(t in text.casefold() for t in ("ab12", "123", "abc1", "qwerty", "xy01", "serie", "licencia"))
+
+
+def test_un_modelo_que_empieza_como_otro_se_monta_entero():
+    chat = Chat("Alfred", FIRST, replies=[Reply("Compara el ESP32 y el ESP32-S3.")])
+    chat.run()
+    said = chat.spoken
+    assert chat.got("answer") == ["Compara el ESP32 y el ESP32-S3."]
+    # El sufijo «guion, ese, tres» se monta como referencia, nunca como prosa.
+    assert sorted(t for t in said if " " in t or t.endswith((",", "."))) == ["Compara el,", "y el,"]
+    assert {"guion", "ese", "tres", "dos"} <= set(said) and said.count("ese") == 1
 
 
 def test_esc_durante_una_respuesta_deletreada_no_lee_el_resto():
