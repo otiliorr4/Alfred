@@ -52,11 +52,14 @@ _ID_NUMBER = r"(?:n[uú]meros?|n\.?\s?º)\s+de\s+(?:serie|cuenta|tarjeta|pasapor
 _LABEL = (rf"{_ID_NUMBER}"
           r"|serie(?=\s*[:=])|serial|s/n|licencia|clave\s+de\s+producto|c[oó]digo(?:\s+de\s+[^\W\d_]+)?|imei|mac"
           r"|matr[ií]cula|usuario|pasaporte|curp|rfc|dni|nif|nie|clabe|iban|folio|cuenta\s+bancaria")
-# Una etiqueta que solo nombra un identificador o un código para entrar o verificar. Declararla basta: una
-# palabra corriente y un código de letras no se distinguen, y lo que siga no lo aclara. «Puerto serial» no lo es.
+# Mencionar un código de autenticación basta, aunque sea para explicarlo. No se busca el valor ni se mira el
+# verbo o el orden: «1234 es tu código de verificación». «Código» a secas, «de colores» o «del programa» no lo son.
+_ACCESS = (r"c[oó]digos?[^\w.!?]+de[^\w.!?]+(?:verificaci[oó]n|autenticaci[oó]n|acceso|seguridad|activaci[oó]n"
+           r"|confirmaci[oó]n|desbloqueo|recuperaci[oó]n)")
+# Una etiqueta que solo nombra otro identificador. Declararla basta: una palabra corriente y un código de letras
+# no se distinguen, y lo que siga no lo aclara. «Puerto serial» no lo es.
 _SECRET = (rf"{_ID_NUMBER}|(?<!puerto )(?<!monitor )(?<!bus )(?<!interfaz )(?<!ón )serial|s/n|imei|iban|clabe|curp"
-           r"|c[oó]digos?\s+de\s+(?:verificaci[oó]n|acceso|seguridad|activaci[oó]n|confirmaci[oó]n|desbloqueo"
-           r"|recuperaci[oó]n)|clave\s+de\s+producto")
+           r"|clave\s+de\s+producto")
 _DECLARED = (r"[^\w\s.,;:=!?]*(?:\s+(?!(?:y|e|o|u|ni|pero|porque|cuando|si|aunque)\b)[^\s.,;:=!?]+){0,8}?"
              r"(?:\s*[:=]|\s+(?:es|son|era|ser[aá]|ser[ií]a|queda)\b)")
 # Unas palabras entre la etiqueta y el verbo: «El código de verificación que recibiste es…».
@@ -67,7 +70,7 @@ _VALUE = r"[«\"'(]?(?:[^\W\d_]{1,4}\s+)?(?:[^\s]*\d|(?-i:[A-Z][A-Z0-9-]{3,})(?!
 _PRIVATE = re.compile(
     rf"\b(?:{_LABEL})\b(?:{_BETWEEN}{_SAID}{_VALUE}"
     rf"|\s+[«\"'(]?[^\s]*\d)"  # Sin verbo, el valor va justo detrás: «IMEI 35…», «licencia AbC1…».
-    rf"|\b(?:{_SECRET})\b{_DECLARED}", re.IGNORECASE)
+    rf"|\b(?:{_SECRET})\b{_DECLARED}|\b{_ACCESS}\b", re.IGNORECASE)
 # Una letra pegada a una cantidad, como «ab-05V»: puede ser un modelo. No se lee como voltios.
 _GLUED = re.compile(rf"[^\W\d_]-?\d+(?:[.,]\d+)?(?:{'|'.join(sorted(_UNITS, key=len, reverse=True))}){_ALONE}")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")

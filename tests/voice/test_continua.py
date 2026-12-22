@@ -427,7 +427,15 @@ def test_la_16b_lee_las_referencias_como_antes():
                                     "El número de serie es «abcdefgh» y está en la caja.",
                                     "El número de serie es **abcdefgh**, según la caja.",
                                     "Tu código de verificación es abcdefgh y caduca pronto.",
-                                    "Tu código de verificación es abcdefgh. Caduca pronto."])
+                                    "Tu código de verificación es abcdefgh. Caduca pronto.",
+                                    "Tu código de verificación es 1234.",
+                                    "1234 es tu código de verificación.",
+                                    "**123 456** es tu código de verificación.",
+                                    "123456 es tu código de verificación.",
+                                    "abcdefgh es tu código de verificación.",
+                                    "El código de verificación, que caduca pronto, es 1234.",
+                                    "El código de verificación, que caduca pronto, es 123 456.",
+                                    "Un código de acceso sirve para entrar en una cuenta."])
 def test_un_dato_privado_queda_en_pantalla_y_corta_el_seguimiento(answer):
     chat = Chat("Alfred", FIRST, SECOND, replies=[Reply(answer)])
     chat.run()
@@ -438,6 +446,18 @@ def test_un_dato_privado_queda_en_pantalla_y_corta_el_seguimiento(answer):
     assert chat.listens() == ["nombre", "pregunta", "nombre", "nombre"]  # Sin seguimiento: vuelve al nombre.
     text = lab.summary(chat.got("exchange") + chat.got("block"), chat.app.rejected, chat.session.assistant.totals)
     assert not any(t in text.casefold() for t in ("ab12", "123", "abc1", "qwerty", "xy01", "abcdefgh", "serie", "licencia"))
+
+
+def test_un_codigo_de_autenticacion_en_la_primera_continuacion_impide_la_segunda():
+    answer = "1234 es tu código de verificación."
+    chat = Chat("Alfred", FIRST, SECOND, THIRD, replies=[ANSWERS[0], Reply(answer), ANSWERS[1]])
+    chat.run()
+    assert chat.spoken == [ANSWERS[0].text, lab.conversacion.ON_SCREEN] and len(chat.model.requests) == 2
+    assert chat.got("answer") == [ANSWERS[0].text, answer]
+    assert [t.screen for t in chat.got("exchange")] == ["", "contenido protegido"]
+    assert chat.listens() == ["nombre", "pregunta", "seguimiento", "nombre", "nombre"]
+    text = lab.summary(chat.got("exchange") + chat.got("block"), chat.app.rejected, chat.session.assistant.totals)
+    assert "1234" not in text and "verificación" not in text
 
 
 def test_un_modelo_que_empieza_como_otro_se_monta_entero():
