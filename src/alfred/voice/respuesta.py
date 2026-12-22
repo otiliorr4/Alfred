@@ -48,11 +48,13 @@ _LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [name.replace("_", " ") for na
 CODE_LONG, CODE_GROUPS = 14, 4  # Más caracteres o grupos no se aprenden de oído.
 # Una etiqueta de dato privado seguida de su valor. «Conecta las resistencias en serie», «Esta serie tiene
 # tres capítulos» o «El usuario puede elegir» no declaran ninguno. No depende de que haya un modelo.
-_LABEL = (r"(?:n[uú]mero|n\.?\s?º)\s+de\s+(?:serie|cuenta|tarjeta|pasaporte|cliente|socio|pedido|tel[eé]fono)"
+_NUMBER = r"(?:n[uú]mero|n\.?\s?º)\s+de\s+(?:serie|cuenta|tarjeta|pasaporte|cliente|socio|pedido|tel[eé]fono)"
+_LABEL = (rf"{_NUMBER}"
           r"|serie(?=\s*[:=])|serial|s/n|licencia|clave\s+de\s+producto|c[oó]digo(?:\s+de\s+[^\W\d_]+)?|imei|mac"
           r"|matr[ií]cula|usuario|pasaporte|curp|rfc|dni|nif|nie|clabe|iban|folio|cuenta\s+bancaria")
-# Un código que sirve para entrar o verificar. Su valor puede ser solo letras.
-_SECRET = (r"c[oó]digo\s+de\s+(?:verificaci[oó]n|acceso|seguridad|activaci[oó]n|confirmaci[oó]n|desbloqueo"
+# Una etiqueta que solo nombra un identificador o un código para entrar o verificar. Su valor puede
+# ser solo letras, también en minúsculas: «El número de serie es abcdefgh.». «Licencia» o «usuario» no bastan.
+_SECRET = (rf"{_NUMBER}|serial|s/n|imei|iban|clabe|curp|c[oó]digo\s+de\s+(?:verificaci[oó]n|acceso|seguridad|activaci[oó]n|confirmaci[oó]n|desbloqueo"
            r"|recuperaci[oó]n)|clave\s+de\s+producto")
 # Unas palabras entre la etiqueta y el verbo: «El código de verificación que recibiste es…».
 _BETWEEN = r"(?:\s+(?!(?:y|e|o|u|ni|pero|porque|cuando|si|aunque)\b)[^\W\d_]+){0,3}"

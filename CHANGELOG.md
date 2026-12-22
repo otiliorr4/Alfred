@@ -8,7 +8,7 @@
 - Modo `--simulado` con respuestas fijas para probar la lógica sin OpenAI. El resumen distingue llamadas, botón y continuaciones, y por qué volvió a esperar el nombre.
 - Validada con voz y proveedor reales en dos llamadas: cuatro respuestas, dos en continuación.
 - Ronda 2: deletrea en la voz los modelos de componentes, como AS5600, KY-040 o AB-05V, antes de leer unidades. La pantalla y el proveedor conservan el original. Una referencia privada, larga o ambigua queda en pantalla. La 16B no cambia.
-- Cierre: la ronda 3 se eligió en los tres pares de una comparación a ciegas. «Serie: …» y los códigos de verificación solo con letras o con palabras en medio quedan en pantalla. Un modelo que empieza como otro, como ESP32 y ESP32-S3, llega entero.
+- Cierre: la ronda 3 se eligió en los tres pares de una comparación a ciegas. «Serie: …», los códigos de verificación solo con letras o con palabras en medio y un identificador en minúsculas tras una etiqueta inequívoca, como «El número de serie es abcdefgh.», quedan en pantalla. Un modelo que empieza como otro, como ESP32 y ESP32-S3, llega entero.
 - Ronda 3: la voz monta cada referencia nombre a nombre con silencios fijos y deja una pausa antes de seguir la oración. Un dato privado declarado con su valor queda en pantalla aunque no haya modelo. «modelo:AB-05V» se deletrea y «ab-05V» queda en pantalla en vez de leerse como voltios.
 
 ## Práctica 16B · Conversación libre por voz

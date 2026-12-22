@@ -145,6 +145,9 @@ def test_cada_referencia_se_lee_por_grupos():
     "Conecta las resistencias en serie.", "El usuario puede elegir el idioma.",
     "Pon dos resistencias en serie y la total es 20 kΩ.", "El código de colores es marrón y negro.",
     "Activa la licencia y el ajuste es 5 V.", "Esta serie tiene tres capítulos.", "La licencia es GPL.",
+    "La licencia es libre.", "El usuario es quien decide.", "Busca el número de serie en la caja.",
+    "El número de serie está en la etiqueta.", "El número de serie es el que viene en la etiqueta.",
+    "El número de resistencias es alto.",
     "El código de verificación es temporal y caduca pronto.",
 ])
 def test_las_cantidades_y_lo_demas_se_leen_como_en_la_16b(text):
@@ -164,6 +167,11 @@ def test_las_cantidades_y_lo_demas_se_leen_como_en_la_16b(text):
     ("Tu código\nde verificación es 4 4 1.", lab.PROTECTED),
     ("Serie: AB12CD34.", lab.PROTECTED),
     ("El número de serie es ABCDEFGH.", lab.PROTECTED),
+    ("El número de serie es abcdefgh.", lab.PROTECTED),
+    ("El número de serie es **abcdefgh**.", lab.PROTECTED),
+    ("Número de serie: abcdefgh", lab.PROTECTED),
+    ("Tu número de cuenta es «abcdefgh».", lab.PROTECTED),
+    ("El IMEI es abcdefgh.", lab.PROTECTED),
     ("**Serie:** AB12CD34.", lab.PROTECTED),
     ("Tu código de verificación es QWERTY.", lab.PROTECTED),
     ("Tu código de verificación es **qwerty**.", lab.PROTECTED),
