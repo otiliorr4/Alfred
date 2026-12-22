@@ -99,40 +99,74 @@ def test_las_ganancias_no_saltan_los_filtros(text):
 
 # Práctica 17. Referencias técnicas, solo con codes=True.
 
-@pytest.mark.parametrize(("text", "said"), [
-    ("El modelo es AS5600.", "El modelo es a ese, cinco seis cero cero."),
-    ("El encoder KY-040 funciona a 5 V.", "El encoder ka i griega guion cero cuatro cero funciona a 5 voltios."),
-    ("El modelo es AB-05V.", "El modelo es a be guion cero cinco, uve."),
-    ("El modelo es A-10A.", "El modelo es a guion uno cero, a."),
-    ("Compara EC11 y E6B2-CWZ6C.", "Compara e ce, uno uno y e, seis, be, dos guion ce uve doble zeta, seis, ce."),
-    ("Un 2N2222 o un 74HC595.", "Un dos, ene, dos dos dos dos o un siete cuatro, hache ce, cinco nueve cinco."),
-    ("Pulsa F8 y usa un tornillo M3.", "Pulsa efe ocho y usa un tornillo eme tres."),
-    ("Usa el **AS**5600.", "Usa el a ese, cinco seis cero cero."),
+M = lab.MARK
+
+
+def heard(parts):
+    """Lo que dirá la voz, con el deletreo escrito en lugar de cada referencia."""
+    return tuple(re.sub(f"{M}(.*?){M}", lambda m: lab._spell(m[1]), part) for part in parts)
+
+
+@pytest.mark.parametrize(("text", "marked", "said"), [
+    ("El modelo es AS5600.", "El modelo es ·AS5600·.", "El modelo es a ese, cinco seis cero cero."),
+    ("El encoder KY-040 funciona a 5 V.", "El encoder ·KY-040· funciona a 5 voltios.",
+     "El encoder ka i griega, guion, cero cuatro cero funciona a 5 voltios."),
+    ("El modelo es AB-05V.", "El modelo es ·AB-05V·.", "El modelo es a be, guion, cero cinco, uve."),
+    ("El modelo es A-10A.", "El modelo es ·A-10A·.", "El modelo es a, guion, uno cero, a."),
+    ("Compara EC11 y E6B2-CWZ6C.", "Compara ·EC11· y ·E6B2-CWZ6C·.",
+     "Compara e ce, uno uno y e, seis, be, dos, guion, ce uve doble zeta, seis, ce."),
+    ("Un 2N2222 o un 74HC595.", "Un ·2N2222· o un ·74HC595·.",
+     "Un dos, ene, dos dos dos dos o un siete cuatro, hache ce, cinco nueve cinco."),
+    ("Pulsa F8 y usa un tornillo M3.", "Pulsa ·F8· y usa un tornillo ·M3·.", "Pulsa efe, ocho y usa un tornillo eme, tres."),
+    ("Usa el **AS**5600.", "Usa el ·AS5600·.", "Usa el a ese, cinco seis cero cero."),
+    ("El modelo:AB-05V.", "El modelo:·AB-05V·.", "El modelo:a be, guion, cero cinco, uve."),
+    ("El AS5600: un sensor.", "El ·AS5600·: un sensor.", "El a ese, cinco seis cero cero: un sensor."),
+    ("La licencia del AS5600 no importa.", "La licencia del ·AS5600· no importa.",
+     "La licencia del a ese, cinco seis cero cero no importa."),
 ])
-def test_deletrea_las_referencias_tecnicas_en_orden(text, said):
-    assert spoken(text, codes=True) == ((said,), "")
-    assert spoken(text) != ((said,), "")  # La 16B no cambia.
+def test_marca_las_referencias_tecnicas_en_orden(text, marked, said):
+    parts, reason = spoken(text, codes=True)
+    assert not reason and parts == (marked.replace("·", M),) and heard(parts) == (said,)
+    assert M not in "".join(spoken(text)[0])  # La 16B no cambia.
+
+
+def test_cada_referencia_se_lee_por_grupos():
+    assert lab.units("E6B2-CWZ6C") == [("letras", ["e"]), ("cifras", ["seis"]), ("letras", ["be"]),
+                                        ("cifras", ["dos"]), ("guion", ["guion"]),
+                                        ("letras", ["ce", "uve doble", "zeta"]), ("cifras", ["seis"]),
+                                        ("letras", ["ce"])]
+    assert lab.units("KY-040")[0] == ("letras", ["ka", "i griega"])
 
 
 @pytest.mark.parametrize("text", [
-    "No superes 5 V. Prueba entre 5-10 V, a -5 °C y con 0.25 A.",
+    "No superes 5 V. Prueba entre 5-10 V, a -5 °C y con 0.25 A.", "Alimenta el módulo a 5 V.",
     "Mide 3.3V y 12V.", "Kp, Ki y Kd en KiCad, Kioto.", "Sube la ganancia, ka i, 3D y 4K.",
     "El esp32 y el Python3 no son referencias.", "La dirección es A1:B2:C3.",
+    "Conecta las resistencias en serie.", "El usuario puede elegir el idioma.",
+    "Pon dos resistencias en serie y la total es 20 kΩ.", "El código de colores es marrón y negro.",
+    "Activa la licencia y el ajuste es 5 V.",
 ])
 def test_las_cantidades_y_lo_demas_se_leen_como_en_la_16b(text):
-    assert spoken(text, codes=True) == spoken(text)
+    assert spoken(text, codes=True) == spoken(text) and spoken(text)[0]
 
 
 @pytest.mark.parametrize(("text", "reason"), [
     ("El número de serie es AB12CD34.", lab.PROTECTED),
-    ("Tu código de verificación es QX7K2.", lab.PROTECTED),
-    ("La licencia del AS5600 no importa.", lab.PROTECTED),
+    ("El número de serie es ab12cd34.", lab.PROTECTED),
+    ("El número de serie es XY 0001.", lab.PROTECTED),
+    ("Tu código de verificación es 123 456.", lab.PROTECTED),
+    ("Tu código de verificación es 01234.", lab.PROTECTED),
+    ("La licencia es AbC1dE2.", lab.PROTECTED),
+    ("El número de serie de tu placa es: QX7K2.", lab.PROTECTED),
+    ("Su IMEI 3567 8901 aparece abajo.", lab.PROTECTED),
+    ("El usuario es **ana**1990.", lab.PROTECTED),
+    ("Tu código\nde verificación es 4 4 1.", lab.PROTECTED),
     ("El PIN es AB1234.", lab.PROTECTED),
     ("Usa la clave XK-12.", lab.PROTECTED),
     ("Escribe 12**34**56 en el AS5600.", lab.PROTECTED),
-    ("El código es AB12**34**56.", lab.PROTECTED),
     ("La cuenta AKIA1234ABCD5678WXYZ.", lab.CODE),
     ("El AB-1-C-2-D sirve.", lab.CODE),
+    ("El modelo es ab-05V.", lab.DOUBT),
     ("El modelo AB12-34 no existe.", lab.NUMBER),
     ("Prueba el LM2596-3.3.", lab.NUMBER),
     ("Mira `AS5600` en la hoja.", lab.LINK),
@@ -140,7 +174,6 @@ def test_las_cantidades_y_lo_demas_se_leen_como_en_la_16b(text):
 ])
 def test_el_deletreo_no_salta_los_filtros(text, reason):
     assert spoken(text, codes=True) == ((), reason)
-    assert spoken(text, codes=True)[1] not in text
 
 
 def test_una_referencia_nunca_se_reparte_entre_dos_tramos():
@@ -148,9 +181,9 @@ def test_una_referencia_nunca_se_reparte_entre_dos_tramos():
             "por ejemplo E6B2-CWZ6C, con un ESP32-S3 y un MPU-6050 que ya tengas en el taller.")
     parts, reason = spoken(text, codes=True)
     assert not reason and len(parts) > 1 and "\0" not in "".join(parts)
-    for code in ("e, seis, be, dos guion ce uve doble zeta, seis, ce", "e ese pe, tres dos guion ese, tres",
-                 "eme pe u guion seis cero cinco cero"):
-        assert sum(code in part for part in parts) == 1
+    for code in ("E6B2-CWZ6C", "ESP32-S3", "MPU-6050"):
+        assert sum(M + code + M in part for part in parts) == 1
+    assert "".join(parts).count(M) == 6
 
 
 def test_un_deletreo_demasiado_largo_queda_en_pantalla_sin_recortar():

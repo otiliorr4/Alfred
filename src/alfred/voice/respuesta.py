@@ -10,7 +10,8 @@ SHORT = 40  # Un tramo más breve puede acabar antes de que el siguiente esté l
 
 LONG, FORMAT, SPLIT = "longitud", "formato", "límite de tramos"
 PROTECTED, LINK, NUMBER = "contenido protegido", "enlace o código", "cifra ambigua"
-CODE = "referencia larga"
+CODE, DOUBT = "referencia larga", "referencia dudosa"
+MARK = "\x1f"  # Rodea cada referencia en los tramos de la 17. La voz la monta letra a letra.
 
 _PROTECTED = re.compile(r"\d{6}|\b(?:claves?|contrase[nñ]as?|tokens?|secretos?|pin(?:s|es)?)\b", re.IGNORECASE)
 _LINK = re.compile(r"`|://|\bwww\.|[a-z]\.[a-z]|\S{31}", re.IGNORECASE)
@@ -36,16 +37,29 @@ _GAINS = {"p": "ka pe", "i": "ka i", "d": "ka de"}
 _GAIN = re.compile(r"(?<![\w-])[Kk]([PpIiDd])(?![\w-])(?:(?<=[Ii])(,?)(\s+y)(?=\s))?")
 # Práctica 17. Modelos de componentes, como AS5600, KY-040 o 2N2222: letras en mayúscula y cifras en una
 # palabra, con guiones opcionales. Empieza por letra, o por cifra si una letra va seguida de otra cifra.
-# Una cantidad como 5V, 3.3V o 5-10V no lo es. Junto a «.», «,», «:» o «/» seguidos de algo no se toca.
-_CODE = re.compile(r"(?<![\w.,:/-])(?=[A-Z0-9-]*[0-9])(?:[A-Z][A-Z0-9]*|[0-9]+[A-Z]+[0-9][A-Z0-9]*)"
-                   r"(?:-[A-Z0-9]+)*(?![\w:/-]|[.,]\w)")
+# Una cantidad como 5V, 3.3V o 5-10V no lo es. Tras «modelo:» o «sensor,» sí. Dentro de una dirección,
+# una versión o un decimal, como A1:B2 o LM2596-3.3, no se toca.
+_CODE = re.compile(r"(?:(?<=[^\W\d_][:,])|(?<![\w.,:/-]))(?=[A-Z0-9-]*[0-9])"
+                   r"(?:[A-Z][A-Z0-9]*|[0-9]+[A-Z]+[0-9][A-Z0-9]*)(?:-[A-Z0-9]+)*(?![\w/-]|[.,:]\w)")
 _LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [name.replace("_", " ") for name in (
     "a be ce de e efe ge hache i jota ka ele eme ene o pe cu erre ese te u uve uve_doble equis i_griega zeta"
 ).split()]))
 CODE_LONG, CODE_GROUPS = 14, 4  # Más caracteres o grupos no se aprenden de oído.
-# Junto a una referencia, estas palabras indican un dato privado. Se queda en pantalla.
-_PRIVATE = re.compile(r"\b(?:serie|serial|licencia|imei|mac|matr[ií]cula|usuario|c[oó]digo de "
-                      r"(?:verificaci[oó]n|acceso|activaci[oó]n|seguridad|producto))\b", re.IGNORECASE)
+# Una etiqueta de dato privado seguida de su valor, con alguna cifra. «Conecta las resistencias en serie»
+# o «El usuario puede elegir» no tienen valor. La etiqueta vale sola, sin depender de que haya un modelo.
+_LABEL = (r"(?:n[uú]mero|n\.?\s?º)\s+de\s+(?:serie|cuenta|tarjeta|pasaporte|cliente|socio|pedido|tel[eé]fono)"
+          r"|serial|s/n|licencia|clave\s+de\s+producto|c[oó]digo(?:\s+de\s+[^\W\d_]+)?|imei|mac"
+          r"|matr[ií]cula|usuario|pasaporte|curp|rfc|dni|nif|nie|clabe|iban|folio|cuenta\s+bancaria")
+_VALUE = r"[«\"'(]?(?:[^\W\d_]{1,4}\s+)?[^\s]*\d"
+_PRIVATE = re.compile(
+    rf"\b(?:{_LABEL})\b(?:"
+    # Con un verbo o dos puntos, admite unas palabras en medio: «El número de serie de tu placa es…».
+    rf"(?:\s+(?!(?:y|e|o|u|ni|pero|que|porque|cuando|si|aunque)\b)[^\W\d_]+){{0,3}}"
+    rf"(?:\s*[:=]\s*|\s+(?:es|son|era|ser[aá]|ser[ií]a|queda):?\s+){_VALUE}"
+    # Sin verbo, el valor va justo detrás: «IMEI 35…», «licencia AbC1…».
+    rf"|\s+[«\"'(]?[^\s]*\d)", re.IGNORECASE)
+# Una letra pegada a una cantidad, como «ab-05V»: puede ser un modelo. No se lee como voltios.
+_GLUED = re.compile(rf"[^\W\d_]-?\d+(?:[.,]\d+)?(?:{'|'.join(sorted(_UNITS, key=len, reverse=True))}){_ALONE}")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _CLAUSE = re.compile(r"(?<=[,;:])\s+|\s+(?=(?:pero|porque|aunque|mientras|cuando)\b)")
 
@@ -60,21 +74,28 @@ def _unformat(text):
     return re.sub(r'(?<!\w)"([^"\n]+)"(?!\w)', r"«\1»", text)
 
 
+def units(code):
+    """Grupos de nombres en orden: ("letras", [...]), ("cifras", [...]) o ("guion", ["guion"])."""
+    groups = []
+    for i, part in enumerate(code.split("-")):
+        if i:
+            groups.append(("guion", ["guion"]))
+        for run in re.findall(r"[A-Z]+|[0-9]+", part):
+            groups.append(("cifras", [CORTOS[int(c)] for c in run]) if run[0].isdigit() else
+                          ("letras", [_LETTERS[c] for c in run]))
+    return groups
+
+
 def _spell(code):
-    """Letra a letra y cifra a cifra. Una pausa entre letras y cifras, salvo en F8, y «guion» entre grupos."""
-    pause = ", " if len(code.replace("-", "")) > 3 else " "
-    return " guion ".join(pause.join(" ".join(_LETTERS.get(c) or CORTOS[int(c)] for c in run)
-                                    for run in re.findall(r"[A-Z]+|[0-9]+", group))
-                          for group in code.split("-"))
+    """La forma escrita del deletreo. Mide la lectura y pasa por los filtros. La voz usa units."""
+    return ", ".join(" ".join(names) for _, names in units(code))
 
 
 def _codes(text):
-    """(texto con las referencias deletreadas, deletreos), o (None, motivo)."""
-    found = [m[0] for m in _CODE.finditer(text) if not re.search(r"\d-\d", m[0])]  # «12-34» sigue siendo cifra.
-    if not found:
-        return text, []
+    """(texto con las referencias deletreadas, [(referencia, deletreo)]), o (None, motivo)."""
     if _PRIVATE.search(text):
         return None, PROTECTED
+    found = [m[0] for m in _CODE.finditer(text) if not re.search(r"\d-\d", m[0])]  # «12-34» sigue siendo cifra.
     if any(len(c.replace("-", "")) > CODE_LONG or c.count("-") >= CODE_GROUPS for c in found):
         return None, CODE
     spelled = []
@@ -82,10 +103,11 @@ def _codes(text):
     def spell(match):
         if match[0] not in found:
             return match[0]
-        spelled.append(_spell(match[0]))
-        return spelled[-1]
+        spelled.append((match[0], _spell(match[0])))
+        return spelled[-1][1]
 
-    return _CODE.sub(spell, text), spelled
+    text = _CODE.sub(spell, text)
+    return (None, DOUBT) if _GLUED.search(text) else (text, spelled)
 
 
 def _adapt(text):
@@ -154,10 +176,12 @@ def spoken(text, *, codes=False):
     phrase = chat(copy)  # El filtro de siempre decide sobre lo que de verdad se leerá.
     if not phrase:
         return (), FORMAT
-    for code in spelled:  # Una referencia nunca se reparte entre dos audios.
-        phrase = phrase.replace(code, code.replace(" ", "\0"))
+    for _, said in spelled:  # Una referencia nunca se reparte entre dos audios.
+        phrase = phrase.replace(said, said.replace(" ", "\0"))
     for limit in (127, PART):  # Tramos más cortos empiezan antes. Los largos solo si hacen falta.
         parts = _split(phrase, limit)
         if len(parts) <= PARTS and all(len(part) <= PART for part in parts):
+            for code, said in spelled:  # Se mide con el deletreo escrito y se entrega la referencia marcada.
+                parts = [part.replace(said.replace(" ", "\0"), MARK + code + MARK) for part in parts]
             return tuple(part.replace("\0", " ") for part in parts), ""
     return (), SPLIT
