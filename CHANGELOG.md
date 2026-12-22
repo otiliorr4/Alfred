@@ -6,7 +6,8 @@
 - Se eligen el micrófono y las bocinas. Se localizan por nombre antes de cada toma. Si falta uno, avisa sin abrir otro.
 - El resumen separa aciertos tras la señal, prematuros, omisiones y falsos cortes con Serena sola y con teclado. El audio del micrófono no se conserva ni en memoria.
 - El flujo de la práctica 13 admite equipos concretos y terminar la frase tras una detección. La 13 y la 13B no cambian.
-- Probada con audio simulado. Falta la prueba con micrófono y bocinas.
+- Primera serie física con micrófono USB y bocinas. Los tres criterios detectaron 3/3 intervenciones, pero ninguno cumple la referencia: con teclado hubo 3/3 falsos cortes en 6/8 y 2/3 en persistencia y 8/8. Los cortes siguen siendo simulados.
+- Ronda 2: la persistencia no cuenta como acierto si su racha empezó en la señal o antes. Dos equipos con el mismo nombre en el mismo sistema de audio ya no se pueden abrir, porque no se distinguen. Los detectores no cambian.
 
 ## Práctica 17 · Conversación continua
 
