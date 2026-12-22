@@ -87,13 +87,14 @@ La 17 deletrea en la voz las referencias técnicas, como AS5600, KY-040 o 2N2222
 - Se deletrea antes de leer unidades, signos o ganancias. Así «AB-05V» acaba en «uve» y no en «voltios».
 - Cada letra lleva su nombre («uve», «uve doble», «i griega») y cada cifra se dice por separado. La voz monta la referencia nombre a nombre, con silencios fijos: unos 100 a 160 ms entre letras o cifras, algo más entre grupos y en torno a «guion», y unos 300 a 400 ms antes de seguir la oración. Al final de la respuesta no añade espera. La prosa conserva su ritmo.
 - Cada nombre se sintetiza una vez por ventana y se reutiliza. Mientras la IA piensa se preparan las cifras y «guion». Al responder se sintetizan a la vez, de tres en tres, la prosa y los nombres que falten. En una ventana nueva, el primer tramo con un modelo tarda unos 0.2 a 0.5 s más que en la ronda anterior.
+- Cada aparición se sigue por su posición de principio a fin. Un modelo que empieza como otro, como ESP32 y ESP32-S3 o EC1 y EC11, llega entero, una vez por aparición y en orden. La prosa que coincide con un deletreo sigue siendo prosa.
 - Una referencia nunca se reparte entre dos audios. Si la respuesta deletreada no cabe en los límites de lectura, queda en pantalla entera.
-- Una respuesta que declara un dato privado con su valor queda en pantalla, aunque no haya ningún modelo: «El número de serie es …», «Tu código de verificación es …», «La licencia es …», también en minúsculas, con espacios o tras quitar negritas. Mencionar sin valor «en serie» o «el usuario» no la bloquea.
+- Una respuesta que declara un dato privado con su valor queda en pantalla, aunque no haya ningún modelo: «El número de serie es …», «Tu código de verificación es …», «La licencia es …» o «Serie: …», también en minúsculas, con espacios, tras quitar negritas o con palabras en medio, como «El código de verificación que recibiste es …». El valor debe tener alguna cifra o ir en mayúsculas. Tras un código de verificación o una clave de producto basta cualquier palabra que cierre la frase. Mencionar sin valor «en serie», «esta serie» o «el usuario» no la bloquea.
 - También queda en pantalla una referencia de más de 14 caracteres o cuatro guiones, una que une cifras con un guion, como 12-34, y una letra pegada a una cantidad, como «ab-05V», para no leerla como voltios.
 - La indicación al modelo le pide escribir los modelos con su grafía exacta y solo si los conoce con certeza.
 - La 16B no cambia.
 
-Fuera del repositorio, `outputs/Serena-17-Referencias.wav` tiene la lectura de la ronda 2 y `outputs/Serena-17-Ronda3-AB.wav` compara en 55 s la ronda 2 con la 3, con su hoja de claves. El criterio es poder escribir cada referencia al oírla y seguir la oración después.
+En una comparación a ciegas de 55 s entre la ronda 2 y la 3, con tres frases, se eligió la ronda 3 en los tres casos. Se conservan sus pausas y el ritmo 1.10. Se percibe algo lenta y robótica: queda para una futura revisión de naturalidad. No se midieron aciertos por carácter.
 
 ## Límites conocidos
 
