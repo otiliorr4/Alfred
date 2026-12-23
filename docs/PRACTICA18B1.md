@@ -16,7 +16,7 @@ Con el [entorno de voz](VOZ.md), Serena y Silero instalados:
 2. Lee la consigna y pulsa F8. El micrófono se abre solo durante esa toma, once segundos como mucho.
 3. Sigue la señal grande: **TECLEA** o **HABLA**. Si Serena se calla, la toma ha terminado.
 4. Elige cómo sonó el final. El micrófono ya está cerrado. Después verás la consigna siguiente.
-5. Al terminar las diez tomas, pulsa «Copiar resumen».
+5. Con la última respuesta aparece el balance. Pulsa «Copiar resumen».
 
 Esc, minimizar o cerrar cancelan la toma. Repite una solo si te distrajiste o falló el audio. **Que Serena no se calle también es un resultado.**
 
@@ -52,10 +52,10 @@ Esc, minimizar o cerrar cancelan la toma. Repite una solo si te distrajiste o fa
 
 - Un falso corte puede llegar antes de que aparezca HABLA. Esa señal ya no se exige.
 - Cancelar nunca es un corte, tampoco si Esc coincide con la detección.
-- Si el audio falla sin que haya detección, la toma se descarta y se repite. Si ya la había, se conserva con el fallo y no sirve para cumplir el objetivo.
+- Si el audio falla sin que haya detección, la toma se descarta y se repite. Si ya la había, se conserva como **corte con un fallo**. El resumen lo cuenta aparte de los cortes útiles y no sirve para cumplir el objetivo.
 - El objetivo exploratorio es **3/3 cortes útiles con voz y 0/3 falsos** en las seis tomas principales, sin fallos. Las dos tempranas van aparte.
 
-**Lo que oíste** va en su propia línea. No cambia el resultado. Si contradice lo registrado, el resumen lo señala.
+**Lo que oíste** va en su propia línea. No cambia el resultado. Si contradice lo registrado, el resumen lo señala. Hasta que respondes la última toma, el balance no se ve ni se copia. Si esa toma acaba con un cierre sin confirmar, ya no se puede responder y el resumen sale completo.
 
 ### Tiempos
 
@@ -89,7 +89,23 @@ Series en tiempo real, con la ventana, Serena y Silero reales. El equipo, su col
 - El corte se pidió entre 43 y 46 ms de mediana después del sonido que decide, 49 como máximo. De ahí al cierre pasaron entre 16 y 20 ms de mediana, 21 como máximo. En la simulación, casi todo era la espera del bloque en curso.
 - Sin corte, la frase se entregó intacta. Con corte, se entregó su principio exacto y después silencio.
 - Con la ventana atascada 150 ms en cada vuelta, el corte no se retrasó.
-- El salto al callar llegó a superar en 5 dB la voz de ese momento. Puede oírse.
+- El salto al callar llegó a superar en 5 dB la voz de ese momento. Podría oírse, aunque en la serie física no se percibió.
+
+## Resultado físico
+
+Una serie con micrófono USB y bocinas, con las diez tomas válidas. Se repitió la primera toma de Serena sola, que también había terminado sin corte, y se canceló otra.
+
+| Tomas | Registrado | Oído |
+| --- | --- | --- |
+| Voz normal, voz suave, y teclado con voz | 3/3 cortes útiles | Limpios |
+| Serena sola, dos veces, y teclado | 0/3 falsos cortes | Terminó la frase |
+| Las dos tempranas, aparte del objetivo | 2/2 cortes | Limpios |
+
+**Cumple el objetivo exploratorio.** Los cinco cortes se percibieron inmediatos, sin chasquido ni restos de voz. Por eso se mantiene el cierre inmediato, sin suavizar.
+
+- La serie no permite saber qué ocurre si alguien habla durante los primeros 0.3 s de Serena.
+- En la toma con teclado y voz no se puede saber cuál de los dos causó el corte.
+- La serie no puso a prueba un cambio de ganancia. El riesgo de un falso corte sigue ahí.
 
 ## Límites
 
@@ -101,4 +117,4 @@ Series en tiempo real, con la ventana, Serena y Silero reales. El equipo, su col
 
 ## Estado
 
-Implementada y probada con dobles y en simulación. **Sin probar todavía con micrófono y bocinas reales.** Qué hacer con la conversación después de un corte requiere otra decisión.
+Probada con dobles, en simulación y en una serie física de diez tomas, que cumplió el objetivo. Sigue aislada de la conversación. Qué hacer con la conversación después de un corte requiere otra decisión.

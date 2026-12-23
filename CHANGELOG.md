@@ -7,7 +7,9 @@
 - Distingue corte útil, falso, ambiguo y sin efecto, fin natural, cancelación y avería. Un corte antes de HABLA no exige la señal que faltaba.
 - Tras cada toma, con el micrófono cerrado, la persona dice qué oyó. Se guarda aparte de lo registrado.
 - La 18A.5 comparte la reproducción y la ruta, y sigue sin cortar. Se integró en la PR 20 y completó su serie física: los dos detectores cumplieron 6/6 y 0/4.
-- Probada con dobles y en simulación a 44.1 y 48 kHz. Pendiente de la serie física. Una bajada de ganancia sigue pudiendo causar falsos cortes.
+- Probada con dobles y en simulación a 44.1 y 48 kHz. Una bajada de ganancia sigue pudiendo causar falsos cortes.
+- Serie física de diez tomas: 3/3 cortes útiles con voz y 0/3 falsos. Los cinco cortes, con las dos tempranas, se oyeron limpios. Se mantiene el cierre inmediato.
+- Ronda 2, solo en el resumen: el balance espera a la última respuesta, también al copiar, salvo con un cierre sin confirmar. La cabecera separa los cortes útiles de los que tuvieron un fallo y cuenta las tomas no evaluables, de acuerdo con el veredicto. El corte no cambia.
 
 ## Práctica 18A.5 · Observar en vivo sin interrumpir
 
