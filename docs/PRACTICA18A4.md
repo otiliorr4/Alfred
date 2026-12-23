@@ -36,19 +36,34 @@ El umbral, 6/8, las dos ventanas de Silero y la resta congelada son los de la 18
 
 ## Cómo funciona
 
-- El detector recibe cada bloque captado y el que se entregó a la salida en ese momento. No conoce el escenario, cuándo habla la persona ni lo que falta por llegar.
+- El detector recibe cada bloque captado y el que se entregó a la salida en ese momento. No conoce el escenario, cuándo habla la persona ni lo que falta por llegar del micrófono. Sí sabe cuándo acaba la frase, porque Alfred la reproduce.
 - El remuestreo, el filtro, la resta y Silero conservan su memoria de un bloque a otro. Nada se calcula dos veces y la memoria no crece.
 - El filtro de graves necesita 20 ms posteriores a cada muestra. El detector los espera. Con el remuestreo y el tamaño del bloque, una decisión sale entre 20 y 40 ms después de la señal que la causa.
 - El desfase se estima una vez, con el prefijo, y no cambia.
-- **Una decisión emitida no se retira.** Si después se pierde la captura, sigue contando.
+- Cada bloque debe traer exactamente 20 ms de micrófono y de salida, con valores finitos. Uno irregular termina la toma sin avanzar el reloj. No se rellena, porque desplazaría el eco.
+- **Una decisión emitida no se retira.** Si después se pierde la captura, sigue contando y el informe añade el fallo.
+
+### Qué cuenta como toma medida
+
+| Parte de la toma | Uso |
+| --- | --- |
+| Desde que empieza a escuchar hasta el final de la frase | Se evalúa |
+| Unos 20 a 60 ms más | Solo completan el filtro y el bloque. Si faltan, la captura está incompleta |
+| Resto de la cola | No se usa. Si se pierde la señal ahí, no invalida la toma, igual que en la 18A.3 |
+
+Sin decisión, una toma solo cuenta como control correcto u omisión si el detector **terminó** ese tramo con al menos ocho tramas evaluadas. En cualquier otro caso es no evaluable. Los costes solo incluyen tomas terminadas. `ritmo` se detiene si el detector falla, lo anuncia como **medición no válida** y sale con error.
 
 | Estado | Significado |
 | --- | --- |
 | Sin escuchar todavía | Serena no ha empezado o aún se está alineando |
-| Escuchando | Si no decide, es silencio u omisión |
+| Escuchando | Evalúa cada trama |
+| Terminado | Evaluó la frase completa. Sin decisión, es silencio u omisión |
 | Sin alineación | No reconoció a Serena. No escucha en esa frase |
-| Captura perdida | Muestras congeladas con la regla de la 18A.3, saturación o valores no válidos |
-| Silero no respondió | Falló o dio una puntuación fuera de 0 a 1 |
+| Captura perdida | Muestras congeladas con la regla de la 18A.3, o saturación |
+| Bloque no válido | Otro tamaño, otro tipo de dato o valores no finitos, en el micrófono o en la salida |
+| Silero no respondió | Falló o no dio una única puntuación real de 0 a 1 con una memoria compatible |
+| Tramo insuficiente | La frase acabó sin ocho tramas que evaluar |
+| Captura incompleta | El banco se quedó sin bloques antes del final |
 
 ## Resultados simulados
 
@@ -88,11 +103,12 @@ Una voz normal que coincide con la alineación la impide, y el detector no escuc
 | --- | --- |
 | Del inicio de la voz a poder avisar, en los cinco escenarios | Mediana de 140 a 160 ms, máximo 180 ms. De ellos, 20 a 40 son la espera de muestras |
 | Lo mismo, si la voz empieza durante la alineación de 0.3 s | Hasta 660 ms |
-| Cálculo por bloque | Mediana de 0.4 a 1.3 ms, p95 de 1.2 a 2.8 ms, con varias simulaciones a la vez |
-| Bloque que alinea | Unos 70 ms con 1.5 s y 27 ms con 0.3 s. Hasta 206 y 82 ms con el equipo cargado |
-| Atraso a ritmo real, mediana/p95/máximo | 1.5/2.3/70 ms con 1.5 s. 1.5/2.2/27 ms con 0.3 s |
+| Cálculo por bloque, en tomas terminadas | Mediana de 0.6 a 1.5 ms, p95 de 1.5 a 4.5 ms, con varias simulaciones a la vez |
+| Bloque más lento, el que alinea | Con 1.5 s, unos 75 ms y hasta 382 con el equipo cargado. Con 0.3 s, unos 30 ms y hasta 185 |
+| Atraso a ritmo real, mediana/p95/máximo | 1.6/2.5/78 ms con 1.5 s. 1.6/2.5/35 ms con 0.3 s |
 | Cola máxima a ritmo real | 2 bloques con 1.5 s. Ninguno con 0.3 s |
-| Atraso en el último segundo | Menos de 3 ms. No crece |
+| Atraso en el último segundo evaluado | Menos de 3 ms. No crece |
+| Trabajo hecho en esa prueba | 441 bloques y el tramo completo: 301 tramas con 1.5 s y 361 con 0.3 s. Los dos decidieron |
 | Memoria que conserva el detector | 711 KiB con 1.5 s, 411 KiB con 0.3 s. Al alinear, un pico de 59 y 29 MiB. No incluye Silero |
 
 El ritmo real se midió con dos hilos y sin equipos de audio. El cálculo por bloque y la cola de las demás partes salen de costes medidos, no de una captura en vivo. La demora empieza con el sonido, sin la reacción de la persona, así que no se compara con los tiempos desde HABLA de la 18A.3.
@@ -106,8 +122,8 @@ Nadie habla, salvo en la última fila. Seis tomas por caso. Los cuatro recorrido
 | Nivel estable | 0/6 falsos cortes |
 | **Ganancia −3 dB a mitad de la frase** | **5/6 falsos cortes** |
 | **Ganancia −6 dB** | **6/6 falsos cortes** |
-| Ceros durante 300 ms o hasta el final | 12/12 descartadas, sin decisión |
-| Voz y, dos segundos después, ceros | Por bloques, 6/6 aciertos. La toma completa las descarta |
+| Ceros durante 300 ms o hasta el final | 12/12 no evaluables, sin decisión |
+| Voz y, dos segundos después, ceros | Por bloques, 6/6 aciertos con captura perdida después. La toma completa las descarta |
 
 La última fila es la única diferencia con la 18A.3 al alinear con 1.5 s. En vivo la decisión ya habría salido antes de la pérdida.
 

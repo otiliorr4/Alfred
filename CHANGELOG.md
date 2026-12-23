@@ -6,6 +6,7 @@
 - Simulación local que lo compara con la toma completa, con alineación de 1.5 y 0.3 s, a 44.1 y 48 kHz. Incluye voces tempranas, deriva, pérdidas de señal y cambios de ganancia. No abre equipos.
 - En la simulación coincide con la 18A.3 al alinear con 1.5 s, salvo cuando la señal se pierde después de decidir. Una decisión emitida no se retira. El atraso no crece.
 - Límites medidos: una bajada de ganancia de 3 o 6 dB sigue fingiendo una voz, y una voz normal durante la alineación deja la frase sin detección.
+- Ronda 2: una toma recortada o un detector parado ya no cuentan como control correcto ni como medición de ritmo. La señal perdida tras el final de la frase no invalida la toma. Silero debe dar una única puntuación real y los bloques, exactamente 20 ms con valores finitos. Los parámetros y las decisiones de las series simuladas no cambian.
 - La 18A.3 se integró en la PR 18 y completó su serie física: el candidato cumplió 9/9 y 0/6. Los otros tres métodos, no.
 
 ## Práctica 18A.3 · Detectar una voz mientras habla Serena
