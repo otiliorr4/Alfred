@@ -62,7 +62,7 @@ La puntuación es la de la 18A.3: acierto, prematura, por teclado previo, ambigu
 
 - Una primera detección **no se retira**, aunque después falle el audio. El resumen añade el fallo.
 - Sin detección, una toma solo vale si ese detector evaluó la frase hasta el final. Si no, es **no evaluable**, nunca un control correcto ni una omisión.
-- Si falla el audio antes de que nadie decida, la toma se descarta y se repite. Pasa con bloques perdidos, señal en ceros, saturación, una señal mostrada con más de 0.3 s de retraso o un cierre sin confirmar.
+- Si falla el audio antes de que nadie decida, la toma se descarta y se repite. Tras un cierre sin confirmar hay que reabrir la práctica. Pasa con bloques perdidos, señal en ceros, saturación, una señal mostrada con más de 0.3 s de retraso o un cierre sin confirmar.
 - La falta de alineación, un fallo de Silero o de un detector no se repiten. Son resultados.
 
 El objetivo exploratorio de cada detector es **6/6 con voz y 0/4 falsos cortes**, con sus diez tomas principales sin ningún fallo y los avisos a tiempo. Las dos tempranas van aparte.
@@ -84,7 +84,7 @@ En las tomas con Serena sola, y antes de la primera señal en las demás, se com
 
 ## Audio y privacidad
 
-- El micrófono está cerrado al empezar y entre tomas. La ventana dice «en uso» o «cerrado». Si el sistema no confirma el cierre en una toma con detectores, dice «cierre sin confirmar».
+- El micrófono está cerrado al empezar y entre tomas. La ventana dice «en uso» o «cerrado». Si el sistema no confirma el cierre, también al cancelar o minimizar, dice **«cierre sin confirmar»** y lo mantiene. La toma no cuenta, salvo que ya hubiera una detección, que se conserva con el fallo. Desde ahí no se abre otra toma: copia el resumen, cierra la práctica y vuelve a abrirla. Nada de lo que puede hacer la ventana confirmaría después ese cierre.
 - Los equipos se buscan por nombre y sistema de audio antes de cada toma. Si falta uno o su nombre se repite, no se abre ninguno. Nunca se cambia a otro micrófono.
 - En las tomas con detectores no se guarda la toma completa, solo la cola de un segundo y la memoria de cada detector. Se sobrescriben al terminar, cancelar o fallar. Las dos de preparación se analizan completas y se borran, como en la 18A.3. Las copias internas de las bibliotecas solo se liberan.
 - La ventana solo atiende F8 y Esc. No lee lo que tecleas.
@@ -114,7 +114,6 @@ Cinco series completas en tiempo real, con la ventana, Serena y Silero reales. E
 - Una voz fuerte mientras se alinea impide escuchar esa frase.
 - Dos tomas por escenario orientan el siguiente paso. No garantizan un porcentaje.
 - Con teclado y voz, el teclado también pudo causar la detección.
-- En las dos tomas de preparación, un cierre fallido no se detecta, porque usan la captura de las prácticas anteriores.
 - Ver los avisos en directo puede influir en cómo hablas. Por eso no dicen si son aciertos.
 
 ## Estado
