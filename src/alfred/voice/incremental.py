@@ -18,8 +18,10 @@ HALF = 24  # Muestras a cada lado para leer una posición fraccionaria.
 REAL = 1.5  # Segundos de alineación de la 18A.3.
 QUIET = .1, eco.PRE - .05  # El silencio que mide el fondo.
 
-STARTING, LISTENING = "sin escuchar todavía", "escuchando"
+STARTING, LISTENING, FINISHED = "sin escuchar todavía", "escuchando", "terminado"
 UNALIGNED, BROKEN, UNHEARD = "sin alineación", "captura perdida", "Silero no respondió"
+IRREGULAR, UNCOVERED = "bloque no válido", "tramo insuficiente"
+FAILED = UNALIGNED, BROKEN, UNHEARD, IRREGULAR, UNCOVERED
 
 
 @dataclass(frozen=True)
@@ -99,14 +101,15 @@ def _kernel():
 
 class Loss:
     """La regla de la 18A.3 para la señal perdida, sin olvidar el tramo que cruza de un bloque a otro."""
-    def __init__(self, rate):
-        self.rate, self.seen, self.begin, self.last = rate, 0, 0, None
-        self.total = self.open = 0.
+    def __init__(self, rate, stop=np.inf):
+        """stop es la muestra a 16 kHz donde termina lo que se evalúa. La cola posterior no cuenta."""
+        self.rate, self.stop, self.seen, self.begin, self.last = rate, stop, 0, 0, None
+        self.total = 0.
 
     def _used(self, first, last, voice):
         if last - first < FROZEN * self.rate:
             return 0.
-        spans = (QUIET, (np.inf if voice is None else voice / RATE, np.inf))
+        spans = (QUIET, (np.inf if voice is None else voice / RATE, self.stop / RATE))
         return sum(max(0., min(last, b * self.rate) - max(first, a * self.rate)) for a, b in spans)
 
     def feed(self, x, voice):
@@ -128,15 +131,21 @@ class Silero:
         self.input = np.zeros((1, CONTEXT + filtro_voz.WINDOW), np.float32)
 
     def feed(self, window):
-        """Puntuación de 0 a 1, o None si no es válida."""
+        """Una puntuación real de 0 a 1, o None si el modelo falla o devuelve otra cosa."""
         self.input[0, :CONTEXT] = self.input[0, -CONTEXT:]
         self.input[0, CONTEXT:] = window
         try:
-            score, *self.memory = self.session.run(None, {"input": self.input, "h": self.memory[0], "c": self.memory[1]})
-            score = float(np.asarray(score).reshape(-1)[0])
+            score, *memory = self.session.run(None, {"input": self.input, "h": self.memory[0], "c": self.memory[1]})
+            score = np.asarray(score)
+            if score.size != 1 or score.dtype.kind not in "fiu" or not 0 <= score.item() <= 1:  # NaN tampoco lo cumple.
+                return None
+            if len(memory) != 2 or not all(isinstance(x, np.ndarray) and x.shape == (1, 1, 128) and x.dtype == np.float32
+                                           and np.isfinite(x).all() for x in memory):
+                return None
         except Exception:
             return None
-        return score if 0 <= score <= 1 else None
+        self.memory = memory
+        return float(score.item())
 
     def close(self):
         for x in (self.input, *self.memory):
@@ -149,9 +158,13 @@ class Silero:
 class Detector:
     """Una toma. align son los segundos de voz de Serena para alinear y listen, cuándo empieza a decidir.
 
-    listen cuenta desde que llega esa voz al micrófono. Sin él, empieza 50 ms después de alinear.
+    listen cuenta desde que llega esa voz al micrófono. Sin él, empieza 50 ms después de alinear. stop es el segundo de
+    la toma donde acaba la frase, que se conoce al empezar a reproducirla. Lo posterior solo sirve para completar el
+    filtro. Sin stop no termina nunca.
     """
-    def __init__(self, model, reference, rate, silero, *, align=REAL, listen=None):
+    def __init__(self, model, reference, rate, silero, *, align=REAL, listen=None, stop=None):
+        if rate % FPS:
+            raise ValueError("La frecuencia no permite bloques de 20 ms.")
         self.model, self.reference, self.silero = model, reference, silero
         self.prefix = round(align * RATE)
         self.wait = self.prefix + GUARD if listen is None else round(listen * RATE)
@@ -160,7 +173,9 @@ class Detector:
         self.status, self.blocks = STARTING, 0
         self.begin = self.shift = self.gain = self.limit = self.cursor = None
         self.level = self.combined = None  # Primer cruce de nivel y primera decisión.
-        self.loss, self.clipped = Loss(rate), 0
+        self.block = rate // FPS
+        self.stop = np.inf if stop is None else round(stop * RATE)
+        self.loss, self.clipped = Loss(rate, self.stop), 0
         self.inputs = Resampler(rate), High()
         self.outputs = Resampler(rate), High()
         self.mic = Tail(self.prefix + round(.7 * RATE))
@@ -174,7 +189,7 @@ class Detector:
 
     @property
     def failed(self):
-        return self.status in (UNALIGNED, BROKEN, UNHEARD)
+        return self.status in FAILED
 
     @property
     def size(self):
@@ -186,15 +201,20 @@ class Detector:
     def feed(self, mic, out):
         """Un bloque de 20 ms captado y el que se entregó en la misma llamada. Devuelve la decisión si es la primera.
 
-        Una decisión ya emitida no se borra, aunque la captura falle después.
+        Una decisión ya emitida no se borra, aunque la captura falle después. Un bloque de otro tamaño o con valores no
+        válidos termina la toma sin avanzar el reloj. Rellenarlo desplazaría el eco respecto al micrófono.
         """
         if self.status is None:
             raise RuntimeError("Detector cerrado.")
-        block, self.blocks = self.blocks, self.blocks + 1
-        if self.failed:
+        if self.failed or self.status == FINISHED:
             return None
+        if not all(isinstance(x, np.ndarray) and x.shape == (self.block,) and x.dtype.kind == "f" and np.isfinite(x).all()
+                   for x in (mic, out)):
+            self.status = IRREGULAR
+            return None
+        block, self.blocks = self.blocks, self.blocks + 1
         self.clipped += np.count_nonzero(np.abs(mic) >= .99)
-        if not np.isfinite(mic).all() or self.clipped >= 3 or self.loss.feed(mic, self.begin):
+        if self.clipped >= 3 or self.loss.feed(mic, self.begin):
             self.status = BROKEN
             return None
         self.played.push(self.outputs[1].feed(self.outputs[0].feed(out)))
@@ -206,10 +226,12 @@ class Detector:
         if self.shift is None and self.begin is not None and self.mic.count >= self.begin + self.prefix:
             self._align()
         before = self.combined
-        while self.status == LISTENING and self.cursor + FRAME <= self.mic.count:
+        while self.status == LISTENING and self.cursor + FRAME <= min(self.mic.count, self.stop):
             x = self.mic.get(self.cursor, self.cursor + FRAME) - self._echo(self.cursor, FRAME)
             self.cursor += FRAME
             self._frame(x, block)
+        if not self.failed and self.mic.count >= self.stop:  # Ya se evaluó todo lo que permite la frase.
+            self.status = FINISHED if self.frames >= WINDOW else UNCOVERED
         return self.combined if before is None else None
 
     def _onset(self):

@@ -2,7 +2,6 @@
 from dataclasses import replace
 import sys
 from threading import Event
-from types import SimpleNamespace
 
 import pytest
 
@@ -118,12 +117,79 @@ def test_el_cambio_de_ganancia_y_los_ceros_son_exactos(voice):
     assert not cut[at:at + 14400].any() and np.array_equal(cut[at + 14400:], base[at + 14400:])
 
 
-def test_a_ritmo_real_atiende_todos_los_bloques(studio, voice):
-    short = replace(voice, clips={**voice.clips, "ronda 1": voice.clips["ronda 1"][:RATE]})
-    quick = SimpleNamespace(voice=short, rate=48000, model=studio.model, reference=studio.reference)
-    quick.heard = lambda scene, delay: [x[:48000] for x in studio.heard(scene, delay)[:2]] + [None]
-    late, depth = bench.paced(quick, bench.scenes("ronda 1")[0], .13, (.3, None))
-    assert len(late) == 50 and min(late) >= 0 and depth >= 0
+def quick(studio, voice, change=lambda mic, out: (mic, out)):
+    """El mismo estudio con una frase de dos segundos."""
+    short = replace(voice, clips={**voice.clips, "ronda 1": voice.clips["ronda 1"][:2 * RATE]})
+    s = bench.Studio(short, studio.person, studio.rate, 3)
+    s.room, s.model, s.reference, s.level = studio.room, studio.model, studio.reference, studio.level
+    heard = s.heard
+    s.heard = lambda scene, delay: (*change(*heard(scene, delay)[:2]), None)
+    return s
+
+
+def test_a_ritmo_real_evalua_la_frase_completa(studio, voice):
+    pace = bench.paced(quick(studio, voice), bench.Scene("x", "ronda 1"), .13, (.3, None))
+    assert pace.problem is None and pace.frames >= 50 and pace.decision is None
+    assert len(pace.late) == pace.blocks and min(pace.late) >= 0
+
+
+def silence(mic, out):
+    mic[:] = 0
+    return mic, out
+
+
+@pytest.mark.parametrize("change, problem", [
+    (silence, inc.BROKEN), (lambda mic, out: (mic[:48000], out), bench.INCOMPLETE),
+    (lambda mic, out: (mic, out[:48000]), bench.INCOMPLETE),
+    (lambda mic, out: (np.where(np.arange(len(mic)) == 30000, np.nan, mic), out), inc.IRREGULAR)])
+def test_un_detector_parado_no_da_una_medicion_de_ritmo(studio, voice, change, problem):
+    pace = bench.paced(quick(studio, voice, change), bench.Scene("x", "ronda 1"), .13, (.3, None))
+    assert pace.problem == problem and pace.frames == 0
+    assert len(pace.late) <= 100  # No sigue contando bloques sin trabajo.
+
+
+def test_el_ritmo_no_valido_se_anuncia_y_falla(voice, monkeypatch, capsys):
+    monkeypatch.setattr(bench, "voices", lambda cancel: (voice, [person(RATE).astype("float32")]))
+    monkeypatch.setattr(bench.Studio, "blocks", lambda *a: run())
+    monkeypatch.setattr(bench, "paced", lambda *a: bench.Pace([.001] * 50, 0, inc.BROKEN, 6, 0, None))
+    assert bench.main(["--parte", "ritmo"]) == 1
+    text = capsys.readouterr().out
+    assert text.count("MEDICIÓN NO VÁLIDA, captura perdida tras 6 bloques y 0 tramas") == 2 and "cola máxima" not in text
+
+
+@pytest.mark.parametrize("seconds", (0, .01, 1, 3, 8))
+def test_una_toma_recortada_no_es_un_control_limpio(studio, seconds):
+    scene = bench.scenes("ronda 1")[0]
+    mic, out, _ = studio.heard(scene, .13)
+    end = bench.ending(studio.model, studio._down(out))
+    assert end > 8
+    short = mic[:round(seconds * 48000)]
+    for path in bench.PATHS.values():
+        run = studio.blocks(short, out, end, *path)
+        assert run.problem == bench.INCOMPLETE and bench.outcome(scene, run, None, 0) == lab.UNKNOWN
+    if seconds:
+        assert studio.full(short, out)[0].problem == bench.INCOMPLETE
+
+
+def test_el_filtro_tambien_necesita_cobertura(studio):
+    mic, out, _ = studio.heard(bench.scenes("ronda 1")[0], .13)
+    end = bench.ending(studio.model, studio._down(out))
+    assert studio.blocks(mic[:round((end + .01) * 48000)], out, end, 1.5, None).problem == bench.INCOMPLETE
+    run = studio.blocks(mic[:round((end + .06) * 48000)], out, end, 1.5, None)
+    assert run.problem is None and run.frames == int((end - run.heard) * 50 + 1e-6)
+
+
+def test_los_costes_excluyen_las_tomas_que_no_terminaron():
+    scene = bench.Scene("x", "ronda 1")
+    good, bad = run(costs=(.002,) * 9), run(problem=inc.BROKEN, costs=(.5,) * 9)
+    mixed = [(scene, {name: (lab.CLEAN, r) for name in PATHS}, None) for r in (good, bad)]
+    assert all("1/2 tomas completas · por bloque 2.00/2.00/2.0 ms" in line for line in bench.load(mixed))
+    assert all("sin medición de coste" in line for line in bench.load(mixed[1:]))
+
+
+def test_un_fallo_posterior_a_la_decision_se_informa():
+    runs = {name: (lab.FALSE, run(3., inc.BROKEN)) for name in (bench.FULL, *PATHS)}
+    assert "falso corte y después captura perdida 1" in bench.compare([(bench.Scene("x", "p"), runs, None)])[1]
 
 
 def test_el_informe_separa_los_tres_tiempos(voice, monkeypatch, capsys):
@@ -132,6 +198,6 @@ def test_el_informe_separa_los_tres_tiempos(voice, monkeypatch, capsys):
     bench.main(["--parte", "comparar"])
     text = capsys.readouterr().out
     for piece in ("mismo resultado e instante que la toma completa en 2/2", "señal decisiva", "muestras disponibles", "emitida", "cola máxima",
-                  "memoria del detector", "no puede avisar antes de", "costes medidos, no en vivo"):
+                  "memoria del detector", "2/2 tomas completas", "no puede avisar antes de", "costes medidos, no en vivo"):
         assert piece in text
     assert "sounddevice" not in sys.modules

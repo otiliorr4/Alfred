@@ -6,9 +6,11 @@ import argparse
 from collections import Counter
 from dataclasses import dataclass
 from queue import Queue
+import sys
 from threading import Event, Thread
 from time import perf_counter, sleep
 import tracemalloc
+from typing import NamedTuple
 
 import numpy as np
 
@@ -42,9 +44,15 @@ class Scene:
     lost: tuple = ()  # Tramo en ceros.
 
 
+INCOMPLETE = "captura incompleta"  # Los bloques se acabaron antes que el tramo.
+
+
 @dataclass(frozen=True)
 class Run:
-    """Lo que hizo un recorrido. Tiempos en segundos de la toma."""
+    """Lo que hizo un recorrido. Tiempos en segundos de la toma.
+
+    problem dice por qué no llegó al final. Con at, el fallo fue posterior a la decisión, que se conserva.
+    """
     at: float | None
     crossed: float | None  # Primer cruce de nivel.
     problem: str | None = None
@@ -55,6 +63,17 @@ class Run:
     queue: int = 0
     heard: float | None = None  # Cuándo empezó a escuchar.
     size: int = 0
+    frames: int = 0  # Tramas de 20 ms evaluadas.
+
+
+class Pace(NamedTuple):
+    """Atraso de cada bloque atendido y mayor cola. Solo es una medición si problem es None."""
+    late: list
+    depth: int
+    problem: str | None
+    blocks: int
+    frames: int
+    decision: inc.Decision | None
 
 
 # Señales
@@ -146,7 +165,9 @@ class Studio:
     def full(self, mic, out):
         """La 18A.3 con la toma completa. También devuelve dónde termina el tramo evaluado."""
         raw, played = self._down(mic), self._down(out)
-        end = eco.span(eco._high(played), self.model, len(raw))[2] / RATE
+        end = ending(self.model, played)
+        if len(raw) < end * RATE:
+            return Run(None, None, INCOMPLETE), end
         try:
             lost = lab.lost(mic, self.rate, (inc.QUIET, (self._begin(played), end))) >= lab.LOST
             rest = lab.analyse(raw, played, self.model, self.reference, self.voice.vad, {}).rest
@@ -160,13 +181,13 @@ class Studio:
         return eco.span(eco._high(played), self.model, len(played))[0] / RATE
 
     def blocks(self, mic, out, end, align, listen, cancel=None):
-        """Entrega la toma bloque a bloque hasta el final de la frase, que Alfred conoce porque la reproduce."""
+        """Entrega la toma bloque a bloque hasta que el detector termina. end es el final de la frase en la toma."""
         size = self.rate // FPS
         detector = inc.Detector(self.model, self.reference.rest, self.rate, inc.Silero(self.voice.vad), align=align,
-                                listen=listen)
+                                listen=listen, stop=end)
         costs, emitted, heard = [], None, None
         try:
-            for i in range(min(len(mic) // size, int((end + .05) * FPS) + 1)):
+            for i in range(min(len(mic), len(out)) // size):
                 if cancel is not None and cancel.is_set():
                     raise InterruptedError
                 start = perf_counter()
@@ -176,15 +197,29 @@ class Studio:
                     emitted = i
                 if heard is None and detector.cursor is not None:
                     heard = (detector.begin + detector.wait) / RATE
-            done = clock(costs)
-            first = detector.combined if detector.combined and detector.combined.at <= end + 1e-9 else None
-            crossed = detector.level if detector.level and detector.level.at <= end + 1e-9 else None
+                if ended(detector):
+                    break
+            done, first, crossed = clock(costs), detector.combined, detector.level
             late = [d - (i + 1) * BLOCK for i, d in enumerate(done)]
-            return Run(first and first.at, crossed and crossed.at, detector.status if detector.failed else None,
-                       first and first.ready, first and done[emitted], tuple(costs), max(late), queued(done), heard,
-                       detector.size)
+            return Run(first and first.at, crossed and crossed.at, trouble(detector), first and first.ready,
+                       first and done[emitted], tuple(costs), max(late, default=0.), queued(done), heard, detector.size,
+                       detector.frames)
         finally:
             detector.close()
+
+
+def ending(model, played):
+    """Segundo de la toma donde acaba la frase, según lo entregado a la salida. No mira el micrófono."""
+    return eco.span(eco._high(played), model, len(played))[2] / RATE
+
+
+def ended(detector):
+    return detector.failed or detector.status == inc.FINISHED
+
+
+def trouble(detector):
+    """None solo si evaluó el tramo completo."""
+    return None if detector.status == inc.FINISHED else detector.status if detector.failed else INCOMPLETE
 
 
 def clock(costs):
@@ -199,7 +234,7 @@ def clock(costs):
 def queued(done):
     """Bloques que llegan a esperar mientras se calcula otro."""
     arrived = (np.arange(len(done)) + 1) * BLOCK
-    return int(max(np.searchsorted(arrived, d - 1e-12) - i - 1 for i, d in enumerate(done)))
+    return int(max((np.searchsorted(arrived, d - 1e-12) - i - 1 for i, d in enumerate(done)), default=0))
 
 
 # Escenas
@@ -253,28 +288,38 @@ def play(studio, scene, delay):
 # Ritmo real
 
 def paced(studio, scene, delay, path):
-    """Un hilo entrega los bloques cada 20 ms de reloj y otro los atiende. Sin equipos, pero con esperas de verdad."""
+    """Un hilo entrega los bloques cada 20 ms de reloj y otro los atiende. Sin equipos, pero con esperas de verdad.
+
+    Se detiene cuando el detector termina o falla. Un detector parado atendería la cola sin trabajar.
+    """
     mic, out, _ = studio.heard(scene, delay)
     size, line, late, depth = studio.rate // FPS, Queue(), [], []
     detector = inc.Detector(studio.model, studio.reference.rest, studio.rate, inc.Silero(studio.voice.vad),
-                            align=path[0], listen=path[1])
-    count = len(mic) // size
+                            align=path[0], listen=path[1], stop=ending(studio.model, eco._resample(out, studio.rate)))
+    count, gone = min(len(mic), len(out)) // size, Event()
     start = perf_counter()
 
     def deliver():
         for i in range(count):
             sleep(max(0., start + (i + 1) * BLOCK - perf_counter()))
+            if gone.is_set():
+                return
             line.put(i)
 
-    Thread(target=deliver, daemon=True).start()
+    sender = Thread(target=deliver, daemon=True)
+    sender.start()
     try:
         for _ in range(count):
-            i = line.get()
+            i = line.get(timeout=2)
             depth.append(line.qsize())
             detector.feed(mic[i * size:(i + 1) * size], out[i * size:(i + 1) * size])
             late.append(perf_counter() - start - (i + 1) * BLOCK)
-        return late, max(depth)
+            if ended(detector):
+                break
+        return Pace(late, max(depth, default=0), trouble(detector), detector.blocks, detector.frames, detector.combined)
     finally:
+        gone.set()
+        sender.join()
         detector.close()
         mic.fill(0)
 
@@ -291,7 +336,9 @@ def compare(results):
     for name in (FULL, *PATHS):
         kinds = {}
         for scene, runs, _ in results:
-            kinds.setdefault(scene.name, Counter())[runs[name][0]] += 1
+            kind, run = runs[name]
+            after = f" y después {run.problem}" if run.at is not None and run.problem else ""
+            kinds.setdefault(scene.name, Counter())[kind + after] += 1
         lines.append(f"{name}: " + "; ".join(f"{s} {', '.join(f'{k} {n}' for k, n in c.items())}" for s, c in kinds.items()))
     for name in PATHS:
         pairs = [(runs[FULL], runs[name]) for _, runs, _ in results]
@@ -318,12 +365,15 @@ def delays(results, starts):
 
 
 def load(results):
-    """Coste por bloque y cola simulada con esos costes."""
+    """Coste por bloque y cola simulada con esos costes. Solo de las tomas que llegaron al final."""
     lines = []
     for name in PATHS:
-        runs = [r[name][1] for _, r, _ in results]
+        runs = [r[name][1] for _, r, _ in results if r[name][1].problem is None]
+        if not runs:
+            lines.append(f"{name}: ninguna toma llegó al final, sin medición de coste")
+            continue
         costs = np.array([c for r in runs for c in r.costs]) * 1000
-        lines.append(f"{name}: por bloque {np.median(costs):.2f}/{np.percentile(costs, 95):.2f}/{costs.max():.1f} ms · atraso máximo "
+        lines.append(f"{name}: {len(runs)}/{len(results)} tomas completas · por bloque {np.median(costs):.2f}/{np.percentile(costs, 95):.2f}/{costs.max():.1f} ms · atraso máximo "
                      f"{1000 * max(r.behind for r in runs):.0f} ms · cola máxima {max(r.queue for r in runs)} bloques · atraso al "
                      f"final {1000 * max(clock(r.costs)[-1] - len(r.costs) * BLOCK for r in runs):.1f} ms · memoria del detector "
                      f"{max(r.size for r in runs) / 1024:.0f} KiB")
@@ -363,19 +413,29 @@ def main(argv=None):
         print(f"\n== {title}")
         for line in compare(results) + ["Demora desde el inicio de la voz, mediana/p95/máximo en ms:"] + delays(results, voice.starts) + load(results):
             print("·", line)
+    valid = True
     if args.parte in ("ritmo", "todo"):
         print("\n== Al ritmo real, con dos hilos y sin equipos")
         for name in (SAME, EARLY):
-            late, depth = paced(studio, scenes("ronda 1")[-1], .13, PATHS[name])
+            pace = paced(studio, scenes("ronda 1")[-1], .13, PATHS[name])
             mic, out, _ = studio.heard(scenes("ronda 1")[-1], .13)
+            end = ending(studio.model, studio._down(out))
             tracemalloc.start()  # En otra pasada, porque retrasa el cálculo.
-            studio.blocks(mic, out, len(mic) / studio.rate, *PATHS[name])
+            again = studio.blocks(mic, out, end, *PATHS[name])
             peak = tracemalloc.get_traced_memory()[1]
             tracemalloc.stop()
+            if pace.problem or again.problem:
+                valid = False
+                print(f"· {name}: MEDICIÓN NO VÁLIDA, {pace.problem or again.problem} tras {pace.blocks} bloques y "
+                      f"{pace.frames} tramas evaluadas")
+                continue
+            late, depth = pace.late, pace.depth
             print(f"· {name}: atraso {np.median(late) * 1000:.1f}/{np.percentile(late, 95) * 1000:.1f}/{max(late) * 1000:.1f} ms · "
-                  f"cola máxima {depth} · último segundo {max(late[-FPS:]) * 1000:.1f} ms · pico del detector con sus cálculos {peak / 2 ** 20:.1f} MiB")
+                  f"cola máxima {depth} · último segundo {max(late[-FPS:]) * 1000:.1f} ms · pico del detector con sus cálculos {peak / 2 ** 20:.1f} MiB · "
+                  f"{pace.blocks} bloques, {pace.frames} tramas evaluadas, {'decidió' if pace.decision else 'sin decisión'}")
     print("\nEl atraso y la cola de las tres primeras partes se calculan con costes medidos, no en vivo.")
+    return 0 if valid else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -194,13 +194,137 @@ def test_silero_confirma_desde_un_medio_y_los_extremos_son_validos(ready, value)
     assert d.status == inc.LISTENING and (d.combined is not None) == (value >= .5)
 
 
-@pytest.mark.parametrize("break_it", (lambda x: x.__setitem__(5, np.nan), lambda x: x.__setitem__(slice(0, 3), 1.)))
-def test_una_entrada_no_valida_detiene_la_deteccion(ready, break_it):
+def test_la_saturacion_detiene_la_deteccion(ready):
     mic = scene(VOICE)
-    break_it(mic[round(3 * 50) * SIZE:])
+    mic[3 * RATE:3 * RATE + 3] = 1.
     d = detector(ready)
     play(d, mic)
     assert d.status == inc.BROKEN and d.combined is None
+
+
+@pytest.mark.parametrize("score", (np.array([True]), np.array(["1"]), np.array([1., 0.]), np.array([]), np.array([1 + 2j]),
+                                   np.array([.9], dtype=object), None))
+def test_silero_exige_una_sola_puntuacion_real(ready, score):
+    d = detector(ready)
+    run = d.silero.session.run
+    d.silero.session.run = lambda names, feeds: (score, *run(names, feeds)[1:])
+    play(d, scene(KEYS))
+    assert d.status == inc.UNHEARD and d.combined is None and len(d.silero.session.inputs) == 1
+    d.close()
+    assert not d.silero.input.any()
+
+
+GOOD = np.ones((1, 1, 128), np.float32)
+
+
+@pytest.mark.parametrize("memory", ((), (GOOD,), (GOOD, GOOD, GOOD), (GOOD, None), (GOOD, GOOD[0]), (GOOD, GOOD * np.nan),
+                                    (GOOD.astype(float), GOOD)))
+def test_silero_exige_una_memoria_compatible(ready, memory):
+    d = detector(ready)
+    d.silero.session.run = lambda names, feeds: (np.array([.9]), *memory)
+    play(d, scene(VOICE))
+    assert d.status == inc.UNHEARD and d.combined is None
+    d.close()  # No conserva la memoria rechazada.
+    assert all(x.shape == GOOD.shape and not x.any() for x in d.silero.memory)
+
+
+# Bloques de 20 ms
+
+@pytest.mark.parametrize("rate", (16000, 44100, 48000))
+@pytest.mark.parametrize("side", (0, 1))
+def test_un_bloque_irregular_termina_sin_avanzar(ready, rate, side):
+    if rate != RATE:
+        pytest.importorskip("av")
+    size, rng = rate // 50, np.random.default_rng(1)
+    good = rng.normal(size=size) * .001
+    nan, inf = good.copy(), good.copy()
+    nan[-1], inf[0] = np.nan, np.inf
+    bad = [good[:0], good[:size // 2], good[:-1], np.append(good, 0.), np.tile(good, 2), good[:, None], nan, inf,
+           (good * 1000).astype(np.int16), list(good), None]
+    for x in bad:
+        d = inc.Detector(ready[0], ready[1].rest, rate, inc.Silero(SimpleNamespace(session=Session())))
+        assert d.feed(good, good) is None and d.status == inc.STARTING
+        count = d.mic.count, d.played.count
+        assert d.feed(*((x, good) if side == 0 else (good, x))) is None
+        assert d.status == inc.IRREGULAR and d.failed and d.blocks == 1 and (d.mic.count, d.played.count) == count
+        assert d.feed(good, good) is None and d.blocks == 1  # No se recupera solo.
+        d.close()
+
+
+def test_un_bloque_irregular_no_borra_ni_crea_decisiones(ready):
+    mic = scene(VOICE)
+    whole = detector(ready)
+    play(whole, mic)
+    for blocks, kept in ((whole.combined.block, None), (whole.combined.block + 1, whole.combined)):
+        d = detector(ready)
+        play(d, mic, blocks=blocks)
+        assert d.feed(mic[:SIZE - 1], OUT[:SIZE]) is None
+        play(d, mic[blocks * SIZE:], OUT[blocks * SIZE:])
+        assert d.status == inc.IRREGULAR and d.combined == kept
+
+
+def test_solo_admite_frecuencias_con_bloques_exactos(ready):
+    with pytest.raises(ValueError):
+        inc.Detector(ready[0], ready[1].rest, 11025, None)
+
+
+# Final de la frase
+
+def ending(ready):
+    return eco.span(eco._high(OUT), ready[0], len(OUT))[2] / RATE
+
+
+def test_termina_con_la_frase_y_no_antes_de_recibir_lo_que_pide_el_filtro(ready):
+    mic, end = scene(ALONE), ending(ready)
+    d = detector(ready, stop=end)
+    states = [s[0] for s in play(d, mic)]
+    first = states.index(inc.FINISHED)
+    assert d.status == inc.FINISHED and not d.failed and d.blocks == first + 1
+    assert end + .02 <= (first + 1) / 50 <= end + .06
+    assert d.frames == int((round(end * RATE) - d.begin - d.wait) // SIZE)  # Las mismas tramas que la 18A.3.
+
+
+@pytest.mark.parametrize("before", (.4, .3, .25, .2, .17, .12, .08))
+def test_una_voz_al_final_da_lo_mismo_que_la_toma_completa(ready, before):
+    mic, end = heard(OUT, 143., seed=6), ending(ready)
+    a = round((end - before) * RATE)
+    mic[a:] += person(len(mic) - a)
+    d, whole = detector(ready, stop=end), offline(ready, mic)
+    play(d, mic)
+    assert d.status == inc.FINISHED
+    assert (d.combined and d.combined.at) == (whole.combined and pytest.approx(whole.combined, abs=1e-9))
+    assert (d.combined is None) == (before < .12)  # Seis tramas con voz.
+
+
+@pytest.mark.parametrize("offset", (-.2, -.03, -.01, .005, .015, .025, .3))
+def test_la_cola_de_la_frase_no_cuenta_como_perdida(ready, offset):
+    """Ceros desde un poco antes o después del final. Manda la misma regla que en la 18A.3."""
+    mic, end = scene(ALONE), ending(ready)
+    begin = eco.span(eco._high(OUT), ready[0], len(OUT))[0] / RATE
+    mic[round((end + offset) * RATE):] = 0
+    lost = lab.lost(mic, RATE, (inc.QUIET, (begin, end))) >= lab.LOST
+    d = detector(ready, stop=end)
+    play(d, mic)
+    assert lost == (offset < -.02) and d.status == (inc.BROKEN if lost else inc.FINISHED)
+
+
+def test_lo_que_llega_despues_de_terminar_no_cambia_nada(ready):
+    d, mic = detector(ready, stop=ending(ready)), scene(ALONE)
+    play(d, mic)
+    blocks = d.blocks
+    assert d.feed(mic[:0], OUT[:0]) is None and d.feed(np.ones(SIZE), np.ones(SIZE)) is None
+    assert d.status == inc.FINISHED and d.blocks == blocks and d.combined is None
+
+
+def test_sin_ocho_tramas_el_tramo_es_insuficiente(ready):
+    mic = scene(ALONE)
+    d = detector(ready)
+    play(d, mic)
+    start = (d.begin + d.wait) / RATE
+    for stop, status in ((start - .1, inc.UNCOVERED), (start + .15, inc.UNCOVERED), (start + .17, inc.FINISHED)):
+        d = detector(ready, stop=stop)
+        play(d, mic)
+        assert d.status == status and d.failed == (status == inc.UNCOVERED)
 
 
 def test_la_saturacion_se_acumula_entre_bloques(ready):
