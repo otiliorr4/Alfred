@@ -59,15 +59,25 @@ class Practica18A5(Practica18A3):
     def refresh(self, message=""):
         super().refresh(message)
         self.rest()
-        if self.job is not None and self.kind == "take":
-            self.unclosed = False
-        elif self.unclosed:
+        if self.unclosed:
             self.mic.configure(text="●   CIERRE SIN CONFIRMAR", fg=GOLD)
-            self.guide["text"] = ("Comprueba el indicador de micrófono de Windows. Si sigue en uso, copia el resumen y cierra "
-                                  "esta ventana. Al iniciar otra toma se reinicia el audio.")
+            self.state["text"] = "No puedo abrir otra toma"
+            self.guide["text"] = ("El sistema no confirmó que el micrófono se cerrara. Pulsa «Copiar resumen», cierra la práctica "
+                                  "y vuelve a abrirla para empezar otra serie. Comprueba el indicador de micrófono de Windows.")
+            for widget in (self.listen, self.stop, self.repeat, self.again, self.update, self.source, self.dest):
+                widget["state"] = "disabled"
+
+    def start(self):
+        """Nada de lo que puede hacer la ventana confirma después un cierre fallido. Solo salir libera el audio con certeza."""
+        if not self.unclosed:
+            super().start()
+
+    @property
+    def reportable(self):
+        return super().reportable or self.unclosed
 
     def summary(self):
-        return obs.summary(self.history, self.discarded, self.failures, self.redone)
+        return obs.summary(self.history, self.discarded, self.failures, self.redone, self.unclosed)
 
     def unusable(self, take):
         return not obs.valid(take)

@@ -355,7 +355,7 @@ def located(sd, clip, hz, chosen):
 
 
 @contextmanager
-def capture(clip, hz, chosen, cancel, notify, gate=None):
+def capture(clip, hz, chosen, cancel, notify, gate=None, confirm=False):
     """Una toma con el flujo ya cerrado: micrófono y salida a 16 kHz, frecuencia usada y micrófono sin convertir.
 
     Al salir borra el audio."""
@@ -370,7 +370,7 @@ def capture(clip, hz, chosen, cancel, notify, gate=None):
     try:
         # La trama n de la entrada y la n de la salida pertenecen a la misma llamada del flujo.
         live._stream(sd, played, rate, channels, gate or live.Detector(None), cancel, notify, mic,
-                     np.zeros(blocks, bool), complete=True, device=device)
+                     np.zeros(blocks, bool), complete=True, device=device, confirm=confirm)
         notify("analysis")
         if np.count_nonzero(np.abs(mic) >= .99) >= 3:
             raise Saturated("El micrófono se saturó. Baja el volumen y empieza la serie otra vez.")

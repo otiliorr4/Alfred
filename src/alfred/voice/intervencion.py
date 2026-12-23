@@ -243,13 +243,14 @@ def analyse(raw, played, model, reference, vad, seen):
             rest.fill(0)
 
 
-def measure(voice, step, chosen, prepared, marks, cancel, notify):
-    """Una toma. prepared lleva la calibración y la referencia, según se van obteniendo."""
+def measure(voice, step, chosen, prepared, marks, cancel, notify, confirm=False):
+    """Una toma. prepared lleva la calibración y la referencia, según se van obteniendo. confirm es el de eco.capture."""
     name, cues = phrase(step), CUES.get(STEPS[step], ())
     due = {cue: round((eco.PRE + voice.starts[name] + WHEN[cue]) * FPS) for cue in cues}
     fitted, reference = (*prepared, None, None)[:2]
     try:
-        with eco.capture(voice.clips[name], voice.hz, chosen, cancel, notify, Clock(due, marks)) as (heard, sent, rate, mic):
+        with eco.capture(voice.clips[name], voice.hz, chosen, cancel, notify, Clock(due, marks),
+                         confirm) as (heard, sent, rate, mic):
             if step and rate != fitted.rate:
                 raise TrialError("Cambió la configuración de audio desde la calibración. Reinicia la serie.")
             played = eco._high(sent)

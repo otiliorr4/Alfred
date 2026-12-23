@@ -1,8 +1,9 @@
 """La ventana de la 18A.5 sin abrir audio, pantalla visible ni portapapeles real."""
 import gc
+import sys
 from threading import Event
 from time import monotonic, sleep
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -12,7 +13,8 @@ pytest.importorskip("av")
 from alfred.voice import intervencion as lab, observacion as obs
 from alfred.voice.intervencion import SPEAK, TYPE
 import practica18a5
-from .test_observacion import heard, made
+from .test_eco import fake
+from .test_observacion import heard, made, refusing, voices  # noqa: F401
 from .test_practica18a import OUT, PORTS, USB
 from .test_practica18a3 import FIRST, SECOND
 
@@ -182,26 +184,75 @@ def test_cancelar_o_minimizar_ignora_los_avisos_tardios(bench):
     assert app.discarded["canceladas"] == 2
 
 
-@pytest.mark.parametrize("cancelled", [False, True])
-def test_un_cierre_sin_confirmar_se_ve_hasta_la_siguiente_toma(bench, cancelled):
+def blocked(bench, step):
+    """La ventana tras un cierre sin confirmar: el aviso sigue, no se abre nada más y el diagnóstico se puede copiar."""
+    app, calls = bench.app, bench.run.call_count
+    app.start()
+    app.root.event_generate("<KeyRelease-F8>")
+    app.root.update()
+    assert app.job is None and bench.run.call_count == calls and len(app.history) == step
+    assert "SIN CONFIRMAR" in app.mic["text"] and "cierra la práctica" in app.guide["text"].lower()
+    assert "F8" not in app.state["text"]
+    for widget in (app.listen, app.stop, app.repeat, app.again, app.update, app.source, app.dest):
+        assert str(widget["state"]) == "disabled"
+    app.copy.invoke()
+    assert "no confirmó el cierre del micrófono" in bench.copy.call_args.args[0]
+    assert "SIN CONFIRMAR" in app.mic["text"]
+
+
+@pytest.mark.parametrize("step", [0, 1, 2, 13])
+@pytest.mark.parametrize("how", ["fallo", "error", "Esc", "minimizar"])
+def test_un_cierre_sin_confirmar_se_mantiene_y_no_abre_otra_toma(bench, step, how):
     app = bench.app
-    bench.takes(2)
+    bench.takes(step)
+    started = Event()
 
     def stubborn(voice, i, chosen, prepared, marks, token, notify):
-        if cancelled:
+        started.set()
+        if how in ("Esc", "minimizar"):
             token.wait(3)
         notify("unclosed")
-        raise InterruptedError if cancelled else lab.TrialError("El equipo no confirmó el cierre del micrófono.")
+        raise {"fallo": lab.TrialError("El equipo no confirmó el cierre."), "error": TimeoutError}.get(how, InterruptedError)
 
     bench.run.side_effect = stubborn
     app.start()
-    if cancelled:
+    assert started.wait(3)
+    if how == "Esc":
         app.cancel()
+    elif how == "minimizar":
+        app.unmap(Mock(widget=app.root))
     bench.wait()
-    assert "SIN CONFIRMAR" in app.mic["text"] and "indicador de micrófono" in app.guide["text"] and len(app.history) == 2
-    bench.run.side_effect = lambda voice, step, *_: result(step)
+    assert app.discarded["canceladas" if how in ("Esc", "minimizar") else "fallidas"] == 1
+    blocked(bench, step)
+
+
+def test_una_deteccion_con_cierre_fallido_se_conserva_y_detiene_la_serie(bench):
+    app = bench.app
+    bench.takes(3)
+
+    def stubborn(voice, i, chosen, prepared, marks, token, notify):
+        notify("unclosed")
+        return made(i, 5.5, 5.5, obs.UNCLOSED)
+
+    bench.run.side_effect = stubborn
     bench.takes(1)
-    assert "CERRADO" in app.mic["text"] and len(app.history) == 3
+    blocked(bench, 4)
+    assert "Toma 4, voz normal: cierre sin confirmar" in app.summary()
+
+
+def test_el_cierre_fallido_de_la_calibracion_llega_a_la_ventana(bench, voices):
+    """Con la medición real y el flujo simulado. Después desaparece el micrófono y F8 no finge un cierre."""
+    app, (sd, _) = bench.app, fake([130, 130], 48000, gain=.2)
+    refusing(sd)
+    app.clip = voices
+    bench.run.side_effect = obs.measure
+    with patch.dict(sys.modules, {"sounddevice": sd}):
+        app.start()
+        bench.wait()
+        assert sd.Stream.call_count == 1
+        sd.query_devices.return_value = []
+        blocked(bench, 0)
+        assert sd.Stream.call_count == 1
 
 
 def test_la_copia_parcial_no_adelanta_resultados(bench):

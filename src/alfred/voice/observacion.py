@@ -11,7 +11,7 @@ from time import monotonic, perf_counter, sleep
 
 import numpy as np
 
-from . import cortes, eco, incremental as inc, intervencion as lab
+from . import cortes, eco, incremental as inc, interrupcion as live, intervencion as lab
 from .capture import FPS, MODEL_RATE as RATE
 from .cortes import TrialError
 from .interrupcion import BACKGROUND
@@ -49,7 +49,7 @@ CAPTURE = {
                 "con F8.",
     inc.IRREGULAR: "El micrófono entregó datos no válidos. Comprueba el cable y repite.",
     LATE_CUE: "La pantalla mostró tarde la señal. Cierra otras aplicaciones y repite.",
-    UNCLOSED: "El equipo no confirmó el cierre del micrófono. La toma no cuenta.",
+    UNCLOSED: live.UNCLOSED,
 }
 
 
@@ -265,7 +265,6 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify):
         raise InterruptedError
     stream = sd.Stream(samplerate=rate, blocksize=size, channels=(1, channels), dtype="float32", callback=audio,
                        finished_callback=done.set, latency="low", device=device)
-    closed = False
     try:
         if cancel.is_set():
             raise InterruptedError
@@ -283,11 +282,7 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify):
                 notify(phase)
                 last = phase
     finally:
-        try:
-            stream.close(ignore_errors=False)  # Sin esto, sounddevice calla un cierre fallido.
-            closed = True
-        except Exception:
-            notify("unclosed")
+        closed = live.closed(stream, notify)
     if closed:
         notify("analysis")
     if pos != len(played):
@@ -342,7 +337,9 @@ def measure(voice, step, chosen, prepared, marks, cancel, notify):
     before = gc.isenabled()
     gc.disable()  # Una limpieza completa tarda de 13 a 33 ms y detiene todos los hilos. Un bloque dura 20.
     try:
-        return (lab.measure if step < 2 else _observe)(voice, step, chosen, prepared, marks, cancel, notify)
+        if step < 2:
+            return lab.measure(voice, step, chosen, prepared, marks, cancel, notify, confirm=True)
+        return _observe(voice, step, chosen, prepared, marks, cancel, notify)
     finally:
         if before:
             gc.enable()
@@ -515,7 +512,7 @@ def _verdict(takes):
     return "\n".join(lines)
 
 
-def summary(history, discarded=None, failures=(), redone=()):
+def summary(history, discarded=None, failures=(), redone=(), unclosed=False):
     """Sin audio, nombres de equipos, rutas ni textos. Con la serie a medias no incluye ningún resultado."""
     takes, done = history[2:], len(history) == len(STEPS)
     lines = ["Alfred · Práctica 18A.5 · Observación en vivo, Serena siempre termina"]
@@ -563,6 +560,8 @@ def summary(history, discarded=None, failures=(), redone=()):
                  f"{counts.get('fallidas', 0)} fallidas")
     lines += [f"· Repetida la {i + 1}, {lab._low(STEPS[i])}" + (f": había dado {text}" if done else "") for i, text in redone]
     lines += [f"· Fallida la {i + 1}: {text}" for i, text in failures]
+    if unclosed:
+        lines.append("El sistema no confirmó el cierre del micrófono en la última toma iniciada. No se abrió otra después.")
     lines.append(_verdict(takes))
     if done:
         lines.append("El tiempo desde HABLA incluye tu reacción. Los avisos se cuentan desde que el bloque llega al programa: "

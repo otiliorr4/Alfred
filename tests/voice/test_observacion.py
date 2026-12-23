@@ -7,7 +7,7 @@ import sys
 from threading import Event
 from time import monotonic, perf_counter, sleep
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import pytest
 
@@ -406,6 +406,86 @@ def test_un_flujo_que_no_responde_vence(voices, prepared, monkeypatch, kept):
     assert kept.clean()
 
 
+def refusing(sd):
+    """Como sounddevice: el fallo al cerrar solo se conoce si se pide."""
+    def close(ignore_errors=True):
+        if not ignore_errors:
+            raise sd.PortAudioError
+    sd.Stream.return_value.close.side_effect = close
+    return sd
+
+
+@pytest.fixture
+def recorded(monkeypatch, prepared):
+    """El micrófono de las dos preparaciones, que guardan la toma completa hasta analizarla."""
+    prepared(44100), prepared(48000)  # Antes de anotar, para no contar las suyas.
+    kept, stream = [], lab.eco.live._stream
+
+    def spy(*args, **options):
+        kept.append(args[7])
+        return stream(*args, **options)
+    monkeypatch.setattr(lab.eco.live, "_stream", spy)
+    return lambda: len(kept) == 1 and not kept[0].any()
+
+
+@pytest.mark.parametrize("rate", [44100, 48000])
+@pytest.mark.parametrize("step", [0, 1])
+@pytest.mark.parametrize("case", ["normal", "fallo", "cancelada", "sin respuesta"])
+def test_las_preparaciones_confirman_el_cierre(voices, prepared, recorded, monkeypatch, rate, step, case):
+    before, phases, cancel = prepared(rate)[:step], [], Event()
+    sd, _ = fake([130], rate, gain=.2, cancel=(200, cancel) if case == "cancelada" else None)
+    if case != "normal":
+        refusing(sd)
+    if case == "sin respuesta":
+        clock = iter(range(0, 10 ** 6, 5))
+        monkeypatch.setattr(lab.eco.live, "monotonic", lambda: next(clock))
+        sd.Stream.return_value.start.side_effect = None
+    expected = {"fallo": pytest.raises(lab.TrialError, match="no confirmó el cierre"), "sin respuesta": pytest.raises(TimeoutError),
+                "cancelada": pytest.raises(InterruptedError)}.get(case)
+    if expected:
+        with expected:
+            run(sd, voices, step, before, cancel=cancel, notify=phases.append)
+    else:
+        assert run(sd, voices, step, before, notify=phases.append)
+    assert ("unclosed" in phases, "analysis" in phases) == ((False, True) if case == "normal" else (True, False))
+    assert sd.Stream.return_value.close.call_args_list == [call(ignore_errors=False)]
+    assert recorded()
+
+
+def test_un_flujo_que_sigue_vivo_tras_un_cierre_fallido_no_guarda_audio(voices, recorded, monkeypatch):
+    clock, sd = iter(range(0, 10 ** 6, 5)), refusing(fake([130], RATE)[0])
+    monkeypatch.setattr(lab.eco.live, "monotonic", lambda: next(clock))
+    callback, block = [], np.full((RATE // 50, 1), .1, "float32")
+
+    def begin():
+        callback.append(sd.Stream.call_args.kwargs["callback"])
+        for _ in range(BACKGROUND + 5):
+            callback[0](block + np.random.default_rng(1).normal(size=block.shape) * .01, np.zeros((len(block), 2)), len(block),
+                        None, 0)
+    sd.Stream.return_value.start.side_effect = begin
+    with pytest.raises(TimeoutError):
+        run(sd, voices, 0)
+    with pytest.raises(sd.CallbackAbort):
+        callback[0](block, np.zeros((len(block), 2)), len(block), None, 0)
+    assert recorded()
+
+
+def test_las_practicas_anteriores_cierran_como_siempre(voices, prepared):
+    """La 18A.3 no recibe avisos nuevos ni cambia de resultado."""
+    phases, sd = [], refusing(fake([130], RATE, gain=.2)[0])
+    with patch.dict(sys.modules, {"sounddevice": sd}):
+        assert lab.measure(voices, 0, CHOSEN, (), lab.Marks(), Event(), phases.append)
+    assert sd.Stream.return_value.close.call_args_list == [call()] and phases[-1] == "analysis" and "unclosed" not in phases
+
+
+@pytest.mark.parametrize("scenario", [VOICE, obs.LATER])
+def test_cancelar_una_evaluacion_con_cierre_fallido_tambien_avisa(voices, prepared, kept, scenario):
+    phases, cancel = [], Event()
+    with pytest.raises(InterruptedError):
+        observe(voices, prepared, scenario, sd={"cancel": (300, cancel)}, cancel=cancel, spoil=refusing, notify=phases.append)
+    assert "unclosed" in phases and "analysis" not in phases and kept.clean()
+
+
 def test_cancelar_no_espera_a_un_flujo_que_no_responde(voices, prepared, kept):
     cancel, _, start = Event(), prepared(RATE), monotonic()
 
@@ -489,7 +569,7 @@ def test_cancelar_al_cerrar_o_antes_de_abrir(voices, prepared, kept):
 def test_python_no_limpia_la_memoria_durante_una_toma(voices, prepared, monkeypatch, step):
     """Detendría la función de audio más de un bloque. Se reanuda siempre, también tras un fallo."""
     during = []
-    monkeypatch.setattr(lab, "measure", lambda *_: during.append(gc.isenabled()))
+    monkeypatch.setattr(lab, "measure", lambda *_, **__: during.append(gc.isenabled()))
     monkeypatch.setattr(obs, "_observe", lambda *_: during.append(gc.isenabled()) or 1 / 0)
     assert gc.isenabled()
     try:
@@ -650,6 +730,12 @@ def mixed():
     takes[4] = made(6, heard(5.1, inc.BROKEN), 3.4)
     takes[10] = made(12, heard(None, inc.UNALIGNED), 2.)
     return takes
+
+
+def test_el_resumen_dice_que_falto_confirmar_el_cierre():
+    for n in (0, 1, 5, 14):
+        text = obs.summary(history(perfect())[:n], unclosed=True)
+        assert "no confirmó el cierre del micrófono" in text and "no confirmó" not in obs.summary(history(perfect())[:n])
 
 
 def test_el_resumen_completo_separa_rutas_escenarios_y_tiempos():
