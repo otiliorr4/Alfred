@@ -440,6 +440,40 @@ def test_cancelar_en_cualquier_momento_descarta_y_borra(voices, prepared, kept, 
     assert kept.clean()
 
 
+def test_no_se_borra_un_detector_que_aun_trabaja(voices, prepared, monkeypatch, kept):
+    """Al cancelar con el flujo abierto se espera a su hilo. Si no, el bloque en curso volvería a dejar audio."""
+    cancel, order, spy = Event(), [], obs.Watched
+
+    class Busy(spy):
+        def feed(self, mic, out):
+            slow = self.prefix == round(.3 * RATE) and self.blocks == 150
+            if slow:
+                cancel.set()
+                sleep(.3)
+            try:
+                return super().feed(mic, out)
+            finally:
+                if slow:
+                    order.append("bloque")
+
+        def close(self):
+            order.append("borrado")
+            super().close()
+
+    def endless(sd):
+        play = sd.Stream.return_value.start.side_effect
+
+        def begin():
+            sd.Stream.call_args.kwargs["finished_callback"] = lambda: None
+            play()
+        sd.Stream.return_value.start.side_effect = begin
+
+    monkeypatch.setattr(obs, "Watched", Busy)
+    with pytest.raises(InterruptedError):
+        observe(voices, prepared, ALONE, cancel=cancel, spoil=endless)
+    assert order == ["bloque", "borrado", "borrado"] and kept.clean()
+
+
 def test_cancelar_al_cerrar_o_antes_de_abrir(voices, prepared, kept):
     cancel = Event()
     with pytest.raises(InterruptedError):
