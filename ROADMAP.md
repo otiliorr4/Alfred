@@ -41,7 +41,8 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 8. [Práctica 18A.2](docs/PRACTICA18A2.md). Medir cuánto eco de Serena se puede restar al volver a abrir el audio y con una frase nueva. Medida en una serie física: unos 15 dB menos de eco con las dos frases, siempre que se corrija el retardo de cada apertura. Integrada en la PR 17.
 9. [Práctica 18A.3](docs/PRACTICA18A3.md). Comparar cuatro formas de detectar voz normal y suave mientras suena Serena, con controles de teclado y cortes simulados. Completada. En la serie física el candidato cumplió 9/9 con voz y 0/6 en los controles.
 10. [Práctica 18A.4](docs/PRACTICA18A4.md). El mismo método por bloques de 20 ms, en simulación. Decide lo mismo que la toma completa y no acumula retraso. Quedan sin resolver los cambios de ganancia y una voz que coincida con la alineación. Integrada en la PR 19.
-11. [Práctica 18A.5](docs/PRACTICA18A5.md). Observar en vivo, sin cortar, cuándo decidirían el detector que alinea con 0.3 s y el de 1.5 s. Implementada y simulada. Pendiente de auditoría y de su serie física. Cortar de verdad (18B) requiere otra decisión.
+11. [Práctica 18A.5](docs/PRACTICA18A5.md). Observar en vivo, sin cortar, cuándo decidirían el detector que alinea con 0.3 s y el de 1.5 s. Los dos cumplieron 6/6 y 0/4 en la serie física. Integrada en la PR 20.
+12. [Práctica 18B.1](docs/PRACTICA18B1.md). Callar de verdad a Serena con el detector de 0.3 s, en una práctica aislada de diez tomas. Implementada y simulada. Pendiente de auditoría y de su serie física. Integrarla en la conversación requiere otra decisión.
 12. Comparar por separado la conversación local con una sesión acotada de Realtime, otra con salida de texto y Serena y una de GPT-Live. Antes de transmitir audio o consumir saldo, obtener autorización explícita y definir el límite de gasto. Medir tiempos, precisión, naturalidad y costo. Mantener disponible el modo local.
 
 ## Después
