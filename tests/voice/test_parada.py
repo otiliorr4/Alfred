@@ -608,6 +608,56 @@ def test_el_resumen_separa_lo_registrado_y_lo_oido():
     assert "Suma muestras y reloj" in text and "Cola de salida que anuncia el equipo: 90 ms" in text
 
 
+def head(takes):
+    lines = parada.summary(history(takes)).split("\n")
+    return next(x for x in lines if x.startswith("Principal")), next(x for x in lines if "umple el objetivo" in x)
+
+
+def test_la_cabecera_no_cuenta_un_corte_con_fallo():
+    """Audio perdido tras detectar en la toma 4. La detección y el fallo constan, pero solo valen dos cortes."""
+    takes = perfect()
+    takes[1] = made(3, 5.6, fault=obs.GAP)
+    top, verdict = head(takes)
+    assert top == ("Principal, 6 tomas: 2/3 cortes útiles con voz, 0/3 falsos cortes en controles · 1 corte con un fallo, que no "
+                   "cuenta")
+    assert verdict.startswith("No cumple") and "1 de 6 tomas tuvo un fallo y no vale" in verdict
+    line = next(x for x in parada.summary(history(takes)).split("\n") if x.startswith("4 ·"))
+    assert "corte con un fallo" in line and "corte útil" not in line
+    assert "detección a 4.60 s (0.60 tras HABLA)" in line and line.endswith("y además audio perdido")
+    takes[3] = made(5, 5.6, fault=obs.UNCLOSED)
+    top, verdict = head(takes)
+    assert "1/3 cortes útiles" in top and "2 cortes con un fallo, que no cuentan" in top and "2 de 6 tomas tuvieron" in verdict
+
+
+@pytest.mark.parametrize(("i", "bad", "good", "false"), [
+    (2, dict(problem=inc.UNALIGNED), 3, 0), (0, dict(at=4.), 3, 1), (0, dict(at=4., fault=obs.GAP), 3, 1), (1, {}, 2, 0),
+    (1, dict(problem=inc.UNALIGNED), 2, 0), (1, dict(at=5.05), 2, 0), (1, dict(at=5.6, given=8.), 2, 0),
+    (1, dict(at=5.6, fault=obs.LATE_CUE), 2, 0), (None, {}, 3, 0)])
+def test_la_cabecera_y_el_veredicto_no_se_contradicen(i, bad, good, false):
+    takes = perfect()
+    if i is not None:
+        takes[i] = made(i + 2, **bad)
+    top, verdict = head(takes)
+    assert f"{good}/3 cortes útiles con voz, {false}/3 falsos" in top
+    clean = top.endswith("3/3 cortes útiles con voz, 0/3 falsos cortes en controles")
+    assert clean == verdict.startswith("Cumple") == parada.ready(takes) == (i is None)
+    assert ("1 no evaluable" in top) == (bad.get("problem") is not None)
+
+
+def test_un_fallo_en_las_tempranas_no_cambia_la_cabecera():
+    takes = perfect()
+    takes[7] = made(9, 2.4, fault=obs.GAP)
+    top, verdict = head(takes)
+    assert top.endswith("3/3 cortes útiles con voz, 0/3 falsos cortes en controles") and verdict.startswith("Cumple")
+
+
+def test_sin_la_ultima_respuesta_no_hay_balance():
+    takes = perfect()
+    text = parada.summary(history(takes), {2: parada.CLICK}, None, (), [(4, "falso corte")], pending=True)
+    assert "Copia parcial, 10 de 10" in text and "falta decir cómo sonó la última" in text
+    assert not any(w in text for w in ("falso corte", "corte útil", "Oíste", "umple", "sin respuesta", "Tiempos de", "Nivel"))
+
+
 def test_la_copia_parcial_no_adelanta_resultados():
     takes = perfect()[:4]
     takes[1] = made(3, problem=inc.UNALIGNED)

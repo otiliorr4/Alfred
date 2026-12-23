@@ -27,6 +27,7 @@ LATE = "detección tardía"  # Ya no quedaba voz que callar.
 NAMES = {HIT: "corte útil", LATE: "detección tardía, sin nada que cortar", EARLY: "falso corte antes de HABLA",
          TYPING: "falso corte durante el teclado previo", UNSURE: "corte ambiguo, en el límite de HABLA",
          MISSED: "omisión, Serena terminó", CLEAN: "sin corte, Serena terminó", FALSE: "falso corte"}
+FLAWED = "corte con un fallo"  # Se cortó tras HABLA, pero la toma no vale.
 # Lo que oyó la persona. Se anota aparte y no cambia lo registrado.
 SMOOTH, SLOW, CLICK, TRAIL, WHOLE, DOUBT = FELT = ("Corte limpio", "Corte tardío", "Con chasquido", "Con restos de voz",
                                                    "Siguió hasta el final", "Tengo dudas")
@@ -212,7 +213,7 @@ def told(step, take):
         return f"{kind}, {h.problem or take.fault}. Serena terminó" if not take.fault else f"{kind}, {take.fault}"
     if h.at is None:
         return NAMES[kind]
-    text = f"{NAMES[kind]} · detección a {h.at - take.onset:.2f} s"
+    text = f"{FLAWED if kind == HIT and not valid(take) else NAMES[kind]} · detección a {h.at - take.onset:.2f} s"
     if spoke is not None:
         text += f" ({abs(h.at - spoke):.2f} {'tras' if h.at > spoke else 'antes de'} HABLA)"
     if take.cut:
@@ -262,31 +263,44 @@ def _levels(takes):
             f"{obs._up(max(v.error for v in found))})"]
 
 
-def _verdict(takes):
-    if len(takes) < len(STEPS) - 2:
+def _head(takes):
+    """El recuento principal. Solo cuenta como útil un corte de una toma sin fallos, igual que ready."""
+    main = [(s, t, outcome(i, t)) for i, (s, t) in enumerate(zip(MAIN, takes), 2)]
+    cuts = [valid(t) for _, t, kind in main if kind == HIT]
+    flawed, blind = cuts.count(False), sum(kind == UNKNOWN for *_, kind in main)
+    text = (f"Principal, {len(MAIN)} tomas: {sum(cuts)}/{HITS} cortes útiles con voz, "
+            f"{sum(kind == FALSE for *_, kind in main)}/{CLEANS} falsos cortes en controles")
+    if flawed:
+        text += f" · {flawed} {'corte' if flawed == 1 else 'cortes'} con un fallo, que no {'cuenta' if flawed == 1 else 'cuentan'}"
+    return text + (f" · {blind} no {'evaluable' if blind == 1 else 'evaluables'}" if blind else "")
+
+
+def _verdict(takes, done):
+    if not done:
         return "Serie incompleta. Sin decisión."
     broken = sum(not valid(t) for t in takes[:len(MAIN)])
     return (f"{'Cumple' if ready(takes) else 'No cumple'} el objetivo exploratorio de {HITS}/{HITS} cortes útiles con voz y "
-            f"0/{CLEANS} falsos." + (f" {broken} de {len(MAIN)} tomas tuvieron un fallo y no valen para cumplirlo." if broken
-                                     else ""))
+            f"0/{CLEANS} falsos." + (f" {broken} de {len(MAIN)} tomas {'tuvo un fallo y no vale' if broken == 1 else 'tuvieron un fallo y no valen'} "
+                                     "para cumplirlo." if broken else ""))
 
 
-def summary(history, felt=None, discarded=None, failures=(), redone=(), unclosed=False):
-    """Sin audio, nombres de equipos, rutas ni textos. Con la serie a medias no incluye ningún resultado."""
-    takes, felt, done = history[2:], felt or {}, len(history) == len(STEPS)
+def summary(history, felt=None, discarded=None, failures=(), redone=(), unclosed=False, pending=False):
+    """Sin audio, nombres de equipos, rutas ni textos. Con la serie a medias no incluye ningún resultado.
+
+    pending es que falta decir cómo sonó la última toma. Hasta entonces la serie sigue a medias."""
+    takes, felt, done = history[2:], felt or {}, len(history) == len(STEPS) and not pending
     lines = ["Alfred · Práctica 18B.1 · Serena se calla al detectar voz"]
     if history:
         c = history[0].calibration
         text = f"Preparación (no cuenta): Serena {c.original - c.background:.1f} dB sobre el fondo"
         lines.append(text + (f", la resta quita {history[1].drop:.1f} dB" if len(history) > 1 else ""))
     if not done:
-        lines.append(f"Copia parcial, {len(history)} de {len(STEPS)} tomas. Los resultados aparecen al terminar.")
+        lines.append(f"Copia parcial, {len(history)} de {len(STEPS)} tomas. Los resultados aparecen al terminar."
+                     if len(history) < len(STEPS) else
+                     f"Copia parcial, {len(history)} de {len(STEPS)} tomas: falta decir cómo sonó la última. Después aparecen los "
+                     "resultados.")
     else:
-        kinds = [outcome(i, t) for i, t in enumerate(takes, 2)]
-        spoken = sum(k == HIT for k, s in zip(kinds, MAIN) if s in lab.SPOKEN)
-        false = sum(k == FALSE for k, s in zip(kinds, MAIN) if s in lab.CONTROLS)
-        lines.append(f"Principal, {len(MAIN)} tomas: {spoken}/{HITS} cortes útiles con voz, {false}/{CLEANS} falsos cortes en "
-                     "controles")
+        lines.append(_head(takes))
         for title, steps in (("Cada toma. Los tiempos cuentan desde la voz de Serena:", range(2, 2 + len(MAIN))),
                              ("Hablar al principio, aparte del objetivo:", range(2 + len(MAIN), len(STEPS)))):
             lines.append(title)
@@ -308,7 +322,7 @@ def summary(history, felt=None, discarded=None, failures=(), redone=(), unclosed
     lines += [f"· Fallida la {i + 1}: {text}" for i, text in failures]
     if unclosed:
         lines.append("El sistema no confirmó el cierre del micrófono en la última toma iniciada. No se abrió otra después.")
-    lines.append(_verdict(takes))
+    lines.append(_verdict(takes, done))
     if done:
         lines.append("El tiempo desde HABLA incluye tu reacción. Detectar actividad no dice quién habla. Con teclado y voz, el "
                      "teclado también pudo causar el corte.")

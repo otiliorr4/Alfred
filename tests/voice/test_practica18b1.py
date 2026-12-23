@@ -189,6 +189,46 @@ def test_la_copia_parcial_no_adelanta_y_la_final_lo_incluye_todo(bench):
     assert not any(p.name in text for p in (USB, OUT))
 
 
+def test_el_balance_espera_a_la_ultima_respuesta(bench):
+    app = bench.app
+    bench.takes(9, parada.DOUBT)
+    bench.takes(1, felt=None)
+
+    def copied():
+        app.copy.invoke()
+        return bench.copy.call_args.args[0]
+
+    assert app.pending and len(app.history) == 10 and app.copy["state"] == "normal"
+    for text in (shown(app), copied(), shown(app)):
+        assert not any(w in text for w in (*RESULTS, "umple", "sin respuesta")) and "falta decir" in text
+    assert states(app) == {"normal"} and "¿Cómo sonó" not in app.count["text"]
+    app.options[parada.FELT.index(parada.CLICK)].invoke()
+    final = copied()
+    assert not app.pending and final.strip() == shown(app).strip() and "Cumple el objetivo" in final
+    assert "Oíste: con chasquido" in final and "sin respuesta" not in final and "falta decir" not in final
+    assert bench.run.call_count == 10
+    app.repeat.invoke()  # Repetir la última vuelve a ocultarlo.
+    assert not any(w in shown(app) + copied() for w in RESULTS)
+
+
+def test_un_cierre_sin_confirmar_en_la_ultima_conserva_todo_el_diagnostico(bench):
+    """Ya no se puede responder ni repetir. Ocultar el balance lo perdería."""
+    app = bench.app
+    bench.takes(9)
+
+    def stubborn(voice, i, chosen, before, marks, token, notify):
+        notify("unclosed")
+        return made(i, 2.4, fault=obs.UNCLOSED)
+
+    bench.run.side_effect = stubborn
+    bench.takes(1, felt=None)
+    app.copy.invoke()
+    text = bench.copy.call_args.args[0]
+    assert not app.pending and "SIN CONFIRMAR" in app.mic["text"] and text.strip() == shown(app).strip()
+    assert "no confirmó el cierre del micrófono" in text and "Toma 10, voz a los 0.7 s, con un fallo: cierre sin confirmar" in text
+    assert "10 · Voz a los 0.7 s · corte con un fallo" in text and "Oíste: sin respuesta" in text and "objetivo" in text
+
+
 def test_un_cierre_sin_confirmar_tras_un_corte_bloquea_y_no_pregunta(bench):
     app = bench.app
     bench.takes(3)

@@ -82,7 +82,8 @@ class Practica18B1(Practica18A5):
             self.refresh()
 
     def summary(self):
-        return parada.summary(self.history, self.felt, self.discarded, self.failures, self.redone, self.unclosed)
+        return parada.summary(self.history, self.felt, self.discarded, self.failures, self.redone, self.unclosed,
+                              self.pending)
 
     def unusable(self, take):
         return not parada.valid(take)
