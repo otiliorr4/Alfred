@@ -1,5 +1,6 @@
 """Práctica 18B.1 con equipo, sala y Silero simulados. Ninguna prueba abre el audio real ni carga modelos."""
 import ast
+import gc
 from pathlib import Path
 import sys
 from threading import Event, Thread
@@ -313,8 +314,9 @@ def test_una_senal_tardia_se_descarta_o_consta(voices, prepared, seen, late):
 
 def test_la_senal_que_vencia_al_cortar_no_se_exige(voices, prepared, seen):
     """La pantalla tenía aún 0.3 s para mostrarla cuando Serena se calló."""
-    take, _ = talk(voices, prepared, seen, VOICE, burst=3.85, late=15)
+    take, _ = talk(voices, prepared, seen, VOICE, burst=3.95, late=15)
     assert take.cut and SPEAK not in take.seen and take.fault is None
+    assert take.stop.given > eco.PRE + voices.starts["ronda 1"] + 4.02  # Ya había vencido.
     assert parada.outcome(STEP[VOICE], take) == parada.EARLY
 
 
@@ -365,7 +367,7 @@ def test_esc_antes_no_deja_pedir_ni_entregar(voices, prepared, seen):
     cancel = Event()
     take, d = talk(voices, prepared, seen, VOICE, cancel=cancel, then=lambda now: now == 100 and cancel.set())
     assert isinstance(take, InterruptedError) and seen.clean() and seen.cuts[0].asked is None
-    assert not d.out[100 * d.size:].any() and len(d.given) <= BACKGROUND + 101
+    assert d.out[98 * d.size:99 * d.size].any() and not d.out[99 * d.size:].any() and len(d.given) == BACKGROUND + 100
 
 
 def test_una_peticion_atrasada_no_alcanza_a_la_toma_siguiente(voices, prepared, seen):
@@ -475,6 +477,22 @@ def test_si_falta_el_usb_no_se_abre_otro(voices, prepared, seen):
     d.sd.Stream.assert_not_called()
 
 
+def test_otra_frecuencia_exige_calibrar_de_nuevo(voices, prepared, seen):
+    d = Device(seen, 44100)
+    with pytest.raises(lab.TrialError, match="desde la calibración"):
+        run(d.sd, voices, 3, prepared(48000))
+    d.sd.Stream.assert_not_called()
+
+
+@pytest.mark.parametrize("step", [0, 3])
+def test_python_no_limpia_la_memoria_durante_una_toma(voices, monkeypatch, step):
+    during = []
+    monkeypatch.setattr(lab, "measure", lambda *_, **__: during.append(gc.isenabled()))
+    monkeypatch.setattr(parada, "_talk", lambda *_: during.append(gc.isenabled()))
+    run(Mock(), voices, step)
+    assert during == [False] and gc.isenabled()
+
+
 def test_un_cambio_de_ganancia_puede_cortar_sin_que_nadie_hable(voices, prepared, seen):
     """Riesgo conocido de la 18A.3, sin corregir. Al bajar la ganancia la resta deja a Serena en el residuo."""
     at = round((eco.PRE + voices.starts["ronda 1"] + 4.42) * 50)
@@ -506,6 +524,13 @@ def test_la_peticion_se_hace_una_vez_y_no_se_retira():
     cut.shut(90, SimpleNamespace(latency=(.1, .2)), True)
     stop = cut.result(10)
     assert (stop.given, stop.latency) == (5., .2) and 0 <= stop.attended <= stop.closed
+
+
+def test_si_el_flujo_muere_mientras_se_pide_no_es_un_corte():
+    cut = parada.Cut()
+    cut.request()
+    cut.over = True  # finish miró justo antes de que se anotara la petición.
+    assert not cut.attend(5) and cut.result(10) is None
 
 
 def test_terminado_el_flujo_no_se_atiende_nada():
@@ -596,6 +621,7 @@ def test_lo_oido_no_cambia_lo_registrado():
     for felt in parada.FELT:
         text = parada.summary(history(perfect()), dict.fromkeys(range(2, 10), felt))
         assert "Cumple el objetivo" in text and "3/3 cortes útiles con voz, 0/3" in text
+    assert not any(parada.disagree(t, parada.DOUBT) for t in (made(3), made(3, 5.6)))
     assert not parada.disagree(made(3, 5.6), None) and not parada.disagree(made(3), parada.WHOLE)
     assert parada.disagree(made(3), parada.SMOOTH) and parada.disagree(made(3, 5.6), parada.WHOLE)
 

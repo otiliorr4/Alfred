@@ -785,6 +785,6 @@ def test_no_importa_el_nucleo_ni_el_reconocedor_ni_escribe():
     tree = ast.parse(source)
     names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     names |= {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-    assert names <= {"numpy", "sounddevice", "gc", "collections", "dataclasses", "threading", "time", "", "capture", "cortes",
-                     "interrupcion", "intervencion"}
+    assert names <= {"numpy", "sounddevice", "gc", "collections", "contextlib", "dataclasses", "threading", "time", "", "capture",
+                     "cortes", "interrupcion", "intervencion"}
     assert not any(word in source for word in ("open(", "logging", "print(", ".save"))

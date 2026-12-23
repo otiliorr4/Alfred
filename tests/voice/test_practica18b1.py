@@ -173,6 +173,12 @@ def test_repetir_y_reiniciar_borran_lo_oido(bench):
 def test_la_copia_parcial_no_adelanta_y_la_final_lo_incluye_todo(bench):
     app = bench.app
     bench.takes(5, parada.CLICK)
+    assert "No se pudieron evaluar" not in shown(app)
+    app.history[-1] = made(4, problem="sin alineación")
+    app.refresh()
+    assert "No se pudieron evaluar del todo: 1" in shown(app)
+    app.history[-1] = result(4)
+    app.refresh()
     app.copy.invoke()
     partial = bench.copy.call_args.args[0]
     assert "5 de 10 tomas" in partial and not any(w in partial + shown(app) for w in RESULTS)
@@ -193,7 +199,7 @@ def test_un_cierre_sin_confirmar_tras_un_corte_bloquea_y_no_pregunta(bench):
         return made(i, 5.6, fault=obs.UNCLOSED)
 
     bench.run.side_effect = stubborn
-    bench.takes(1)
+    bench.takes(1, felt=None)
     calls = bench.run.call_count
     app.start()
     assert app.job is None and bench.run.call_count == calls and not app.pending and states(app) == {"disabled"}
