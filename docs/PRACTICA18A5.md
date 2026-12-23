@@ -106,7 +106,7 @@ Cinco series completas en tiempo real, con la ventana, Serena y Silero reales. E
 - **Ritmo.** Atraso mediano de 3 ms. El máximo, al alinear, fue de 79 ms con 300 ms y de 171 con 1.5 s. La cola llegó a siete bloques. Todas las rutas que terminaron la frase acabaron al día.
 - **Nivel.** Estable, la diferencia fue de 0.0 dB. Con las bajadas de 3 y 6 dB, el segundo más distinto se apartó unos −2 y −4 dB. El conjunto de la frase los promedia con la parte estable.
 - La voz temprana respondía a los 0.4 s, cuando la alineación de 0.3 s ya había acabado. Si alguien habla antes, la 18A.4 mostró que tampoco se alinea.
-- **Pausas del equipo.** En una de las primeras series, con otros programas trabajando, la función de audio tardó hasta 28 ms en una toma. No se aisló la causa. En las series siguientes no pasó de 1.2 ms. Con un equipo real, una pausa así puede perder audio. Se detecta y la toma se repite, o se anota si ya había una detección.
+- **Pausas del equipo.** En una de las primeras series, con otros programas trabajando, la función de audio tardó hasta 28 ms en una toma. En un ensayo aparte de las dos tomas tempranas, el equipo simulado llegó a llamarla con 66 ms de retraso. No se aisló la causa de ninguna de las dos. En las series siguientes no pasó de 1.2 ms. Con un equipo real, una pausa así puede perder audio. Se detecta y la toma se repite, o se anota si ya había una detección.
 
 ## Límites
 
