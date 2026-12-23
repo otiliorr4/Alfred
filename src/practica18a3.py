@@ -24,6 +24,8 @@ class Practica18A3(Practica18A2):
     NOTE = "Diecisiete tomas. Aquí nada interrumpe a Serena, también cuando se te detecta."
     STEPS, DONE = lab.STEPS, "Diecisiete de diecisiete"
     LIMIT = 24
+    GUIDES, SHOWN = GUIDES, SHOWN  # Qué hacer en cada toma y qué pone en pantalla cada señal.
+    MARKS = lab.Marks
     INTRO = ("Buscamos una forma de notar que hablas mientras suena Serena, sin confundirte con sus bocinas ni con el "
              "teclado. Serena siempre termina la frase. Eso no es un fallo.\n\n"
              "Son 17 tomas de unos once segundos. Las dos primeras preparan la medición en silencio. Después hay tres "
@@ -42,7 +44,7 @@ class Practica18A3(Practica18A2):
         if step == 1 and first.original - first.background < eco.HEADROOM + eco.BETTER:
             return ("Serena se oye poco en el micrófono y la resta apenas se notará. Si puedes, reinicia la serie con más "
                     "volumen. " + QUIET)
-        return GUIDES[self.STEPS[step]]
+        return self.GUIDES[self.STEPS[step]]
 
     def summary(self):
         return lab.summary(self.history, self.discarded, self.failures, self.redone)
@@ -54,22 +56,29 @@ class Practica18A3(Practica18A2):
         takes = self.history[2:]
         text = ("Tomas registradas:\n" + "\n".join(f"{i} · {s}" for i, (s, _) in enumerate(zip(self.STEPS, self.history), 1))
                 + "\n\nLos resultados aparecen al final, para que no influyan en las tomas que faltan.")
-        blind = sum(lab._blind(t) is not None for t in takes)
+        blind = sum(self.unusable(t) for t in takes)
         if blind:
             text += (f"\n\nNo se pudieron evaluar del todo: {blind}. Quedan anotadas y no hay que repetirlas. Si pasa más de "
                      "una vez, copia el resumen y avisa antes de seguir.")
         return text
 
+    def unusable(self, take):
+        return lab._blind(take) is not None
+
+    def result(self, step):
+        """Lo que consta de la última toma si se repite."""
+        return lab.outcome(step, self.history[-1], lab.CANDIDATE)
+
     def action(self, notify):
         voice, chosen, run, step = self.clip, self.chosen, self.run, len(self.history)
-        prepared, marks = tuple(self.history[:2]), lab.Marks()
+        prepared, marks = tuple(self.history[:2]), self.MARKS()
         self.marks = marks
         return lambda token: run(voice, step, chosen, prepared, marks, token, lambda phase: notify(token, phase))
 
     def retry(self):
         if len(self.history) > 2 and not self.job:
             step = len(self.history) - 1
-            self.redone.append((step, lab.outcome(step, self.history[-1], lab.CANDIDATE)))
+            self.redone.append((step, self.result(step)))
         super().retry()
 
     def restart(self):
@@ -84,12 +93,12 @@ class Practica18A3(Practica18A2):
         step = self.STEPS[len(self.history)]
         if value in (TYPE, SPEAK):
             self.playing = self.playing or now
-            self.state["text"] = SHOWN[step, value]
+            self.state["text"] = self.SHOWN[step, value]
             self.root.update_idletasks()  # Se anota cuando ya está pintada.
             self.marks.show(value)
             return
         super().phase(value, now)
-        if value == "playing" and step in lab.CUES:
+        if value == "playing" and any(step == s for s, _ in self.SHOWN):
             self.state["text"] = "Espera la señal en silencio…"
 
 

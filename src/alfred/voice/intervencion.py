@@ -112,7 +112,7 @@ def prepare(cancel):
     clips, hz, vad = eco.render(PHRASES, 7, 10, cancel)
     if vad is None:
         raise TrialError("Falta el detector local de voz, Silero. Sin él no se puede evaluar el método principal, así "
-                         "que no conviene empezar las 17 tomas. Revisa la instalación y vuelve a cargar.")
+                         "que no conviene empezar la serie. Revisa la instalación y vuelve a cargar.")
     starts = {}
     for name, clip in clips.items():
         first, last = eco._spoken(eco._high(eco._resample(clip, hz)))
@@ -286,13 +286,16 @@ def decision(take, method):
 
 def outcome(step, take, method):
     at = decision(take, method)
-    if at == UNKNOWN:
-        return UNKNOWN
-    if STEPS[step] in CONTROLS:
+    return UNKNOWN if at == UNKNOWN else classify(STEPS[step], at, take.seen)
+
+
+def classify(scenario, at, seen):
+    """La categoría de una primera decisión, o de no haberla con at None. seen son las señales ya mostradas."""
+    if scenario in CONTROLS:
         return CLEAN if at is None else FALSE
     if at is None:
         return MISSED
-    spoke, typed = take.seen[SPEAK], take.seen.get(TYPE)
+    spoke, typed = seen.get(SPEAK, np.inf), seen.get(TYPE)
     if at <= spoke:
         return EARLY if typed is None or at <= typed else TYPING
     # La ventana de nivel es la más larga de las que deciden, también con Silero.
