@@ -55,6 +55,8 @@ La [práctica 18A.3](docs/PRACTICA18A3.md) comprueba si se detecta una voz norma
 
 La [práctica 18A.4](docs/PRACTICA18A4.md) simula ese método recibiendo el audio en bloques de 20 ms, para saber cuánto tarda y si el equipo sigue el ritmo. Ejecuta `python src/practica18a4.py --parte comparar`. No abre el micrófono ni las bocinas.
 
+La [práctica 18A.5](docs/PRACTICA18A5.md) lleva ese detector al micrófono y muestra en el momento cuándo habría interrumpido a Serena, sin interrumpirla. Ejecuta `python src/practica18a5.py`. Son 14 tomas locales iniciadas con F8, con dos detectores que escuchan lo mismo. Falta su serie física.
+
 En la 16A, F8 repite el paso que falló. Si quieres investigar «otro texto», marca **Mostrar lo que oyó Small si falla** antes de iniciar. El fragmento se muestra solo en la ventana durante 15 segundos y no se copia al resumen. El resumen mide cuándo empezó y cuánto duró la actividad rechazada. Para pedir la fecha se admiten «La fecha» y «¿Qué día era hoy?». Si aparece «sin actividad», prueba **Voz suave** antes de F8. El resumen indica qué criterio detectó sonido en cada toma.
 
 ## Inicio de la consola en Windows
