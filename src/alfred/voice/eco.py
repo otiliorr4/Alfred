@@ -335,15 +335,10 @@ def load(cancel):
     return prepare(cancel), cortes.scan(cancel)
 
 
-@contextmanager
-def capture(clip, hz, chosen, cancel, notify, gate=None):
-    """Una toma con el flujo ya cerrado: micrófono y salida a 16 kHz, frecuencia usada y micrófono sin convertir.
+def located(sd, clip, hz, chosen):
+    """Los equipos elegidos y lo que se les entrega: la frase entre silencios, en bloques completos.
 
-    Al salir borra el audio."""
-    if cancel.is_set():
-        raise InterruptedError
-    import sounddevice as sd
-
+    Devuelve (salida, frecuencia, canales, equipos). No abre nada."""
     (source, source_info), (dest, dest_info) = cortes._locate(sd, chosen)
     channels = min(2, dest_info["max_output_channels"])
     if source_info["hostapi"] != dest_info["hostapi"]:
@@ -356,11 +351,26 @@ def capture(clip, hz, chosen, cancel, notify, gate=None):
     blocks = -(-(before + len(clip) + round(TAIL * rate)) // size)
     played = np.zeros(blocks * size, dtype=np.float32)
     played[before:before + len(clip)] = clip
+    return played, rate, channels, device
+
+
+@contextmanager
+def capture(clip, hz, chosen, cancel, notify, gate=None, confirm=False):
+    """Una toma con el flujo ya cerrado: micrófono y salida a 16 kHz, frecuencia usada y micrófono sin convertir.
+
+    Al salir borra el audio."""
+    if cancel.is_set():
+        raise InterruptedError
+    import sounddevice as sd
+
+    played, rate, channels, device = located(sd, clip, hz, chosen)
+    size = rate // FPS
+    blocks = len(played) // size
     mic, heard = np.zeros((blocks, size), dtype=np.float32), None
     try:
         # La trama n de la entrada y la n de la salida pertenecen a la misma llamada del flujo.
         live._stream(sd, played, rate, channels, gate or live.Detector(None), cancel, notify, mic,
-                     np.zeros(blocks, bool), complete=True, device=device)
+                     np.zeros(blocks, bool), complete=True, device=device, confirm=confirm)
         notify("analysis")
         if np.count_nonzero(np.abs(mic) >= .99) >= 3:
             raise Saturated("El micrófono se saturó. Baja el volumen y empieza la serie otra vez.")

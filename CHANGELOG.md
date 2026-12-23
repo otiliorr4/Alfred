@@ -1,5 +1,17 @@
 # Historial de cambios
 
+## Práctica 18A.5 · Observar en vivo sin interrumpir
+
+- Nueva ventana con 14 tomas: dos de preparación, dos rondas de cinco escenarios y dos con voz casi al empezar Serena. Muestra en el momento la primera detección de cada detector. Serena siempre termina la frase.
+- Dos detectores de la 18A.4, con alineación de 0.3 y 1.5 s, reciben los mismos bloques de una sola captura. Cada uno trabaja en su hilo. La función de audio solo transfiere bloques, con una cola de un segundo que avisa si se desborda.
+- Separa cuándo suena lo que decide, cuándo hay muestras suficientes, cuándo se emite el aviso y cuándo se pinta. Un aviso posterior al final de Serena no cuenta como acierto.
+- Una primera detección se conserva aunque el audio falle después. Sin ella, solo vale una toma evaluada hasta el final. La falta de alineación se anota y no se reintenta.
+- Mide el nivel del eco frente a la calibración como diagnóstico, sin adaptar nada.
+- Ronda 2: las dos tomas de preparación también exigen confirmar el cierre del micrófono. Si falta, el aviso se mantiene, también al cancelar, y no se abre otra toma hasta reabrir la práctica. El resumen se puede copiar. Las prácticas anteriores cierran como antes.
+- Durante cada toma se suspende la limpieza de memoria de Python, que podía detener el audio más de un bloque.
+- Piezas compartidas con las prácticas 18A.2 y 18A.3, que se comportan igual.
+- Probada con dobles y en simulación a 44.1 y 48 kHz. Pendiente de la serie física. La 18A.4 se integró en la PR 19.
+
 ## Práctica 18A.4 · Detectar por bloques
 
 - Nuevo detector que recibe el audio en bloques de 20 ms y conserva la memoria del remuestreo, el filtro, la resta y Silero. Usa el candidato y los umbrales de la 18A.3, sin cambios.

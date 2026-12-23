@@ -12,6 +12,7 @@ from .serena import convertir, motor, nivel
 SCRIPT = "En esta prueba voy a seguir hablando mientras observas la señal en la pantalla."
 STEPS = ("Calibración", "Silencio", "Voz", "Teclado", "Voz")
 BACKGROUND = 40  # 800 ms antes de iniciar la salida.
+UNCLOSED = "El equipo no confirmó el cierre del micrófono. La toma no cuenta."
 CUE = 75  # 1.5 s después del inicio de la salida, sin contar el fondo.
 
 
@@ -137,9 +138,19 @@ def measure(clip, reference, cancel, notify, *, compare=None):
         mic.fill(0)
 
 
+def closed(stream, notify):
+    """Cierra y dice si el sistema lo confirmó. Si no, avisa con «unclosed». Por defecto, sounddevice calla ese fallo."""
+    try:
+        stream.close(ignore_errors=False)
+        return True
+    except Exception:
+        notify("unclosed")
+        return False
+
+
 def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=None, *,
-            complete=False, device=None):
-    """Con complete, la salida llega al final aunque el detector decida cortar."""
+            complete=False, device=None, confirm=False):
+    """Con complete, la salida llega al final aunque el detector decida cortar. Con confirm, exige confirmar el cierre."""
     size = rate // FPS
     cuts = mic is None and not complete
     done = Event()
@@ -149,7 +160,7 @@ def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=No
     def audio(data, out, frames, timing, status):
         nonlocal failed, pos
         out.fill(0)
-        if cancel.is_set():
+        if cancel.is_set() or failed:
             raise sd.CallbackAbort
         if status or frames != size:
             failed = True
@@ -197,9 +208,15 @@ def _stream(sd, samples, rate, channels, gate, cancel, notify, mic=None, hits=No
                 notify(phase)
                 last = phase
     finally:
-        stream.close()
+        if confirm:
+            confirmed = closed(stream, notify)
+            failed = failed or not confirmed  # Si el flujo siguiera vivo, no volvería a guardar audio.
+        else:
+            stream.close()
     if cancel.is_set():
         raise InterruptedError
+    if confirm and not confirmed:
+        raise TrialError(UNCLOSED)
     if failed or (pos != len(samples) and (not cuts or gate.stop is None)):
         raise TrialError("Se perdió audio. Cierra otras aplicaciones de audio y repite.")
     return gate.result()

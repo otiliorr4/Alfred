@@ -2,7 +2,7 @@
 
 La [18A.3](PRACTICA18A3.md) detectó la voz con la toma completa ya grabada. Aquí el mismo método recibe el audio en bloques de 20 ms, como llegaría en vivo. ¿Decide lo mismo? ¿Cuánto tarda? ¿Le da tiempo al equipo?
 
-**Es una simulación.** No abre el micrófono ni las bocinas, no usa la red, no guarda audio y no detiene a Serena. No está conectada a la [práctica 17](PRACTICA17.md).
+**Es una simulación.** No abre el micrófono ni las bocinas, no usa la red, no guarda audio y no detiene a Serena. No está conectada a la [práctica 17](PRACTICA17.md). La [18A.5](PRACTICA18A5.md) lleva el detector al micrófono, sin cortar.
 
 ## Ejecutarla
 
@@ -137,4 +137,4 @@ La última fila es la única diferencia con la 18A.3 al alinear con 1.5 s. En vi
 
 ## Estado
 
-Implementada, probada con dobles y medida en simulación con Serena y Silero locales. No se probó con micrófono. Por los resultados, el siguiente paso razonable sería observar el detector en vivo sin cortar, con 1.5 s como referencia y 0.3 s en paralelo. Requiere una decisión expresa.
+Integrada en la PR 19. Probada con dobles y medida en simulación con Serena y Silero locales. No abre el micrófono. La [18A.5](PRACTICA18A5.md) observa el mismo detector en vivo sin cortar, con 1.5 s como referencia y 0.3 s en paralelo.
