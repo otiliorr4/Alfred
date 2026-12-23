@@ -100,7 +100,7 @@ Restar a Serena de una entrada en ceros deja su voz en negativo, y Silero la oye
 - Un micrófono que funciona tiene ruido. Una voz suave, una pausa o un cruce por cero no repiten el mismo valor durante 5 ms, ni siquiera con un ruido de −96 dBFS a 16 bits.
 - **Margen.** En la simulación hicieron falta unos 160 ms de ceros seguidos para fingir una voz.
 
-**Lo que no detecta.** No adivina otras causas. Una bajada parcial de la ganancia, un silencio con ruido o pérdidas repetidas de menos de 5 ms pueden pasar. En la simulación, bajar la ganancia 6 dB a mitad de la frase también fingió una voz, y bajarla 3 dB no. Un micrófono que entrega silencio digital en las pausas se rechazará, porque la resta tampoco sería fiable con él.
+**Lo que no detecta.** No adivina otras causas. Una bajada parcial de la ganancia, un silencio con ruido o pérdidas repetidas de menos de 5 ms pueden pasar. En la simulación, bajar la ganancia 6 dB a mitad de la frase también fingió una voz. Bajarla 3 dB la fingió a 44.1 y 48 kHz, no a 16 kHz. Un micrófono que entrega silencio digital en las pausas se rechazará, porque la resta tampoco sería fiable con él.
 
 ## Alineación con menos audio
 
@@ -125,6 +125,8 @@ Con las mismas tomas se calcula qué habría pasado al alinear con 0.1, 0.3 o 0.
 
 ## Estado
 
-Implementada y probada con flujos, salas y voces simuladas. **Pendiente de la serie física.**
+Integrada en la PR 18. **Serie física completada**, con las quince tomas evaluables y ninguna repetida. El candidato cumplió 9/9 con voz y 0/6 en los controles. Los otros tres métodos fallaron con el teclado. Es una sola serie en un escritorio, no una garantía. No se guardó audio.
+
+La [18A.4](PRACTICA18A4.md) simula el mismo método por bloques, como llegaría en vivo.
 
 En 16 series simuladas, con salas distintas y cinco condiciones, el candidato acertó todas las tomas con voz y no cortó en los controles. Los otros tres métodos fallaron en alguna condición, por el teclado o por la voz suave. Son salas y voces ideales. No predicen el resultado en un escritorio.

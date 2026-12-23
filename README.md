@@ -51,7 +51,9 @@ La [práctica 18A](docs/PRACTICA18A.md) mide cuándo se habría parado a Serena 
 
 La [práctica 18A.2](docs/PRACTICA18A2.md) mide cuánto de la voz de Serena se puede restar de lo que oye el micrófono. Ejecuta `python src/practica18a2.py`. Son tres tomas en silencio, locales, iniciadas con F8. En la primera serie física el eco bajó unos 15 dB.
 
-La [práctica 18A.3](docs/PRACTICA18A3.md) comprueba si se detecta una voz normal o suave mientras suena Serena, sin confundirla con el teclado. Ejecuta `python src/practica18a3.py`. Son 17 tomas locales iniciadas con F8. Compara cuatro métodos y ninguno interrumpe a Serena. Pendiente de la serie física.
+La [práctica 18A.3](docs/PRACTICA18A3.md) comprueba si se detecta una voz normal o suave mientras suena Serena, sin confundirla con el teclado. Ejecuta `python src/practica18a3.py`. Son 17 tomas locales iniciadas con F8. Compara cuatro métodos y ninguno interrumpe a Serena. En la serie física solo el candidato fijado de antemano cumplió la referencia.
+
+La [práctica 18A.4](docs/PRACTICA18A4.md) simula ese método recibiendo el audio en bloques de 20 ms, para saber cuánto tarda y si el equipo sigue el ritmo. Ejecuta `python src/practica18a4.py --parte comparar`. No abre el micrófono ni las bocinas.
 
 En la 16A, F8 repite el paso que falló. Si quieres investigar «otro texto», marca **Mostrar lo que oyó Small si falla** antes de iniciar. El fragmento se muestra solo en la ventana durante 15 segundos y no se copia al resumen. El resumen mide cuándo empezó y cuánto duró la actividad rechazada. Para pedir la fecha se admiten «La fecha» y «¿Qué día era hoy?». Si aparece «sin actividad», prueba **Voz suave** antes de F8. El resumen indica qué criterio detectó sonido en cada toma.
 
