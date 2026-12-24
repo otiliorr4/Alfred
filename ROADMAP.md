@@ -42,8 +42,9 @@ El núcleo de texto se integró en la PR 1. Se mantiene la consola y su perfil. 
 9. [Práctica 18A.3](docs/PRACTICA18A3.md). Comparar cuatro formas de detectar voz normal y suave mientras suena Serena, con controles de teclado y cortes simulados. Completada. En la serie física el candidato cumplió 9/9 con voz y 0/6 en los controles.
 10. [Práctica 18A.4](docs/PRACTICA18A4.md). El mismo método por bloques de 20 ms, en simulación. Decide lo mismo que la toma completa y no acumula retraso. Quedan sin resolver los cambios de ganancia y una voz que coincida con la alineación. Integrada en la PR 19.
 11. [Práctica 18A.5](docs/PRACTICA18A5.md). Observar en vivo, sin cortar, cuándo decidirían el detector que alinea con 0.3 s y el de 1.5 s. Los dos cumplieron 6/6 y 0/4 en la serie física. Integrada en la PR 20.
-12. [Práctica 18B.1](docs/PRACTICA18B1.md). Callar de verdad a Serena con el detector de 0.3 s, en una práctica aislada de diez tomas. Cumplió 3/3 cortes con voz y 0/3 falsos en la serie física, y los cortes se oyeron limpios. Integrarla en la conversación requiere otra decisión.
-12. Comparar por separado la conversación local con una sesión acotada de Realtime, otra con salida de texto y Serena y una de GPT-Live. Antes de transmitir audio o consumir saldo, obtener autorización explícita y definir el límite de gasto. Medir tiempos, precisión, naturalidad y costo. Mantener disponible el modo local.
+12. [Práctica 18B.1](docs/PRACTICA18B1.md). Callar de verdad a Serena con el detector de 0.3 s, en una práctica aislada de diez tomas. Cumplió 3/3 cortes con voz y 0/3 falsos en la serie física, y los cortes se oyeron limpios. Integrada en la PR 21.
+13. [Práctica 18B.2](docs/PRACTICA18B2.md). Conservar la frase completa que interrumpe a Serena, desde la primera palabra, y transcribirla en el equipo sin ejecutarla. Implementada y simulada. Pendiente de auditoría y de su serie física. Llevarla a la conversación requiere otra decisión.
+14. Comparar por separado la conversación local con una sesión acotada de Realtime, otra con salida de texto y Serena y una de GPT-Live. Antes de transmitir audio o consumir saldo, obtener autorización explícita y definir el límite de gasto. Medir tiempos, precisión, naturalidad y costo. Mantener disponible el modo local.
 
 ## Después
 

@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## Práctica 18B.2 · Escuchar la interrupción completa
+
+- Nueva ventana con diez tomas: dos de preparación, dos controles, cuatro frases, una de ellas con negación, y dos exploratorias. Al detectar una voz Serena se calla y el micrófono sigue abierto hasta que la persona termina. Aislada de la conversación.
+- Un solo flujo reproduce y capta. Tras el corte se entrega silencio, así que la cola del equipo termina de sonar. A cambio no se pierde ninguna muestra de la voz.
+- Conserva 0.8 s anteriores a la decisión en la misma memoria que la continuación, sin empalme. La resta del eco usa lo que de verdad se entregó.
+- La frase acaba tras un segundo sin voz según Silero, o a los seis segundos. Con el cierre confirmado, Small la transcribe en el equipo, sin pistas ni correcciones. Lo dudoso o incompleto se rechaza.
+- La persona valora el corte, la primera palabra, el sentido, el final y si se coló Serena. El resumen separa corte, captura, transcripción y valoración, y nunca contiene la frase.
+- Las piezas compartidas de la 18A.5 y la 18B.1 se comportan igual. La 18B.1 se integró en la PR 21.
+- Probada con dobles y en simulación a 44.1 y 48 kHz. Pendiente de la serie física.
+
 ## Práctica 18B.1 · Serena se calla cuando le hablas
 
 - Nueva ventana con diez tomas: dos de preparación, seis principales y dos con voz casi al empezar. El detector de 300 ms de la 18A.5 calla de verdad a Serena, una vez por toma. Aislada de la conversación.

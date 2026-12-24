@@ -117,4 +117,4 @@ Una serie con micrófono USB y bocinas, con las diez tomas válidas. Se repitió
 
 ## Estado
 
-Probada con dobles, en simulación y en una serie física de diez tomas, que cumplió el objetivo. Sigue aislada de la conversación. Qué hacer con la conversación después de un corte requiere otra decisión.
+Probada con dobles, en simulación y en una serie física de diez tomas, que cumplió el objetivo. Integrada en la PR 21. Sigue aislada de la conversación. La [18B.2](PRACTICA18B2.md) mide si se puede conservar la frase que interrumpe.
