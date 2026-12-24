@@ -35,9 +35,13 @@ Esc, minimizar o cerrar cancelan en cualquier momento. Repite una toma solo si t
 ## Cuándo escucha
 
 - Cada F8 abre el micrófono para **una toma**. Si nadie habla, se cierra al terminar Serena y no se transcribe nada.
-- Tras el corte sigue abierto hasta una **pausa de un segundo**, con un **máximo de seis segundos**. La toma tiene además un plazo absoluto por si el equipo deja de responder.
+- Tras el corte sigue abierto hasta una **pausa de un segundo**, con un **máximo de seis segundos** desde que se pide silencio. La toma tiene además un plazo absoluto por si el equipo deja de responder.
+- Ese máximo corre **por reloj** y lo vigilan el hilo que abrió el audio y la función que recibe los bloques. No depende del detector, de la ventana ni de que siga llegando audio. Pasado el límite no se acepta ningún bloque más. El detector lleva además su propia cuenta por muestras.
 - La pausa la marca Silero, no el volumen. Un teclado que sigue sonando no alarga la frase.
-- Después se confirma el cierre y solo entonces trabaja Small.
+- La pantalla distingue **«Cerrando el micrófono»** de **«Micrófono cerrado»**, que solo aparece cuando el sistema lo confirma. Si tarda más de dos segundos, avisa.
+- Solo con el cierre confirmado trabaja Small.
+
+Una captura vencida no vale, aunque el detector encuentre después la pausa en lo que tenía pendiente: ni se transcribe ni cuenta como frase completa. Tras el cierre se espera al detector tres segundos como mucho. Si no termina, la práctica lo dice y no abre otra toma, porque aún podría estar usando el modelo y su memoria. Su audio se borra en cuanto acabe, o al cerrar la práctica.
 
 ## Cómo se conserva la frase
 
@@ -71,6 +75,7 @@ El resumen separa cuatro pasos, y cada frase dice hasta cuál llegó:
 - Las dos exploratorias van aparte.
 - Un corte tardío o con ruido se anota en su propia línea y no quita la frase.
 - El balance no se ve ni se copia hasta la última respuesta, salvo con un cierre sin confirmar.
+- El resumen dice a los cuántos segundos empezó a cerrarse el micrófono y cuánto tardó el sistema en confirmarlo.
 
 Para separar una captura corta de un error de Small, el resumen da el **margen antes de la primera voz**: cuánto audio se conservó antes de que Silero la oyera. Con medio segundo de margen, si falta la primera palabra, lo probable es que sea de Small.
 
@@ -107,6 +112,7 @@ Series en tiempo real con la ventana, Serena, Silero y Small reales. El equipo, 
 - Un cambio de ganancia del micrófono puede parecer una voz. Se calla a Serena sin que nadie hable, y Small puede escribir palabras de ella.
 - Otra voz o una televisión cerca también cuentan como voz y pueden alargar la frase.
 - Una pausa de más de un segundo da la frase por terminada.
+- El plazo por reloj necesita que el programa siga funcionando. Si se congela entero, no guarda bloques nuevos, pero Windows mantiene el micrófono abierto hasta que cierres la práctica.
 - La persona simulada usa la misma voz sintética que Serena, a otro tono. No sustituye a una voz real.
 
 ## Estado
