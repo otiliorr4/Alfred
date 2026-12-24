@@ -52,7 +52,7 @@ class Phrase:
     """La captura de una frase y su transcripción. Nunca contiene el texto."""
     seconds: float = 0.  # Audio que recibe Small.
     before: float = 0.  # De ellos, anteriores a la decisión.
-    margin: float | None = None  # Lo conservado antes de la voz según Silero. None si ya sonaba al empezar a escuchar.
+    margin: float | None = None  # Lo conservado antes del último tramo que marcó Silero. Ver Listener.margin.
     ended: str | None = None
     refusal: str | None = None  # Por qué no hay texto.
     spent: float | None = None  # Segundos de reloj de la transcripción.
@@ -146,7 +146,10 @@ class Listener(obs.Watched):
 
     @property
     def margin(self):
-        """Segundos conservados antes de la voz. Dice si pudo faltar el inicio, sin conocer las palabras."""
+        """Segundos conservados antes del último tramo de actividad según Silero, que no sabe de quién es.
+
+        Negativo si ese tramo venía de antes de lo conservado. None si ya lo marcaba al empezar a escuchar.
+        """
         return None if self.began < self.begin + self.wait + PIECE else (self.count - self.cursor + self.began) / RATE
 
     def clip(self):
@@ -404,11 +407,30 @@ def _times(takes):
         lines.append(f"Micrófono tras pedir silencio: empezó a cerrarse a los {max(start for start, _ in held):.1f} s como máximo"
                      + (f". El sistema tardó {1000 * max(slow):.0f} ms como máximo en confirmarlo" if slow else "") + ". Reloj")
     if phrases:
-        margins = [p.margin for p in phrases if p.margin is not None]
         lines.append(f"Frases transcritas: {len(phrases)}. Audio anterior a la decisión: {min(p.before for p in phrases):.1f} s como "
-                     "mínimo" + (f". Antes de la primera voz según Silero: {min(margins):.2f} s como mínimo" if margins else "")
-                     + f". Transcripción: {max(p.spent for p in phrases):.1f} s como máximo")
+                     f"mínimo. Transcripción: {max(p.spent for p in phrases):.1f} s como máximo")
+        lines += _margins([p.margin for p in phrases])
     return lines
+
+
+def _margins(margins):
+    """Dónde empezó el último tramo que marcó Silero. Fuera del audio conservado no se sabe qué era ni si falta algo."""
+    known, blind = [m for m in margins if m is not None], margins.count(None)
+    inside, early = [m for m in known if m >= 0], [-m for m in known if m < 0]
+    lines = []
+    if inside:
+        lines.append(f"· Audio conservado antes del último tramo que Silero marcó como voz: {min(inside):.2f} s como mínimo, en "
+                     f"{_count(len(inside))}")
+    if early:
+        lines.append(f"· En {_count(len(early))}, Silero ya marcaba actividad antes del audio conservado, hasta {max(early):.2f} s "
+                     "antes. Se desconoce su origen. Por sí solo no indica que falte voz tuya")
+    if blind:
+        lines.append(f"· En {_count(blind)}, Silero ya marcaba actividad al empezar a escuchar. No se sabe desde cuándo ni su origen")
+    return lines
+
+
+def _count(n):
+    return f"{n} {'frase' if n == 1 else 'frases'}"
 
 
 def _verdict(takes, felt, done):
@@ -464,6 +486,6 @@ def summary(history, felt=None, discarded=None, failures=(), redone=(), unclosed
         lines.append("El detector no terminó en la última toma iniciada. No se abrió otra después.")
     lines.append(_verdict(takes, felt, done))
     if done:
-        lines.append("El tiempo desde HABLA incluye tu reacción. Si la valoración dice que falta algo, el margen antes de la voz "
-                     "ayuda a separar una captura corta de un error de Small.")
+        lines.append("El tiempo desde HABLA incluye tu reacción. Si la valoración dice que falta algo, los datos de Silero orientan, "
+                     "pero no prueban si fue la captura o Small.")
     return "\n".join(lines)

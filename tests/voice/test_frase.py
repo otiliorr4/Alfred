@@ -806,6 +806,35 @@ def test_el_resumen_separa_reaccion_reloj_y_oido():
         assert part in text, part
 
 
+INSIDE, EARLY, BLIND = "Audio conservado antes del último tramo", "antes del audio conservado, hasta", "al empezar a escuchar. No se sabe"
+
+
+@pytest.mark.parametrize("margins, wanted, absent", [
+    ([.62, .71, 0.], ["0.00 s como mínimo, en 3 frases"], [EARLY, BLIND]),
+    ([-2.91], ["En 1 frase, Silero ya marcaba actividad antes del audio conservado, hasta 2.91 s antes"], [INSIDE, BLIND]),
+    ([None], ["En 1 frase, Silero ya marcaba actividad al empezar a escuchar"], [INSIDE, EARLY]),
+    ([.7, -2.91, None, .62, -.4, None], ["0.62 s como mínimo, en 2 frases", "En 2 frases, Silero ya marcaba actividad antes del audio "
+                                         "conservado, hasta 2.91 s antes", "En 2 frases, Silero ya marcaba actividad al empezar"], []),
+])
+def test_el_margen_de_silero_no_se_presenta_como_voz_perdida(margins, wanted, absent):
+    takes, felt = perfect()
+    spoken = [i for i, t in enumerate(takes) if t.phrase]
+    whole = frase.summary(base.history(takes), felt)
+    for i, margin in zip(spoken, margins + margins[-1:] * (len(spoken) - len(margins))):
+        takes[i] = replace(takes[i], phrase=replace(takes[i].phrase, margin=margin))
+    if len(margins) < len(spoken):  # Las frases sin transcribir no cuentan.
+        for i in spoken[len(margins):]:
+            takes[i] = replace(takes[i], phrase=replace(takes[i].phrase, refusal=frase.DOUBTFUL))
+    text = frase.summary(base.history(takes), felt)
+    assert all(part in text for part in wanted) and not any(part in text for part in absent), text
+    # Un dato negativo no habla de la persona ni enseña un tiempo negativo.
+    assert ("Se desconoce su origen. Por sí solo no indica que falte voz tuya" in text) == any(m is not None and m < 0 for m in margins)
+    assert "-2.91" not in text and "−2.91" not in text and "primera voz" not in text and "no prueban si fue la captura o Small" in text
+    if len(margins) == len(spoken):  # Solo cambia el texto: ni la puntuación ni el resto del resumen.
+        assert frase.ready(takes, felt)
+        assert [x for x in text.splitlines() if "Silero" not in x] == [x for x in whole.splitlines() if "Silero" not in x]
+
+
 def test_no_usa_red_ni_el_nucleo_ni_escribe():
     source = Path(frase.__file__).read_text(encoding="utf-8")
     tree = ast.parse(source)
