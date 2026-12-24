@@ -77,7 +77,13 @@ El resumen separa cuatro pasos, y cada frase dice hasta cuál llegó:
 - El balance no se ve ni se copia hasta la última respuesta, salvo con un cierre sin confirmar.
 - El resumen dice a los cuántos segundos empezó a cerrarse el micrófono y cuánto tardó el sistema en confirmarlo.
 
-Para separar una captura corta de un error de Small, el resumen da el **margen antes de la primera voz**: cuánto audio se conservó antes de que Silero la oyera. Con medio segundo de margen, si falta la primera palabra, lo probable es que sea de Small.
+El resumen dice además dónde empezó el **último tramo que Silero marcó como voz** respecto al audio conservado. Silero nota actividad, pero no sabe de quién es. Un silencio de más de 0.3 s abre otro tramo, así que no siempre es tu primera palabra.
+
+- **Empezó dentro de lo conservado:** cuánto audio había antes. Si falta la primera palabra y sobraba medio segundo, es más probable que sea cosa de Small.
+- **Venía de antes:** cuánto antes. Se desconoce su origen: pudo ser Serena, un ruido u otra voz. No es tiempo de tu voz perdido.
+- **Ya sonaba al empezar a escuchar:** no se sabe desde cuándo.
+
+Es un dato para orientarse. No cambia la puntuación. Si falta algo o no, lo dice tu valoración.
 
 ## Audio y privacidad
 
@@ -105,8 +111,30 @@ Series en tiempo real con la ventana, Serena, Silero y Small reales. El equipo, 
 - **En el falso corte por ganancia Small escribió una palabra que nadie dijo**, un resto de Serena. Antes de usar el texto para algo hay que resolver ese riesgo.
 - **Hablar al principio.** Con una voz normal que empezaba entre 0 y 0.3 s después que Serena, no hubo alineación y ella terminó la frase. Desde 0.4 s hubo corte y se conservó el inicio. Son doce casos con dos tonos.
 
+## Resultado físico
+
+Dos series con micrófono USB y bocinas, y el mismo programa.
+
+**La primera no sirvió para valorar el objetivo.** La persona notó cortes sin haber hablado y señales que no aparecieron. Pudieron influir el ruido o la calibración, pero no se aisló la causa.
+
+**La segunda, en un ambiente más controlado, cumple el objetivo exploratorio.** Completó las diez tomas sin descartar ninguna.
+
+| Tomas | Resultado |
+| --- | --- |
+| Cuatro frases principales, incluida la negación | 4/4 completas |
+| Serena sola y teclado | 0/2 falsos cortes |
+| Exploratorias: voz al comienzo y «No» aislado | 2/2 completas, aparte del objetivo |
+
+- Los seis cortes se oyeron limpios, aunque aquí la cola del equipo termina de sonar. No se percibió texto de Serena en ninguna frase.
+- Small tardó menos de dos segundos por frase. El micrófono empezó a cerrarse a los 2.5 s como máximo desde que se pidió silencio, y el sistema lo confirmó en 35 ms o menos.
+- En la toma temprana la detección llegó a los 1.5 s de Serena. No prueba qué ocurre al hablar en los primeros 0.3 s.
+- Serena sonó unos 9 dB por encima del fondo y la resta quitó unos 4. La serie no pone a prueba un eco más fuerte.
+- En al menos una toma Silero marcó actividad desde antes del audio conservado. Se desconoce su origen, y la persona valoró completas todas las frases.
+- Una serie buena después de otra con cortes sin explicar no garantiza que no vuelvan en otro ambiente.
+
 ## Límites
 
+- Puede haber cortes sin que nadie hable. Ocurrió en la primera serie física y no se conoce la causa.
 - Nada de esto mide cuándo se callan las bocinas. Para eso está tu respuesta sobre el corte.
 - Una voz durante los primeros 0.3 s de Serena impide la alineación. Entonces ella termina la frase y no hay texto.
 - Un cambio de ganancia del micrófono puede parecer una voz. Se calla a Serena sin que nadie hable, y Small puede escribir palabras de ella.
@@ -117,4 +145,4 @@ Series en tiempo real con la ventana, Serena, Silero y Small reales. El equipo, 
 
 ## Estado
 
-Implementada y probada con dobles y en simulación. **Sin probar todavía con micrófono y bocinas reales.** Qué hacer con lo entendido requiere otra decisión.
+Probada con dobles, en simulación y con micrófono y bocinas. La segunda serie física cumplió el objetivo exploratorio. El diagnóstico de los cortes de la primera queda en pausa. Sigue aislada de la conversación: qué hacer con lo entendido requiere otra decisión.

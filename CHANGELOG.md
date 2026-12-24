@@ -9,7 +9,9 @@
 - La persona valora el corte, la primera palabra, el sentido, el final y si se coló Serena. El resumen separa corte, captura, transcripción y valoración, y nunca contiene la frase.
 - Las piezas compartidas de la 18A.5 y la 18B.1 se comportan igual. La 18B.1 se integró en la PR 21.
 - Ronda 2: los seis segundos corren también por reloj desde la petición de silencio. Antes solo los contaba el detector, y si se atascaba el micrófono seguía abierto hasta el plazo general de la toma. Una captura vencida ya no puede transcribirse. La espera al detector tras el cierre está acotada, y uno atascado bloquea otra toma. La pantalla separa empezar a cerrar de cerrado.
-- Probada con dobles y en simulación a 44.1 y 48 kHz. Pendiente de la serie física.
+- Probada con dobles y en simulación a 44.1 y 48 kHz.
+- Dos series físicas. En la primera se notaron cortes sin haber hablado y faltaron señales, sin causa conocida. La segunda, en un ambiente más controlado, cumplió el objetivo: 4/4 frases completas y 0/2 falsos cortes, con los seis cortes limpios.
+- Cierre, solo en el resumen: el dato de Silero ya no se llama «primera voz». Dice si la actividad empezó dentro del audio conservado, antes o sin saberse, y no la presenta como voz perdida. No cambian los valores, el audio ni la puntuación.
 
 ## Práctica 18B.1 · Serena se calla cuando le hablas
 
