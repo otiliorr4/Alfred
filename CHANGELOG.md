@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## Práctica 18B.1 · Serena se calla cuando le hablas
+
+- Nueva ventana con diez tomas: dos de preparación, seis principales y dos con voz casi al empezar. El detector de 300 ms de la 18A.5 calla de verdad a Serena, una vez por toma. Aislada de la conversación.
+- El detector despierta al hilo de audio sin pasar por la ventana. La función de audio deja de entregar voz y el flujo se cierra enseguida, porque solo así se descarta lo que el equipo tenía en cola. Puede oírse un chasquido.
+- Distingue corte útil, falso, ambiguo y sin efecto, fin natural, cancelación y avería. Un corte antes de HABLA no exige la señal que faltaba.
+- Tras cada toma, con el micrófono cerrado, la persona dice qué oyó. Se guarda aparte de lo registrado.
+- La 18A.5 comparte la reproducción y la ruta, y sigue sin cortar. Se integró en la PR 20 y completó su serie física: los dos detectores cumplieron 6/6 y 0/4.
+- Probada con dobles y en simulación a 44.1 y 48 kHz. Una bajada de ganancia sigue pudiendo causar falsos cortes.
+- Serie física de diez tomas: 3/3 cortes útiles con voz y 0/3 falsos. Los cinco cortes, con las dos tempranas, se oyeron limpios. Se mantiene el cierre inmediato.
+- Ronda 2, solo en el resumen: el balance espera a la última respuesta, también al copiar, salvo con un cierre sin confirmar. La cabecera separa los cortes útiles de los que tuvieron un fallo y cuenta las tomas no evaluables, de acuerdo con el veredicto. El corte no cambia.
+
 ## Práctica 18A.5 · Observar en vivo sin interrumpir
 
 - Nueva ventana con 14 tomas: dos de preparación, dos rondas de cinco escenarios y dos con voz casi al empezar Serena. Muestra en el momento la primera detección de cada detector. Serena siempre termina la frase.

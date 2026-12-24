@@ -20,6 +20,7 @@ class Practica18A5(Practica18A3):
     HEADING = "¿Cuándo te habría oído Alfred?"
     NOTE = "Catorce tomas. Serena siempre termina, también cuando se te detecta."
     STEPS, DONE = obs.STEPS, "Catorce de catorce"
+    ROUTES = tuple(obs.ROUTES)
     MARKS = obs.Marks
     GUIDES = GUIDES | {
         START: "Esta vez la señal sale nada más empezar Serena. Al ver «HABLA» di «Alfred, espera» una vez, con voz normal. "
@@ -42,7 +43,7 @@ class Practica18A5(Practica18A3):
         super().__init__(root, loader, scanner, run)
         row = tk.Frame(self.count.master, bg=NAVY)
         row.pack(fill="x", pady=3, before=self.bar)
-        for name in obs.ROUTES:
+        for name in self.ROUTES:
             self.lights[name] = tk.Label(row, bg=NAVY, anchor="w", width=34, font=("Segoe UI", 11, "bold"))
             self.lights[name].pack(side="left")
         self.rest()

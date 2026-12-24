@@ -118,4 +118,4 @@ Cinco series completas en tiempo real, con la ventana, Serena y Silero reales. E
 
 ## Estado
 
-Implementada y probada con dobles y en simulación. **Sin probar todavía con micrófono y bocinas reales.** Interrumpir de verdad a Serena (18B) requiere otra decisión.
+Integrada en la PR 20. En la serie física, los dos detectores cumplieron el objetivo, 6/6 con voz y 0/4 falsos cortes, sin tomas descartadas. En las dos tempranas la persona reaccionó tarde, así que no se sabe qué ocurre si alguien habla durante la alineación. Se eligió el de 300 ms porque escucha unos 1.2 s antes. La [18B.1](PRACTICA18B1.md) lo usa para callar de verdad a Serena. Esta práctica sigue sin cortar y sirve de comparación.

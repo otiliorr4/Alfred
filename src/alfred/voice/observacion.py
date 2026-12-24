@@ -4,6 +4,7 @@ La función de audio solo transfiere bloques. Cada detector trabaja en su propio
 al otro. Ninguno conoce el escenario ni las señales y ninguno puede detener la salida.
 """
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass
 import gc
 from threading import Event, Thread
@@ -106,10 +107,14 @@ def phrase(step):
     return tuple(lab.PHRASES)[step if step < 2 else 2 + (step - 2) // len(ROUNDS[0])]
 
 
-def cues(step):
+def signals(scenario):
     """{señal: segundos desde la voz de Serena}."""
     early = {START: {SPEAK: 0.}, LATER: {SPEAK: .7}}
-    return early.get(STEPS[step]) or {cue: lab.WHEN[cue] for cue in lab.CUES.get(STEPS[step], ())}
+    return early.get(scenario) or {cue: lab.WHEN[cue] for cue in lab.CUES.get(scenario, ())}
+
+
+def cues(step):
+    return signals(STEPS[step])
 
 
 def prepare(cancel):
@@ -210,7 +215,8 @@ class Route:
             i += 1
             if found:
                 self.emitted, self.clock = i / FPS + self.lags[-1], now
-                self.notify(("route", self.name, DETECTED))
+                if self.decided():
+                    return None
             if detector.failed:
                 return SATURATED if detector.status == inc.BROKEN and detector.clipped >= 3 else detector.status
             if detector.status == inc.FINISHED:
@@ -220,6 +226,11 @@ class Route:
             if state != before and detector.combined is None:
                 self.notify(("route", self.name, state))
         return None
+
+    def decided(self):
+        """La primera detección. Aquí solo se avisa. Devuelve si la ruta termina con ella."""
+        self.notify(("route", self.name, DETECTED))
+        return False
 
     def result(self, lit):
         d, lags = self.detector, np.array(self.lags)
@@ -233,15 +244,17 @@ class Route:
                      lag, self.queue)
 
 
-def play(sd, played, rate, channels, device, line, due, marks, cancel, notify):
-    """Reproduce la frase entera y anota en line lo que oye el micrófono. Al volver, el flujo está cerrado."""
-    size, done = rate // FPS, Event()
+def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, cut=None):
+    """Reproduce la frase entera y anota en line lo que oye el micrófono. Al volver, el flujo está cerrado.
+
+    cut es la petición de callar de la 18B.1. Sin ella nada acorta la frase."""
+    size, done = rate // FPS, cut.wake if cut else Event()
     warm = pos = 0
 
     def audio(data, out, frames, timing, status):
         nonlocal warm, pos
         out.fill(0)
-        if cancel.is_set():
+        if cancel.is_set() or cut and cut.attend(pos):
             raise sd.CallbackAbort
         bad = bool(status) or frames != size
         if warm < BACKGROUND:  # Arranque en silencio, como en la 18A.3. No forma parte de la toma.
@@ -264,7 +277,7 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify):
     if cancel.is_set():
         raise InterruptedError
     stream = sd.Stream(samplerate=rate, blocksize=size, channels=(1, channels), dtype="float32", callback=audio,
-                       finished_callback=done.set, latency="low", device=device)
+                       finished_callback=cut.finish if cut else done.set, latency="low", device=device)
     try:
         if cancel.is_set():
             raise InterruptedError
@@ -283,9 +296,11 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify):
                 last = phase
     finally:
         closed = live.closed(stream, notify)
+        if cut:
+            cut.shut(pos, stream, closed)
     if closed:
         notify("analysis")
-    if pos != len(played):
+    if pos != len(played) and not (cut and cut.attended):
         line.fault = line.fault or STOPPED
     return closed
 
@@ -332,17 +347,24 @@ def level(match, began, until):
 
 # Una toma
 
-def measure(voice, step, chosen, prepared, marks, cancel, notify):
-    """Las dos preparaciones son las de la 18A.3. Las demás observan en vivo sin recalcular nada."""
+@contextmanager
+def unswept():
+    """Sin limpiezas de memoria de Python. Una completa tarda de 13 a 33 ms y detiene todos los hilos. Un bloque dura 20."""
     before = gc.isenabled()
-    gc.disable()  # Una limpieza completa tarda de 13 a 33 ms y detiene todos los hilos. Un bloque dura 20.
+    gc.disable()
     try:
-        if step < 2:
-            return lab.measure(voice, step, chosen, prepared, marks, cancel, notify, confirm=True)
-        return _observe(voice, step, chosen, prepared, marks, cancel, notify)
+        yield
     finally:
         if before:
             gc.enable()
+
+
+def measure(voice, step, chosen, prepared, marks, cancel, notify):
+    """Las dos preparaciones son las de la 18A.3. Las demás observan en vivo sin recalcular nada."""
+    with unswept():
+        if step < 2:
+            return lab.measure(voice, step, chosen, prepared, marks, cancel, notify, confirm=True)
+        return _observe(voice, step, chosen, prepared, marks, cancel, notify)
 
 
 def _observe(voice, step, chosen, prepared, marks, cancel, notify):
