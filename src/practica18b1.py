@@ -16,6 +16,9 @@ class Practica18B1(Practica18A5):
     GUIDES = Practica18A5.GUIDES | {
         KEYS: Practica18A5.GUIDES[KEYS] + " Si Serena se calla antes, deja de teclear.",
         MIXED: Practica18A5.GUIDES[MIXED] + " Si Serena se calla antes de «HABLA», ya no hables."}
+    QUESTION = "¿Cómo sonó el final?"
+    HINT = "Elige abajo lo que oíste, aunque no sea lo que esperabas. Luego verás qué hacer en la siguiente."
+    LINES = 11  # Deja sitio a las respuestas en una pantalla de 960 puntos.
     INTRO = ("Al ver «HABLA» dices «Alfred, espera» y Serena debería callarse. Si no hablas, o solo tecleas, debería terminar. "
              "Alfred nota que hay una voz, no de quién es ni qué dice.\n\n"
              "Son 10 tomas de unos once segundos: dos de preparación, seis principales y dos en las que hablas casi al "
@@ -27,9 +30,14 @@ class Practica18B1(Practica18A5):
     def __init__(self, root, loader=parada.load, scanner=cortes.scan, run=parada.measure):
         self.felt, self.options = {}, []
         super().__init__(root, loader, scanner, run)
-        self.detail["height"] = 11  # Deja sitio a las respuestas en una pantalla de 960 puntos.
+        self.detail["height"] = self.LINES
         box = tk.Frame(root, bg=BG)
         box.pack(fill="x", after=self.guide)
+        self.ask_in(box)
+        self.refresh(self.state["text"] if self.job else "")
+
+    def ask_in(self, box):
+        """Las respuestas posibles, siempre a la vista."""
         self.ask = tk.Label(box, text="Al acabar cada toma, lo que oíste:", bg=BG, fg=NAVY, anchor="w", font=("Segoe UI", 10, "bold"))
         self.ask.grid(row=0, column=0, columnspan=3, sticky="w", pady=(4, 2))
         for i, text in enumerate(parada.FELT):
@@ -39,7 +47,10 @@ class Practica18B1(Practica18A5):
             option.grid(row=1 + i // 3, column=i % 3, sticky="ew", padx=(0, 7), pady=2)
             box.columnconfigure(i % 3, weight=1, uniform="opciones")
             self.options.append(option)
-        self.refresh(self.state["text"] if self.job else "")
+
+    def offer(self, pending):
+        for option in self.options:
+            option["state"] = "normal" if pending else "disabled"
 
     @property
     def pending(self):
@@ -50,13 +61,12 @@ class Practica18B1(Practica18A5):
     def refresh(self, message=""):
         super().refresh(message)
         pending = self.pending
-        for option in self.options:
-            option["state"] = "normal" if pending else "disabled"
+        self.offer(pending)
         if pending:
             last = len(self.history) - 1
-            self.state["text"] = "¿Cómo sonó el final?"
+            self.state["text"] = self.QUESTION
             self.count["text"] = f"Toma {last + 1} de {len(self.STEPS)} terminada    ·    {self.STEPS[last]}"
-            self.guide["text"] = "Elige abajo lo que oíste, aunque no sea lo que esperabas. Luego verás qué hacer en la siguiente."
+            self.guide["text"] = self.HINT
             self.listen["state"] = "disabled"
 
     def answer(self, text):
