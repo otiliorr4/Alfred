@@ -83,6 +83,8 @@ class Cut:
 
     La escribe el detector y la atienden la función de audio y el hilo que cierra el flujo. Nadie espera a nadie.
     """
+    stays = 0  # Segundos que el micrófono puede seguir abierto después. Aquí se cierra con la voz.
+
     def __init__(self):
         self.wake = Event()  # Despierta al hilo que cierra el flujo.
         self.over = False  # El flujo terminó antes de cualquier petición.
@@ -185,11 +187,11 @@ def _talk(voice, step, chosen, prepared, marks, cancel, notify):
 
 # Puntuación. El escenario y las señales solo se usan aquí, con el corte ya hecho.
 
-def outcome(step, take):
+def outcome(step, take, steps=STEPS):
     at = take.heard.at
     if at is None and (take.heard.problem or take.fault):
         return UNKNOWN
-    kind = lab.classify(STEPS[step], at, take.seen)
+    kind = lab.classify(steps[step], at, take.seen)
     return LATE if kind == HIT and not take.cut else kind
 
 
@@ -206,9 +208,9 @@ def ready(takes):
 
 # Resumen
 
-def told(step, take):
+def told(step, take, steps=STEPS):
     """Lo que registró el programa, sin suponer la causa."""
-    kind, h, spoke = outcome(step, take), take.heard, take.seen.get(lab.SPEAK)
+    kind, h, spoke = outcome(step, take, steps), take.heard, take.seen.get(lab.SPEAK)
     if kind == UNKNOWN:
         return f"{kind}, {h.problem or take.fault}. Serena terminó" if not take.fault else f"{kind}, {take.fault}"
     if h.at is None:
