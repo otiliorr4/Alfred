@@ -252,7 +252,8 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, c
     """Reproduce la frase entera y anota en line lo que oye el micrófono. Al volver, el flujo está cerrado.
 
     cut es la petición de callar de la 18B.1. Sin ella nada acorta la frase. Con cut.stays, callar no cierra el micrófono:
-    se entrega silencio y se sigue captando hasta que alguien despierte a cut.wake."""
+    se entrega silencio y se sigue captando hasta que alguien despierte a cut.wake o se agote cut.left. Ese plazo lo miran
+    este hilo y la función de audio, así que no depende de los detectores, de la ventana ni de que lleguen bloques."""
     size, done = rate // FPS, cut.wake if cut else Event()
     warm = pos = 0
 
@@ -262,7 +263,7 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, c
         if cancel.is_set():
             raise sd.CallbackAbort
         quiet = cut is not None and cut.attend(pos)
-        if quiet and not cut.stays:
+        if quiet and cut.shuts():
             raise sd.CallbackAbort
         bad = bool(status) or frames != size
         if warm < BACKGROUND:  # Arranque en silencio, como en la 18A.3. No forma parte de la toma.
@@ -293,9 +294,11 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, c
             raise InterruptedError
         stream.start()
         deadline, last = monotonic() + BACKGROUND / FPS + len(played) / rate + 3 + (cut.stays if cut else 0), None
-        while not done.wait(.02):
+        while not done.wait(min(.02, cut.left()) if cut else .02):
             if cancel.is_set():
                 raise InterruptedError
+            if cut and cut.left() <= 0:
+                break
             if monotonic() >= deadline:
                 line.fault = line.fault or STUCK
                 break
@@ -305,6 +308,9 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, c
                 notify(phase)
                 last = phase
     finally:
+        if cut and cut.stays:  # Empezar a cerrar no es haber cerrado. Lo segundo lo confirma el sistema.
+            cut.closing = perf_counter()
+            notify("closing")
         closed = live.closed(stream, notify)
         if cut:
             cut.shut(pos, stream, closed)

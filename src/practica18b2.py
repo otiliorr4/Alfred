@@ -17,7 +17,7 @@ LABELS = {frase.CUT: "Cómo sonó el corte", frase.FIRST: "Está tu primera pala
           frase.END: "Llega hasta el final", frase.LEAK: "Se coló algo de Serena"}
 REFUSED = {
     frase.DOUBTFUL: "Small no la entendió con seguridad y no muestra una suposición.",
-    frase.LIMIT: "Pasaron seis segundos sin una pausa. Podría faltar el final, así que no se transcribió.",
+    frase.LIMIT: "Se agotaron los seis segundos sin confirmar el final de la frase. Podría faltar algo, así que no se transcribió.",
     frase.PARTIAL: "Se perdió parte del audio, así que no se transcribió.",
     frase.FAILED: "El reconocedor falló.",
     frase.GONE: "Serena ya había terminado cuando se detectó la voz.",
@@ -56,7 +56,8 @@ class Practica18B2(Practica18B1):
 
     def __init__(self, root, loader=frase.load, scanner=cortes.scan, run=frase.measure):
         self.text = None  # La última transcripción. Solo vive hasta que se valora.
-        self.talking = self.shut = False
+        self.talking = self.shut = self.hung = False
+        self.watch = None  # Hasta cuándo se espera la confirmación de un cierre ya empezado.
         super().__init__(root, loader, scanner, run)
 
     # Valoración
@@ -118,6 +119,17 @@ class Practica18B2(Practica18B1):
         if not self.pending:
             self.text = None
         super().refresh(message)
+        if self.hung and not self.unclosed:
+            self.state["text"] = "No puedo abrir otra toma"
+            self.guide["text"] = ("El micrófono está cerrado, pero el detector no terminó. Pulsa «Copiar resumen», cierra la práctica y "
+                                  "vuelve a abrirla para empezar otra serie.")
+            for widget in (self.listen, self.stop, self.repeat, self.again, self.update, self.source, self.dest):
+                widget["state"] = "disabled"
+
+    def start(self):
+        """Un detector atascado aún usa el modelo y su memoria. Solo salir los libera con certeza."""
+        if not self.hung:
+            super().start()
 
     def report(self):
         """Tras una toma, el texto o por qué no lo hay. El balance solo aparece al final."""
@@ -131,7 +143,8 @@ class Practica18B2(Practica18B1):
                 f"No hay ningún texto. {REFUSED[phrase.refusal]}") + "\n\nIndica cómo sonó el corte, o si Serena siguió hasta el final."
 
     def summary(self):
-        return frase.summary(self.history, self.felt, self.discarded, self.failures, self.redone, self.unclosed, self.pending)
+        return frase.summary(self.history, self.felt, self.discarded, self.failures, self.redone, self.unclosed, self.pending,
+                             self.hung)
 
     def unusable(self, take):
         return not frase.valid(take)
@@ -146,12 +159,34 @@ class Practica18B2(Practica18B1):
         self.talking = self.shut = False
         super().submit(*args)
 
+    def tick(self, now):
+        super().tick(now)
+        if self.watch and now > self.watch and self.job and not self.job.is_set():
+            self.watch = None
+            self.mic.configure(text="●   CIERRE SIN CONFIRMAR", fg=GOLD)
+            self.state["text"] = "El audio no responde"
+            self.guide["text"] = ("Pedí cerrar el micrófono y el sistema aún no lo confirma. No se abrirá otra toma. Comprueba el "
+                                  "indicador de micrófono de Windows o cierra esta ventana.")
+
     def phase(self, value, now):
+        if value in ("analysis", "unclosed"):
+            self.watch = None
+        if value == "hung":  # Importa también si se canceló.
+            self.hung = True
+            return
+        if value == "closing":
+            if not self.job.is_set():
+                self.watch, self.playing = now + 2, None
+                self.mic.configure(text="●   CERRANDO EL MICRÓFONO", fg=GOLD)
+                self.state["text"] = "Cerrando el micrófono…"
+            return
         if value == "analysis":
             self.shut = True  # El sistema confirmó el cierre. Importa también si se canceló.
             if self.job.is_set():
                 self.close_by = None
                 self.mic.configure(text="●   MICRÓFONO CERRADO", fg=MINT)
+            else:
+                self.guide["text"] = self.advice(len(self.history))  # Quita un aviso de cierre que ya se resolvió.
         if value == "transcribing":
             if not self.job.is_set():
                 self.state["text"] = "Transcribiendo en este equipo…"

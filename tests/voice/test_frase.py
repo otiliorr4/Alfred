@@ -1,5 +1,6 @@
 """Práctica 18B.2 con equipo, sala, Silero y Small simulados. Ninguna prueba abre el audio real ni carga modelos."""
 import ast
+from dataclasses import replace
 import gc
 from pathlib import Path
 import sys
@@ -72,7 +73,7 @@ def prepared(clips):
 
 @pytest.fixture
 def seen(monkeypatch):
-    kept = SimpleNamespace(cuts=[], lines=[], detectors=[])
+    kept = SimpleNamespace(cuts=[], lines=[], detectors=[], stuck=Event())
 
     def spy(owner, name, store):
         real = getattr(owner, name)
@@ -109,6 +110,8 @@ class Device(base.Device):
         limit = monotonic() + 5
         while self.seen.detectors and monotonic() < limit and not self.stop.is_set():
             d, cut = self.seen.detectors[-1], self.seen.cuts[-1]
+            if self.seen.stuck.is_set():  # El equipo no espera a un detector atascado.
+                break
             if cut.wake.is_set():
                 self.stop.wait(5)
             if self.seen.lines[-1].fault or d.failed or d.status == inc.FINISHED and not d.combined or d.done >= now - 1:
@@ -320,6 +323,178 @@ def test_la_frase_sigue_aunque_a_serena_le_quedara_poco(voices, prepared, seen):
     take, text, d = talk(voices, prepared, seen, VOICE, at=6.6, seconds=2.5, answers=False)
     sent = played(voices, STEP[VOICE], d)
     assert text and take.phrase.ended == frase.PAUSED and len(d.out) > len(sent) and take.phrase.seconds > 3
+
+
+# El plazo del micrófono, por reloj
+
+class Clock:
+    """Un reloj que avanza una trama por bloque captado. rush lo hace correr solo cuando el equipo deja de llamar."""
+    def __init__(self, seen, pace=1., rush=False):
+        self.seen, self.pace, self.rush, self.now = seen, pace, rush, 0.
+
+    def __call__(self):
+        if self.rush and self.seen.cuts and self.seen.cuts[-1].asked is not None:
+            self.now += .05
+        return self.now
+
+    def tick(self, block):
+        self.now = max(self.now, block / 50 * self.pace)
+
+
+@pytest.fixture
+def timed(seen, monkeypatch):
+    def make(**how):
+        clock = Clock(seen, **how)
+        for module in (obs, parada, frase):
+            monkeypatch.setattr(module, "perf_counter", clock)
+        return clock
+    return make
+
+
+def jam(monkeypatch, seen, after):
+    """El detector se queda parado after segundos de audio después de pedir silencio, hasta que alguien lo suelta."""
+    free, routes, sent = Event(), [], frase.Follower.sent
+
+    def stuck(self, i, size):
+        if self.cut.pos is not None and i * size >= self.cut.pos + after * 50 * size and not free.is_set():
+            routes.append(self)
+            seen.stuck.set()
+            free.wait(20)
+        return sent(self, i, size)
+    monkeypatch.setattr(frase.Follower, "sent", stuck)
+    return free, routes
+
+
+def held(seen):
+    """Segundos de reloj entre pedir silencio y el último bloque aceptado, y cuántos se aceptaron."""
+    cut, line = seen.cuts[0], seen.lines[0]
+    return line.stamps[(line.count - 1) % len(line.stamps)] - cut.asked, line.count - cut.pos // len(line.blocks[0])
+
+
+def refuses_more(seen, d):
+    """Un equipo que siguiera llamando tras el cierre no puede dejar nada más en memoria."""
+    count, size = seen.lines[0].count, d.size
+    with pytest.raises((d.sd.CallbackAbort, d.sd.CallbackStop)):
+        d.sd.Stream.call_args.kwargs["callback"](np.ones((size, 1), "float32"), np.ones((size, 2), "float32"), size, None, False)
+    return seen.lines[0].count == count
+
+
+@pytest.mark.parametrize("rate", RATES)
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_un_detector_atascado_no_alarga_la_captura_ni_la_toma(voices, prepared, seen, timed, monkeypatch, rate, cancelled):
+    clock, phases, cancel, when = timed(), [], Event(), {}
+    free, routes = jam(monkeypatch, seen, .4)
+    monkeypatch.setattr(frase, "WAIT", .1)
+
+    def notify(phase):
+        phases.append(phase)
+        when[phase] = monotonic()
+        if cancelled and phase == "closing":
+            cancel.set()
+    try:
+        take, text, d = talk(voices, prepared, seen, VOICE, rate=rate, seconds=9., then=clock.tick, notify=notify, cancel=cancel)
+        last, blocks = held(seen)
+        assert 5.95 <= last < 6 and 299 <= blocks <= 301 and refuses_more(seen, d)
+        assert isinstance(take, lab.TrialError) and str(take) == frase.HUNG and text is None and not voices.small.heard
+        order = [p for p in phases if p in ("closing", "analysis", "unclosed", "hung", "transcribing")]
+        assert order == ["closing", "analysis", "hung"] and .05 < when["hung"] - when["analysis"] < 3
+        # El detector sigue usando su memoria: nadie se la quita.
+        assert len(routes) == 1 and routes[0].thread.is_alive() and seen.detectors[0].status is not None and not seen.clean()
+    finally:
+        free.set()
+    routes[0].thread.join(10)
+    assert not routes[0].thread.is_alive() and seen.clean()
+
+
+def test_lo_que_el_detector_acaba_tarde_no_revalida_la_captura(voices, prepared, seen, timed, monkeypatch):
+    """La pausa estaba en los bloques pendientes. Con el plazo vencido, la frase no se transcribe aunque la encuentre."""
+    clock, how = timed(), dict(seconds=4.6)
+    free, _ = jam(monkeypatch, seen, 5.2)
+    take, text, _ = talk(voices, prepared, seen, VOICE, then=clock.tick, notify=lambda p: p == "closing" and free.set(), **how)
+    assert seen.detectors[0].ended == frase.PAUSED and seen.cuts[0].expired
+    assert text is None and not voices.small.heard and take.phrase.refusal == take.phrase.ended == frase.LIMIT
+    assert frase.stage(3, take, GOOD) == 1 and frase.asked(take) == (CUT,) and "no se hizo" in frase._phrase(take) and seen.clean()
+
+
+def test_un_detector_que_pierde_bloques_deja_la_captura_incompleta(voices, prepared, seen, timed, monkeypatch):
+    clock = timed()
+    free, _ = jam(monkeypatch, seen, .4)
+    take, text, _ = talk(voices, prepared, seen, VOICE, seconds=9., then=clock.tick, notify=lambda p: p == "closing" and free.set())
+    assert take.heard.problem == obs.OVERFLOW and take.phrase.refusal == frase.PARTIAL and text is None and seen.clean()
+
+
+@pytest.mark.parametrize("how", [dict(), dict(at=6.6, answers=False)])
+def test_una_frase_que_acaba_cerca_del_plazo_llega_entera(voices, prepared, seen, timed, how):
+    """La misma frase del detector atascado, y otra que empieza cuando a Serena le quedaba poco."""
+    clock = timed()
+    take, text, d = talk(voices, prepared, seen, VOICE, seconds=4.6, then=clock.tick, **how)
+    assert text == SECRET and frase.valid(take) and take.phrase.ended == frase.PAUSED and not seen.cuts[0].expired
+    assert 5 < take.phrase.open < 6 and take.phrase.seconds > .7 + 4.6 + .2
+    detector, heard = seen.detectors[0], voices.small.heard[0]
+    start = detector.cursor - detector.count
+    a = d.extra.begin * 320 - start
+    wanted = expected(d, RATE, d.extra.begin, 4.6)[start:start + len(heard)]
+    end = slice(a + round(4.2 * RATE), a + round(4.55 * RATE))
+    assert eco._level(heard[end] - wanted[end]) < eco._level(wanted[end]) - 20
+
+
+@pytest.mark.parametrize("pace", [1., 1.03])
+def test_hablar_sin_parar_da_el_mismo_limite_por_muestras_o_por_reloj(voices, prepared, seen, timed, pace):
+    """Con el reloj algo adelantado cierra el plazo. No es un fallo del audio: solo faltó la pausa."""
+    clock = timed(pace=pace)
+    take, text, _ = talk(voices, prepared, seen, VOICE, seconds=9., then=clock.tick)
+    assert (seen.detectors[0].ended == frase.LIMIT) == (pace == 1) and seen.cuts[0].expired == (pace != 1)
+    assert frase.valid(take) and take.phrase.refusal == take.phrase.ended == frase.LIMIT and text is None
+    assert held(seen)[0] < 6 and take.phrase.open < 6.1 and frase.stage(3, take, GOOD) == 1 and seen.clean()
+
+
+def test_si_dejan_de_llegar_bloques_cierra_el_reloj(voices, prepared, seen, timed):
+    clock, phases = timed(rush=True), []
+    take, text, d = talk(voices, prepared, seen, VOICE, then=clock.tick, device={"stalls": True}, notify=phases.append)
+    assert take.heard.problem == obs.STUCK and take.phrase.refusal == frase.PARTIAL and text is None and not frase.valid(take)
+    assert 6 <= take.phrase.open < 6.2 and phases.index("closing") < phases.index("analysis") and seen.clean()
+    assert d.sd.Stream.return_value.close.call_count == 1
+
+
+def test_el_resumen_separa_empezar_a_cerrar_de_confirmarlo():
+    takes, felt = perfect()
+    takes[1] = made(3, 5.6, phrase=said(open=2.41))
+    takes[5] = made(7, 5.6, phrase=said(open=6.01, refusal=frase.LIMIT, ended=frase.LIMIT, spent=None))
+    text = frase.summary(base.history(takes), felt)
+    assert "empezó a cerrarse a los 6.0 s como máximo. El sistema tardó" in text and "ms como máximo en confirmarlo. Reloj" in text
+    assert "Micrófono tras pedir silencio" not in frase.summary(base.history(perfect()[0]), felt)
+    unsure = [replace(t, stop=replace(t.stop, closed=None)) if t.stop else t for t in takes]
+    assert "empezó a cerrarse" in frase.summary(base.history(unsure), felt) and "en confirmarlo" not in frase.summary(
+        base.history(unsure), felt)
+
+
+def test_un_plazo_vencido_sin_confirmar_el_cierre(voices, prepared, seen, timed):
+    clock, phases = timed(pace=1.03), []
+    take, text, d = talk(voices, prepared, seen, VOICE, seconds=9., then=clock.tick, device={"refuses": True}, notify=phases.append)
+    assert take.fault == take.phrase.refusal == obs.UNCLOSED and text is None and take.stop.closed is None
+    assert phases.index("closing") < phases.index("unclosed") and "analysis" not in phases
+    assert refuses_more(seen, d) and seen.clean()
+
+
+def test_tras_una_frase_completa_tampoco_entra_nada_mas(voices, prepared, seen):
+    take, text, d = talk(voices, prepared, seen, VOICE)
+    assert text and refuses_more(seen, d) and seen.clean()
+
+
+def test_el_plazo_corre_aunque_el_equipo_nunca_llame(monkeypatch):
+    """Con el reloj de verdad y un plazo corto: solo el hilo dueño del flujo puede cerrar."""
+    monkeypatch.setattr(frase, "AFTER", .2)
+    sd, cut, phases = Mock(), frase.Cut(), []
+    cut.request()
+    assert obs.play(sd, np.zeros(RATE, "float32"), RATE, 1, None, obs.Line(320), {}, obs.Marks(), Event(), phases.append, cut)
+    assert .2 <= cut.closing - cut.asked < .6 and cut.expired and cut.closed >= cut.closing
+    assert phases == ["background", "closing", "analysis"] and sd.Stream.return_value.close.call_count == 1
+
+
+def test_callar_en_la_18b1_sigue_cerrando_sin_plazo():
+    cut = parada.Cut()
+    cut.request()
+    assert cut.shuts() and cut.left() == float("inf") and cut.wake.is_set() and not cut.stays
 
 
 # Lo que falla
@@ -636,6 +811,6 @@ def test_no_usa_red_ni_el_nucleo_ni_escribe():
     tree = ast.parse(source)
     names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     names |= {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-    assert names <= {"numpy", "sounddevice", "dataclasses", "time", "", "capture", "cortes", "ensayo", "filtro_voz", "intervencion",
-                     "observacion", "parada", "reconocer"}
+    assert names <= {"numpy", "sounddevice", "dataclasses", "threading", "time", "", "capture", "cortes", "ensayo", "filtro_voz", "intervencion",
+                     "observacion", "parada", "reconocer"}  # threading solo aporta el cerrojo que borra el audio.
     assert not any(word in source for word in ("open(", "logging", "print(", ".save", "InputStream", "programa"))

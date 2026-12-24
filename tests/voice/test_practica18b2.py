@@ -298,8 +298,96 @@ def test_cancelar_mientras_escucha_si_vigila_el_cierre(bench):
             app.root.update()
             sleep(.005)
     assert "SIN CONFIRMAR" in app.mic["text"]
+    app.events.put((app.job, "phase", "closing"))  # Un aviso atrasado no tapa el que importa.
+    app.root.update(), sleep(.06), app.root.update()
+    assert "SIN CONFIRMAR" in app.mic["text"]
     free.set()
     bench.wait()
+
+
+def later(app, seconds=60):
+    """La ventana, vista como si hubieran pasado esos segundos."""
+    with patch("practica18a.monotonic", lambda: monotonic() + seconds):
+        app.deadline += seconds  # Aquí no interesa el plazo general de la toma.
+        for _ in range(20):
+            app.root.update()
+            sleep(.005)
+        app.deadline -= seconds
+
+
+def test_empezar_a_cerrar_no_se_presenta_como_cerrado(bench):
+    app = bench.app
+    bench.takes(3)
+    free = held(bench, "background", "playing", HEARD, "closing")
+    assert "CERRANDO" in app.mic["text"] and "Cerrando" in app.state["text"] and "CERRADO" not in app.mic["text"]
+    # El sistema no contesta. Se avisa sin que nadie pulse Esc, y no se puede iniciar otra.
+    later(app)
+    assert "SIN CONFIRMAR" in app.mic["text"] and "no lo confirma" in app.guide["text"] and app.job and not app.job.is_set()
+    calls = bench.run.call_count
+    app.start()
+    assert bench.run.call_count == calls and str(app.listen["state"]) == "disabled"
+    # Si al final contesta, el aviso desaparece.
+    app.events.put((app.job, "phase", "analysis"))
+    later(app)
+    assert "CERRADO" in app.mic["text"] and "no lo confirma" not in app.guide["text"]
+    free.set()
+    bench.wait()
+    assert app.text == SECRET and not app.unclosed
+
+
+def test_un_cierre_confirmado_a_tiempo_no_alarma(bench):
+    app = bench.app
+    bench.takes(3)
+    free = held(bench, "background", "playing", HEARD, "closing", "analysis", "transcribing")
+    later(app)
+    assert "CERRADO" in app.mic["text"] and "Transcribiendo" in app.state["text"]
+    free.set()
+    bench.wait()
+    bench.rate()
+    free = held(bench, "background", "playing")  # La espera anterior no pasa a la toma siguiente.
+    later(app)
+    assert "SIN CONFIRMAR" not in app.mic["text"]
+    free.set()
+    bench.wait()
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_un_detector_atascado_bloquea_otra_toma_y_deja_copiar(bench, cancelled):
+    app = bench.app
+    bench.takes(3)
+
+    def jammed(voice, i, chosen, before, marks, token, notify):
+        notify(HEARD), notify("closing"), notify("analysis")
+        if cancelled:
+            token.set()
+        notify("hung")
+        raise InterruptedError if cancelled else lab.TrialError(frase.HUNG)
+    bench.run.side_effect = jammed
+    bench.takes(1, rated=False)
+    calls = bench.run.call_count
+    app.start(), app.listen.invoke(), app.repeat.invoke(), app.again.invoke(), app.again.invoke()
+    assert app.job is None and bench.run.call_count == calls and len(app.history) == 3 and "CERRADO" in app.mic["text"]
+    assert "el detector no terminó" in app.guide["text"] and not app.pending and app.text is None
+    text = bench.copied()
+    assert "El detector no terminó en la última toma" in text and "no confirmó el cierre" not in text and "Sin decisión" in text
+    assert (frase.HUNG in text) != cancelled and "Resumen copiado" in app.state["text"]
+    app.close()
+    assert app.closed
+
+
+def test_sin_confirmar_el_cierre_ese_aviso_va_primero(bench):
+    app = bench.app
+    bench.takes(3)
+
+    def both(voice, i, chosen, before, marks, token, notify):
+        notify("closing"), notify("unclosed"), notify("hung")
+        raise lab.TrialError(frase.HUNG)
+    bench.run.side_effect = both
+    bench.takes(1, rated=False)
+    assert "SIN CONFIRMAR" in app.mic["text"] and "no confirmó que el micrófono se cerrara" in app.guide["text"]
+    assert "está cerrado" not in app.guide["text"]
+    text = bench.copied()
+    assert "no confirmó el cierre" in text and "El detector no terminó en la última toma" in text
 
 
 def test_cerrar_la_ventana_borra_el_texto(bench):

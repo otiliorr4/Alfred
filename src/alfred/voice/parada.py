@@ -103,6 +103,14 @@ class Cut:
             self.pos, self.attended = pos, perf_counter()
         return True
 
+    def shuts(self):
+        """Si, una vez pedido el silencio, la función de audio ya no debe aceptar nada más."""
+        return True
+
+    def left(self):
+        """Segundos que aún puede durar la captura tras la petición."""
+        return float("inf")
+
     def finish(self):
         """El flujo terminó. Sin petición previa, fue el fin de la frase o una avería."""
         self.over = self.asked is None

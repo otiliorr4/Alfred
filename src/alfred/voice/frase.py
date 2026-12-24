@@ -5,6 +5,7 @@ micrófono no se cierra ni se reabre. El hilo del detector resta el eco de lo qu
 momento anterior a la decisión y nota el final de la frase. Con el micrófono ya cerrado, Small la transcribe aquí.
 """
 from dataclasses import dataclass, replace
+from threading import Lock
 from time import perf_counter
 
 import numpy as np
@@ -27,13 +28,16 @@ HITS, CLEANS = sum(s not in CONTROLS for s in MAIN), sum(s in CONTROLS for s in 
 
 HISTORY = .8  # Segundos anteriores a la decisión que se conservan.
 PAUSE = 1.  # Sin voz según Silero, la frase ha terminado. Solo con el nivel, un teclado la alargaría.
-AFTER = 6.  # Máximo desde la decisión.
+AFTER = 6.  # Máximo desde la decisión, por muestras en el detector y por reloj en quien cierra el micrófono.
+WAIT = 3.  # Segundos de reloj para que el detector acabe con el micrófono cerrado. Le queda un segundo de audio como mucho.
+STILL = .2  # Sin bloques durante este tiempo antes del plazo, el equipo había dejado de responder.
 GAP = .3  # Un silencio mayor separa dos voces. Solo para el diagnóstico del inicio.
 POST = .3  # Lo que se conserva tras la última voz, para no perder un final suave.
 
 PAUSED, LIMIT = "pausa", "límite de seis segundos"
 PARTIAL, DOUBTFUL, FAILED = "captura incompleta", "transcripción dudosa", "el reconocedor falló"
 GONE = "Serena ya había terminado"
+HUNG = "El detector no terminó su trabajo. La toma no cuenta."
 
 # Lo que valora la persona. La primera respuesta de cada pregunta es la buena.
 CUT, FIRST, SENSE, END, LEAK = "Corte", "Primera palabra", "Sentido", "Final", "Serena se coló"
@@ -52,6 +56,7 @@ class Phrase:
     ended: str | None = None
     refusal: str | None = None  # Por qué no hay texto.
     spent: float | None = None  # Segundos de reloj de la transcripción.
+    open: float | None = None  # Segundos de reloj desde pedir silencio hasta empezar a cerrar el micrófono.
 
 
 @dataclass(frozen=True)
@@ -154,16 +159,58 @@ class Listener(obs.Watched):
 
 
 class Cut(parada.Cut):
-    """Callar ya no cierra el flujo. Lo cierra el detector al acabar la frase, o el propio equipo si falla."""
+    """Callar ya no cierra el flujo. Se cierra cuando el detector da la frase por acabada o cuando vence el plazo.
+
+    El plazo corre por reloj desde la petición y nadie puede alargarlo, tampoco un detector que se atasque después.
+    """
     stays = AFTER + 2
+
+    def __init__(self):
+        super().__init__()
+        self.ended = self.closing = None
 
     def request(self):
         if self.asked is None and not self.over:
             self.asked = perf_counter()
 
+    def complete(self):
+        """El detector ya no necesita más audio."""
+        self.ended = perf_counter()
+        self.wake.set()
+
+    def left(self):
+        return float("inf") if self.asked is None else self.asked + AFTER - perf_counter()
+
+    def shuts(self):
+        return self.wake.is_set() or self.left() <= 0
+
+    @property
+    def expired(self):
+        """Si el detector no acabó a tiempo. Que termine después con lo que tenía pendiente no lo cambia."""
+        return self.asked is not None and (self.ended is None or self.ended - self.asked >= AFTER)
+
 
 class Follower(parada.Cutter):
-    """La ruta de la 18B.1, que tras pedir el corte sigue hasta el final de la frase."""
+    """La ruta de la 18B.1, que tras pedir el corte sigue hasta el final de la frase.
+
+    El audio lo borra quien acabe el último, su hilo o la toma. Así un detector atascado no se queda sin lo que usa.
+    """
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.lock, self.users = Lock(), 1
+
+    def start(self):
+        self.users = 2
+        self.thread.start()
+
+    def leave(self):
+        with self.lock:
+            self.users -= 1
+            if self.users:
+                return
+        self.detector.close()
+        self.line.blocks.fill(0)
+
     def sent(self, i, size):
         """Lo que se calló nunca sonó. Restarlo metería a Serena en negativo."""
         pos = self.cut.pos
@@ -174,9 +221,12 @@ class Follower(parada.Cutter):
         return self.cut.asked is None  # El flujo ya había terminado y no hay nada más que oír.
 
     def run(self):
-        super().run()
-        if self.cut.asked is not None:
-            self.cut.wake.set()
+        try:
+            super().run()
+            if self.cut.asked is not None:
+                self.cut.complete()
+        finally:
+            self.leave()
 
 
 # Una toma
@@ -208,13 +258,23 @@ def _talk(voice, step, chosen, prepared, marks, cancel, notify):
     detector = Listener(fitted.model, reference.rest, rate, inc.Silero(voice.vad), align=ALIGN, stop=stop)
     route = Follower(cut, DETECTOR, detector, line, played, cancel, notify)
     try:
-        route.thread.start()
-        closed = obs.play(sd, played, rate, channels, device, line, due, marks, cancel, notify, cut)
-        line.ended = True
-        route.thread.join()
+        route.start()
+        try:
+            closed = obs.play(sd, played, rate, channels, device, line, due, marks, cancel, notify, cut)
+        finally:  # El cierre ya se avisó. Un detector lento no lo retrasa.
+            line.ended = True
+            route.thread.join(WAIT)
+            hung = route.thread.is_alive()
+            if hung:
+                notify("hung")
+        if hung:
+            raise TrialError(HUNG)  # Sin leer nada de un detector que sigue trabajando.
         if cancel.is_set():
             raise InterruptedError
-        heard, done = route.result(None), cut.result(rate)
+        heard, done, expired = route.result(None), cut.result(rate), cut.expired
+        if expired and heard.problem == obs.STOPPED:  # El flujo lo cerró el plazo. Solo falló si ya no llegaba audio.
+            silent = cut.asked + AFTER - line.stamps[(line.count - 1) % len(line.stamps)] > STILL
+            heard = replace(heard, problem=obs.STUCK if silent else None)
         seen = {cue: frame / FPS for cue, frame in marks.seen.items()}
         reached = (done.given if done else len(played) / rate) - lab.LATE
         late = any(at / FPS < reached if cue not in seen else seen[cue] - at / FPS > lab.LATE for cue, at in due.items())
@@ -227,17 +287,14 @@ def _talk(voice, step, chosen, prepared, marks, cancel, notify):
         clip, said = np.zeros(0, dtype=np.float32), None
         if heard.at is not None:
             refusal = (obs.UNCLOSED if not closed else GONE if done is None else PARTIAL if heard.problem else
-                       LIMIT if detector.ended == LIMIT else None)
+                       LIMIT if expired or detector.ended == LIMIT else None)
             if refusal is None:
                 clip = detector.clip()
-            said = Phrase(len(clip) / RATE, detector.before, detector.margin, detector.ended, refusal)
+            said = Phrase(len(clip) / RATE, detector.before, detector.margin, LIMIT if expired else detector.ended, refusal,
+                          open=None if done is None else cut.closing - cut.asked)
         return Take(onset, last, seen, heard, done, level, fault, said), clip
     finally:
-        line.ended = True
-        if route.thread.ident is not None:
-            route.thread.join()
-        detector.close()
-        line.blocks.fill(0)
+        route.leave()
 
 
 def _read(small, take, clip, cancel, notify):
@@ -341,6 +398,11 @@ def _times(takes):
         if queue:
             lines.append(f"· Voz en cola que aún suena después, según el equipo: {obs._ms(queue)}")
         lines.append("  Nada de esto mide cuándo se callan las bocinas. Para eso está lo que oíste.")
+    held = [(t.phrase.open, t.stop.closed) for t in cuts if t.phrase and t.phrase.open is not None]
+    if held:
+        slow = [shut - start for start, shut in held if shut is not None]
+        lines.append(f"Micrófono tras pedir silencio: empezó a cerrarse a los {max(start for start, _ in held):.1f} s como máximo"
+                     + (f". El sistema tardó {1000 * max(slow):.0f} ms como máximo en confirmarlo" if slow else "") + ". Reloj")
     if phrases:
         margins = [p.margin for p in phrases if p.margin is not None]
         lines.append(f"Frases transcritas: {len(phrases)}. Audio anterior a la decisión: {min(p.before for p in phrases):.1f} s como "
@@ -360,7 +422,7 @@ def _verdict(takes, felt, done):
             + (f" Tomas con alguna duda: {doubts}." if doubts else ""))
 
 
-def summary(history, felt=None, discarded=None, failures=(), redone=(), unclosed=False, pending=False):
+def summary(history, felt=None, discarded=None, failures=(), redone=(), unclosed=False, pending=False, hung=False):
     """Sin audio, frases, nombres de equipos ni rutas. Con la serie o la última valoración a medias no hay resultados."""
     takes, felt, done = history[2:], felt or {}, len(history) == len(STEPS) and not pending
     lines = ["Alfred · Práctica 18B.2 · La frase completa tras interrumpir a Serena"]
@@ -398,6 +460,8 @@ def summary(history, felt=None, discarded=None, failures=(), redone=(), unclosed
     lines += [f"· Fallida la {i + 1}: {text}" for i, text in failures]
     if unclosed:
         lines.append("El sistema no confirmó el cierre del micrófono en la última toma iniciada. No se abrió otra después.")
+    if hung:
+        lines.append("El detector no terminó en la última toma iniciada. No se abrió otra después.")
     lines.append(_verdict(takes, felt, done))
     if done:
         lines.append("El tiempo desde HABLA incluye tu reacción. Si la valoración dice que falta algo, el margen antes de la voz "

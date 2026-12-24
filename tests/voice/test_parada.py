@@ -230,7 +230,7 @@ def test_una_voz_calla_a_serena_y_no_se_entrega_mas(voices, prepared, seen, rate
     assert given == round(take.heard.ready * 50) * d.size and take.heard.at < take.stop.given < take.last - 1
     assert 0 <= take.stop.attended <= take.stop.closed and take.stop.latency == pytest.approx(.08)
     assert d.sd.Stream.return_value.close.call_args_list == [call(ignore_errors=False)] and d.sd.Stream.call_count == 1
-    assert phases.count("analysis") == 1 and "unclosed" not in phases and seen.clean()
+    assert phases.count("analysis") == 1 and not {"unclosed", "closing"} & {p for p in phases if isinstance(p, str)} and seen.clean()
 
 
 @pytest.mark.parametrize("rate", RATES)
