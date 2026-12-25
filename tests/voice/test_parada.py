@@ -87,6 +87,8 @@ class Device:
     Como MME, al abortar desde la función de audio la cola sigue sonando hasta que alguien cierra. queue son los bloques
     entregados que aún no suenan. Con free no espera a que se pida el corte después de decidir.
     """
+    CALLS = 600
+
     def __init__(self, seen, rate, *, queue=4, delay=121, extra=None, gain=None, status=None, dies=None, stalls=False,
                  refuses=False, free=False):
         self.sd, _ = fake([], rate)
@@ -100,9 +102,9 @@ class Device:
     def work(self):
         options, size = self.sd.Stream.call_args.kwargs, self.size
         assert options["blocksize"] == size
-        out, rng = np.zeros((600 * size, 2), "float32"), np.random.default_rng(9)
+        out, rng = np.zeros((self.CALLS * size, 2), "float32"), np.random.default_rng(9)
         try:
-            for i in range(600):
+            for i in range(self.CALLS):
                 now = i - BACKGROUND + 1
                 self.follow(now)
                 if self.stop.is_set() or i == self.dies:
@@ -228,7 +230,7 @@ def test_una_voz_calla_a_serena_y_no_se_entrega_mas(voices, prepared, seen, rate
     assert given == round(take.heard.ready * 50) * d.size and take.heard.at < take.stop.given < take.last - 1
     assert 0 <= take.stop.attended <= take.stop.closed and take.stop.latency == pytest.approx(.08)
     assert d.sd.Stream.return_value.close.call_args_list == [call(ignore_errors=False)] and d.sd.Stream.call_count == 1
-    assert phases.count("analysis") == 1 and "unclosed" not in phases and seen.clean()
+    assert phases.count("analysis") == 1 and not {"unclosed", "closing"} & {p for p in phases if isinstance(p, str)} and seen.clean()
 
 
 @pytest.mark.parametrize("rate", RATES)

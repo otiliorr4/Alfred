@@ -209,7 +209,7 @@ class Route:
             if got is None:
                 return OVERFLOW
             self.queue = max(self.queue, line.count - i - 1)
-            found = detector.feed(got[0], self.played[i * size:(i + 1) * size])
+            found = detector.feed(got[0], self.sent(i, size))
             now = perf_counter()
             self.lags.append(now - got[1])
             i += 1
@@ -226,6 +226,10 @@ class Route:
             if state != before and detector.combined is None:
                 self.notify(("route", self.name, state))
         return None
+
+    def sent(self, i, size):
+        """Lo que se entregó a la salida en la misma llamada que captó el bloque i."""
+        return self.played[i * size:(i + 1) * size]
 
     def decided(self):
         """La primera detección. Aquí solo se avisa. Devuelve si la ruta termina con ella."""
@@ -247,14 +251,19 @@ class Route:
 def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, cut=None):
     """Reproduce la frase entera y anota en line lo que oye el micrófono. Al volver, el flujo está cerrado.
 
-    cut es la petición de callar de la 18B.1. Sin ella nada acorta la frase."""
+    cut es la petición de callar de la 18B.1. Sin ella nada acorta la frase. Con cut.stays, callar no cierra el micrófono:
+    se entrega silencio y se sigue captando hasta que alguien despierte a cut.wake o se agote cut.left. Ese plazo lo miran
+    este hilo y la función de audio, así que no depende de los detectores, de la ventana ni de que lleguen bloques."""
     size, done = rate // FPS, cut.wake if cut else Event()
     warm = pos = 0
 
     def audio(data, out, frames, timing, status):
         nonlocal warm, pos
         out.fill(0)
-        if cancel.is_set() or cut and cut.attend(pos):
+        if cancel.is_set():
+            raise sd.CallbackAbort
+        quiet = cut is not None and cut.attend(pos)
+        if quiet and cut.shuts():
             raise sd.CallbackAbort
         bad = bool(status) or frames != size
         if warm < BACKGROUND:  # Arranque en silencio, como en la 18A.3. No forma parte de la toma.
@@ -267,6 +276,8 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, c
             line.fault = GAP  # Falta un trozo. No se rellena y los detectores no reciben nada más.
         if line.fault is None:
             line.put(data[:, 0])
+        if quiet:
+            return
         count = min(frames, len(played) - pos)
         out[:count] = played[pos:pos + count, None]
         pos += count
@@ -282,10 +293,12 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, c
         if cancel.is_set():
             raise InterruptedError
         stream.start()
-        deadline, last = monotonic() + BACKGROUND / FPS + len(played) / rate + 3, None
-        while not done.wait(.02):
+        deadline, last = monotonic() + BACKGROUND / FPS + len(played) / rate + 3 + (cut.stays if cut else 0), None
+        while not done.wait(min(.02, cut.left()) if cut else .02):
             if cancel.is_set():
                 raise InterruptedError
+            if cut and cut.left() <= 0:
+                break
             if monotonic() >= deadline:
                 line.fault = line.fault or STUCK
                 break
@@ -295,6 +308,9 @@ def play(sd, played, rate, channels, device, line, due, marks, cancel, notify, c
                 notify(phase)
                 last = phase
     finally:
+        if cut and cut.stays:  # Empezar a cerrar no es haber cerrado. Lo segundo lo confirma el sistema.
+            cut.closing = perf_counter()
+            notify("closing")
         closed = live.closed(stream, notify)
         if cut:
             cut.shut(pos, stream, closed)
