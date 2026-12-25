@@ -79,11 +79,11 @@ El resumen separa cuatro pasos, y cada frase dice hasta cuál llegó:
 
 El resumen dice además dónde empezó el **último tramo que Silero marcó como voz** respecto al audio conservado. Silero nota actividad, pero no sabe de quién es. Un silencio de más de 0.3 s abre otro tramo, así que no siempre es tu primera palabra.
 
-- **Empezó dentro de lo conservado:** cuánto audio había antes. Si falta la primera palabra y sobraba medio segundo, es más probable que sea cosa de Small.
-- **Venía de antes:** cuánto antes. Se desconoce su origen: pudo ser Serena, un ruido u otra voz. No es tiempo de tu voz perdido.
+- **Empezó dentro de lo conservado:** cuánto audio había antes.
+- **Venía de antes:** cuánto antes. Se desconoce su origen: pudo ser Serena, un ruido u otra voz.
 - **Ya sonaba al empezar a escuchar:** no se sabe desde cuándo.
 
-Es un dato para orientarse. No cambia la puntuación. Si falta algo o no, lo dice tu valoración.
+**El margen por sí solo no permite determinar si faltaron palabras ni por qué.** No cambia la puntuación. Si falta algo o no, lo dice tu valoración.
 
 ## Audio y privacidad
 
@@ -145,4 +145,4 @@ Dos series con micrófono USB y bocinas, y el mismo programa.
 
 ## Estado
 
-Probada con dobles, en simulación y con micrófono y bocinas. La segunda serie física cumplió el objetivo exploratorio. El diagnóstico de los cortes de la primera queda en pausa. Sigue aislada de la conversación: qué hacer con lo entendido requiere otra decisión.
+Probada con dobles, en simulación y con micrófono y bocinas. La segunda serie física cumplió el objetivo exploratorio. El diagnóstico de los cortes de la primera queda en pausa. Se integró en la PR 22 y sigue aislada de la conversación. Qué hacer con lo entendido se prueba en la [18B.3](PRACTICA18B3.md).
