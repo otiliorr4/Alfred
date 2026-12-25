@@ -236,27 +236,36 @@ class Follower(parada.Cutter):
 
 def measure(voice, step, chosen, prepared, marks, cancel, notify):
     """Devuelve la toma y, aparte, el texto o None. Las dos preparaciones son las de la 18A.3."""
-    with obs.unswept():
-        if step < 2:
+    if step < 2:
+        with obs.unswept():
             return lab.measure(voice, step, chosen, prepared, marks, cancel, notify, confirm=True), None
-        take, clip = _talk(voice, step, chosen, prepared, marks, cancel, notify)
+    return listen(voice, voice.clips[phrase(step)], signals(STEPS[step]), chosen, prepared, marks, cancel, notify)
+
+
+def listen(voice, script, cues, chosen, prepared, marks, cancel, notify):
+    """Serena lee script, a la frecuencia voice.hz, y se calla si alguien habla. cues son las señales de pantalla.
+
+    Devuelve lo mismo que measure. Lo que diga el texto de script no llega al detector ni al reconocedor.
+    """
+    with obs.unswept():
+        take, clip = _talk(voice, script, cues, chosen, prepared, marks, cancel, notify)
     try:
         return _read(voice.small, take, clip, cancel, notify)
     finally:
         clip.fill(0)
 
 
-def _talk(voice, step, chosen, prepared, marks, cancel, notify):
+def _talk(voice, script, cues, chosen, prepared, marks, cancel, notify):
     if cancel.is_set():
         raise InterruptedError
     import sounddevice as sd
 
     fitted, reference = prepared
-    played, rate, channels, device = eco.located(sd, voice.clips[phrase(step)], voice.hz, chosen)
+    played, rate, channels, device = eco.located(sd, script, voice.hz, chosen)
     if rate != fitted.rate:
         raise TrialError("Cambió la configuración de audio desde la calibración. Reinicia la serie.")
     onset, last, stop = obs.timeline(played, rate, fitted.model)
-    due = {cue: round((onset + at) * FPS) for cue, at in signals(STEPS[step]).items()}
+    due = {cue: round((onset + at) * FPS) for cue, at in cues.items()}
     cut, line = Cut(), obs.Line(rate // FPS)
     detector = Listener(fitted.model, reference.rest, rate, inc.Silero(voice.vad), align=ALIGN, stop=stop)
     route = Follower(cut, DETECTOR, detector, line, played, cancel, notify)

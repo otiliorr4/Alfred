@@ -50,14 +50,15 @@ def convertir(samples, original, destino):
     return np.clip(np.concatenate([f.to_ndarray()[0] for f in frames]), -.95, .95)
 
 
-def reproducir(samples, rate, cancel, listo):
+def reproducir(samples, rate, cancel, listo, device=None):
+    """device es el número actual de la salida elegida. Sin él, la predeterminada de Windows."""
     if cancel.is_set():
         return
     import sounddevice as sd
 
-    device = sd.query_devices(kind="output")
-    hz = round(device["default_samplerate"])
-    channels = min(2, device["max_output_channels"])
+    info = sd.query_devices(kind="output") if device is None else sd.query_devices(device)
+    hz = round(info["default_samplerate"])
+    channels = min(2, info["max_output_channels"])
     if channels < 1 or not 8000 <= hz <= 192000:
         raise ValueError("Salida incompatible.")
     samples = convertir(samples, rate, hz)
@@ -78,7 +79,8 @@ def reproducir(samples, rate, cancel, listo):
     if cancel.is_set():
         return
     stream = sd.OutputStream(samplerate=hz, channels=channels, dtype="float32",
-                             callback=escribir, finished_callback=finished.set, latency="low")
+                             callback=escribir, finished_callback=finished.set, latency="low",
+                             **({} if device is None else {"device": device}))
     try:
         if cancel.is_set():
             return
