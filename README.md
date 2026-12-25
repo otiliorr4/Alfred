@@ -61,6 +61,8 @@ En la [práctica 18B.1](docs/PRACTICA18B1.md) Serena se calla de verdad cuando d
 
 En la [práctica 18B.2](docs/PRACTICA18B2.md) el micrófono sigue abierto tras el corte hasta que terminas la frase, y Small la transcribe en el equipo. Ejecuta `python src/practica18b2.py`. Son diez tomas locales iniciadas con F8. El texto solo se muestra para que lo valores. No ejecuta nada. En una serie física en un ambiente controlado cumplió el objetivo: 4/4 frases completas y 0/2 falsos cortes. En otra anterior hubo cortes sin explicar.
 
+En la [práctica 18B.3](docs/PRACTICA18B3.md) interrumpes a Serena con otra pregunta, revisas lo que se entendió y, solo si lo confirmas, Alfred responde a lo nuevo con el contexto de lo anterior. Ejecuta `python src/practica18b3.py`. Empieza en simulación, sin red ni costes. El modo real se elige aparte con `--real` y confirma cada consulta. Falta la prueba con micrófono y bocinas.
+
 En la 16A, F8 repite el paso que falló. Si quieres investigar «otro texto», marca **Mostrar lo que oyó Small si falla** antes de iniciar. El fragmento se muestra solo en la ventana durante 15 segundos y no se copia al resumen. El resumen mide cuándo empezó y cuánto duró la actividad rechazada. Para pedir la fecha se admiten «La fecha» y «¿Qué día era hoy?». Si aparece «sin actividad», prueba **Voz suave** antes de F8. El resumen indica qué criterio detectó sonido en cada toma.
 
 ## Inicio de la consola en Windows

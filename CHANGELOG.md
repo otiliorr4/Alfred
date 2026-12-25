@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## Práctica 18B.3 · Cambiar de rumbo mientras Serena habla
+
+- Nueva ventana. Se interrumpe a Serena con otra pregunta, se revisa el texto y, solo al confirmarlo, Alfred responde a lo nuevo con el contexto del ensayo. Una pregunta y una redirección por ensayo. La explicación anterior no vuelve a sonar.
+- Arranca en simulación, con un proveedor de prueba que cuenta qué mensajes recibió. El modo real se elige con `--real`, confirma cada consulta y admite dos por ventana.
+- Una compuerta entre el núcleo y el proveedor deja pasar el texto aprobado una sola vez, sin herramientas ni reintentos.
+- El contexto distingue lo que se entregó a las bocinas de lo que se oyó, que no consta. Un borrador descartado no entra en él.
+- El micrófono se abre solo durante la primera lectura. La captura es la de la 18B.2, que ahora admite cualquier audio de Serena y se comporta igual. La reproducción de Serena admite una salida elegida. Sin ella usa la predeterminada, como antes.
+- «Yo no hablé» anota un corte espontáneo sin guardar lo que se transcribió.
+- Probada con dobles y en simulación. Falta la prueba con micrófono y bocinas.
+- La guía de la 18B.2 ya no saca conclusiones del margen de Silero: por sí solo no permite determinar si faltaron palabras ni por qué. La 18B.2 se integró en la PR 22.
+
 ## Práctica 18B.2 · Escuchar la interrupción completa
 
 - Nueva ventana con diez tomas: dos de preparación, dos controles, cuatro frases, una de ellas con negación, y dos exploratorias. Al detectar una voz Serena se calla y el micrófono sigue abierto hasta que la persona termina. Aislada de la conversación.
