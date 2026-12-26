@@ -194,6 +194,19 @@ def test_silero_confirma_desde_un_medio_y_los_extremos_son_validos(ready, value)
     assert d.status == inc.LISTENING and (d.combined is not None) == (value >= .5)
 
 
+@pytest.mark.parametrize("struck, active, decides", [(True, 3., True), (True, None, False), (True, 4., False), (False, 3., False)])
+def test_un_impulso_breve_solo_decide_si_coincide_con_silero(ready, struck, active, decides):
+    """Un golpe con la resonancia de una sala basta para el nivel, no para Silero. Si este ya reacciona al resto del eco, sí."""
+    mic, at = scene(ALONE), 3 * RATE
+    if struck:
+        t = np.arange(RATE // 2) / RATE
+        mic[at:at + len(t)] += .3 * np.random.default_rng(4).normal(size=len(t)) * np.exp(-t / .04) * np.where(t < .003, 1, .3)
+    d = detector(ready, score=lambda n: .9 if active and abs((d.begin + d.wait) / RATE + n * .032 - active) < .3 else .1)
+    play(d, np.clip(mic, -.98, .98))
+    assert not d.failed and (d.level is not None) == struck and (d.combined is not None) == decides
+    assert not decides or 3. < d.combined.at < 3.3
+
+
 def test_la_saturacion_detiene_la_deteccion(ready):
     mic = scene(VOICE)
     mic[3 * RATE:3 * RATE + 3] = 1.
