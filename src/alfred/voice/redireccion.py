@@ -39,7 +39,8 @@ SENDS = 2  # Consultas de un ensayo: la pregunta y la redirección. En modo real
 ANSWERED, DISCARDED, EXPIRED = "confirmada y respondida", "descartada sin enviar", "caducó sin decidir y no se envió"
 REFUSED, SILENT = "sin texto que confirmar", "nadie interrumpió y Serena terminó"
 DEAF, UNSPOKEN = "Serena terminó, pero no se pudo escuchar", "la respuesta inicial no se leyó y el micrófono no se abrió"
-CUTS, HEARD, SENT, DROPPED, LATE, ALONE = "cortes", "textos", "confirmaciones", "descartes", "caducadas", "sin hablar"
+CUTS, UNCUT, HEARD, SENT = "cortes", "sin corte", "textos", "confirmaciones"
+DROPPED, LATE, ALONE = "descartes", "caducadas", "sin hablar"
 
 NO_MEMORY = "En esta práctica no guardo recuerdos. Cambia la frase o descártala."
 SPENT = "No quedan consultas para otro ensayo en esta ventana. Copia el resumen y, para otra prueba, vuelve a abrir la práctica."
@@ -58,8 +59,9 @@ def checked(text):
 
 class Review:
     """Un texto a la espera de una decisión. Vale una vez. Callar, tardar o cancelar es no enviar."""
-    def __init__(self, text, question=False):
+    def __init__(self, text, question=False, cut=True):
         self.text, self.question = text, question  # question distingue la pregunta inicial de una interrupción.
+        self.cut = cut  # Si la voz dejó algo de la lectura sin entregar.
         self.end = monotonic() + DECIDE
         self.lock, self.done = Lock(), Event()
         self.approved = self.why = None
@@ -205,14 +207,19 @@ class SesionDirigida(Sesion):
 
 
 INTERRUPTED = "La persona interrumpió la lectura en voz alta de la respuesta siguiente"
+WHOLE = "La lectura en voz alta de la respuesta siguiente ya se había entregado entera a las bocinas"
 
 
 def interrupted(turn, take):
     """El turno, con lo que consta de su lectura. Lo entregado a la salida no dice qué oyó la persona."""
-    total = take.last - take.onset
-    tenths = round(10 * min(max(take.stop.given - take.onset, 0.), total) / total)
-    note = (f"{INTERRUPTED}. A las bocinas llegó {f'más o menos el {10 * tenths}' if tenths else 'menos del 10'} por ciento del "
-            "audio. No consta hasta dónde la oyó ni si leyó el texto, que estaba en pantalla. No des por sabido el resto.")
+    if take.cut:
+        total = take.last - take.onset
+        tenths = round(10 * max(take.stop.given - take.onset, 0.) / total)
+        note = (f"{INTERRUPTED}. A las bocinas llegó {f'más o menos el {10 * tenths}' if tenths else 'menos del 10'} por ciento "
+                "del audio. No consta hasta dónde la oyó ni si leyó el texto, que estaba en pantalla. No des por sabido el resto.")
+    else:
+        note = (f"{WHOLE} cuando se detectó la última petición. No consta que se acortara, hasta dónde la oyó la persona ni si "
+                "leyó el texto, que estaba en pantalla. No des por sabido que la conozca.")
     return replace(turn, record=f"{turn.record} {note}".strip())
 
 
@@ -313,13 +320,13 @@ class Engine:
         self.reading = len(script) / self.voice.hz
         notify("opening")
         take, text = frase.listen(self.voice, script, {}, chosen, prepared, marks, cancel, notify)
-        self.tally[CUTS] += take.cut
         if take.phrase is None:
             return Trial(DEAF if take.heard.problem else SILENT, take)
+        self.tally[CUTS if take.cut else UNCUT] += 1
         if text is None or not frase.valid(take):
             return Trial(REFUSED, take)
         self.tally[HEARD] += 1
-        review, shown = Review(text), perf_counter()
+        review, shown = Review(text, cut=take.cut), perf_counter()
         notify(review)
         approved = review.wait(cancel)
         decided = perf_counter() - shown
@@ -434,21 +441,43 @@ def load(cancel, *, simulated=True):
 
 # Resumen
 
+WANTED = {CONFIRM: ANSWERED, REAL: ANSWERED, DISCARD: DISCARDED, CONTROL: SILENT}
+
+
+def settled(name, trial):
+    """Si acabó como pedía la consigna, sin mirar si hubo corte. La consigna solo se usa en este apartado."""
+    return trial.end == WANTED[name] and not trial.alone
+
+
+def cut(name, trial):
+    """Si la persona acortó la lectura. Uno que ella no provocó no es un acierto, aunque el texto acabara bien."""
+    return trial.take is not None and trial.take.cut and not false(name, trial)
+
+
+def false(name, trial):
+    """Si la detección no era de la persona. En el control no debía haber ninguna."""
+    return trial.alone or name == CONTROL and trial.take is not None and trial.take.phrase is not None
+
+
 def met(name, trial):
-    """Si el ensayo salió como pedía su consigna. La consigna solo se usa aquí."""
-    return {CONFIRM: trial.end == ANSWERED, REAL: trial.end == ANSWERED, CONTROL: trial.end == SILENT,
-            DISCARD: trial.end == DISCARDED and not trial.alone}[name]
+    """Una interrupción necesita las dos cosas: cortar a Serena y acabar como se pidió."""
+    return settled(name, trial) and (name == CONTROL or cut(name, trial))
 
 
-def told(trial):
-    """Un ensayo en una línea."""
+def told(name, trial):
+    """Un ensayo en una línea. Lo que pasó con la lectura va antes que lo que pasó con el texto."""
     take, text = trial.take, trial.end
-    if trial.alone:
-        text += ", y dijiste que no habías hablado"
+    if take is not None and take.phrase is not None:
+        wrong = false(name, trial)
+        where = "sin corte" if take.stop is None and take.fault else "al final"  # El equipo también pudo fallar antes.
+        text = (("falso corte" if wrong else "corte") if take.cut else
+                f"{'falsa ' if wrong else ''}detección {where}, no consta que se acortara la lectura") + f" · {text}"
     if take is not None and take.phrase is None and take.heard.problem:
         text += f" ({take.heard.problem})"
     if trial.end == REFUSED:
         text += f" ({take.phrase.refusal or take.fault or take.heard.problem})"
+    if trial.alone:
+        text += ", y dijiste que no habías hablado"
     return text + (f", solo en pantalla por {trial.screen}" if trial.screen else "")
 
 
@@ -458,7 +487,6 @@ def _detail(trial):
         return lines
     phrase = take.phrase
     lines.append(f"   Detección a {take.heard.at - take.onset:.1f} s de una lectura de {take.last - take.onset:.1f}"
-                 + ("" if take.cut else ", sin voz pendiente que cortar")
                  + (f" · captura de {phrase.seconds:.1f} s" if phrase.seconds else ""))
     times = [("Small", phrase.spent), ("tu decisión", trial.decided), ("IA", trial.thought),
              ("de confirmar a la voz de Serena", trial.voiced)]
@@ -469,15 +497,15 @@ def _detail(trial):
 
 
 def _odd(found):
-    """Lo que consta de los cortes que la persona no provocó."""
+    """Lo que consta de las detecciones que la persona no provocó."""
     lines = []
     for step, take in found:
-        text = f"· En el {step + 1}, a {take.heard.at - take.onset:.2f} s de la voz de Serena"
+        text = f"· En el {step + 1}, a {take.heard.at - take.onset:.2f} s de la voz de Serena{'' if take.cut else ', sin corte'}"
         if take.level:
             text += (f". Nivel del eco {obs._signed(take.level.db)} dB frente a la calibración (±{obs._up(take.level.error)}). El "
                      f"segundo más distinto se aparta {obs._signed(take.level.change)} (±{obs._up(take.level.change_error)})")
         lines.append(text)
-    return ["Cortes sin que hablaras. Los datos orientan, no explican la causa:", *lines] if lines else []
+    return ["Detecciones sin que hablaras. Los datos orientan, no explican la causa:", *lines] if lines else []
 
 
 def summary(history, engine, steps, discarded=None, failures=(), redone=(), unclosed=False, hung=False):
@@ -491,10 +519,11 @@ def summary(history, engine, steps, discarded=None, failures=(), redone=(), uncl
         lines.append(text + (f", la resta quita {history[1].drop:.1f} dB" if len(history) > 1 else ""))
     trials = list(enumerate(history[2:], 2))
     for i, trial in trials:
-        lines += [f"{i + 1} · {steps[i]} · {told(trial)}", *_detail(trial)]
+        lines += [f"{i + 1} · {steps[i]} · {told(steps[i], trial)}", *_detail(trial)]
     lines += ["En toda la ventana, también en ensayos repetidos, cancelados o fallidos:",
-              f"· Cortes con la captura terminada {count[CUTS]} · textos mostrados {count[HEARD]} · interrupciones confirmadas {count[SENT]} · descartadas "
-              f"{count[DROPPED]} · caducadas {count[LATE]} · sin que hablaras {count[ALONE]}",
+              f"· Con la captura terminada: cortes {count[CUTS]} · detecciones sin corte {count[UNCUT]} · sin que hablaras "
+              f"{count[ALONE]}",
+              f"· Textos mostrados {count[HEARD]} · confirmados {count[SENT]} · descartados {count[DROPPED]} · caducados {count[LATE]}",
               f"· Peticiones {'al proveedor simulado' if simulated else 'a OpenAI'} {gate.sent}, respondidas {gate.answered}. "
               "Herramientas disponibles 0", *_odd(engine.odd)]
     lines += parada._pace([t.take for _, t in trials if t.take is not None])
@@ -509,6 +538,10 @@ def summary(history, engine, steps, discarded=None, failures=(), redone=(), uncl
         lines.append("El detector no terminó en el último ensayo. No se abrió otra vez el micrófono.")
     if len(history) == len(steps):
         good = sum(met(steps[i], trial) for i, trial in trials)
+        asks = [(steps[i], trial) for i, trial in trials if steps[i] != CONTROL]
+        lines.append(f"Interrupciones pedidas {len(asks)}: cortaron la lectura {sum(cut(*x) for x in asks)}, el texto acabó como se "
+                     f"pidió en {sum(settled(*x) for x in asks)}. Falsos cortes "
+                     f"{sum(false(steps[i], t) and t.take.cut for i, t in trials)}")
         lines.append(f"{good} de {len(trials)} {'ensayo salió' if len(trials) == 1 else 'ensayos salieron'} como pedía la consigna.")
     else:
         lines.append(f"Prueba incompleta, {len(history)} de {len(steps)} pasos.")

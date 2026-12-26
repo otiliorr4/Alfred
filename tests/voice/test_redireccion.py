@@ -186,14 +186,92 @@ def test_la_explicacion_anterior_no_vuelve_a_sonar(bench):
     assert bench.seen.clean() and not bench.small.audio.any() and engine.gate.sent == 2
 
 
-def test_el_registro_no_inventa_lo_que_se_oyo(bench):
-    take = SimpleNamespace(onset=1., last=11., stop=SimpleNamespace(given=4.1))
-    turn = lab.interrupted(Turn(QUESTION, FIRST, "Nota previa."), take)
-    assert (turn.message, turn.answer) == (QUESTION, FIRST) and turn.record.startswith("Nota previa. " + lab.INTERRUPTED)
-    assert "más o menos el 30 por ciento" in turn.record and "No consta hasta dónde la oyó" in turn.record
-    for given, text in ((1.1, "menos del 10 por ciento"), (0., "menos del 10 por ciento"), (40., "el 100 por ciento")):
-        take.stop.given = given
-        assert text in lab.interrupted(turn, take).record
+def test_el_registro_no_inventa_lo_que_se_oyo():
+    def record(given, note=""):
+        take = trial(lab.ANSWERED).take
+        turn = lab.interrupted(Turn(QUESTION, FIRST, note), replace(take, stop=given and replace(take.stop, given=given)))
+        assert (turn.message, turn.answer) == (QUESTION, FIRST)
+        return turn.record
+
+    text = record(4.1, "Nota previa.")
+    assert text.startswith("Nota previa. " + lab.INTERRUPTED) and "más o menos el 30 por ciento" in text
+    for given, part in ((1.1, "menos del 10 por ciento"), (.5, "menos del 10 por ciento"), (10.98, "el 100 por ciento")):
+        assert part in record(given) and lab.WHOLE not in record(given)
+    for given in (11., 11.02, 40., None):  # Ya no quedaba nada que cortar, tampoco en el límite.
+        text = record(given)
+        assert text.startswith(lab.WHOLE) and "No consta que se acortara" in text and "por ciento" not in text
+        assert "interrump" not in text.lower() and "cort" not in text.replace("acortara", "")
+    assert all("No consta" in record(g) and "hasta dónde la oyó" in record(g) for g in (4.1, 11.))
+
+
+# Una voz que se detecta cuando ya no queda lectura
+
+@pytest.mark.parametrize("left, cut", [(.02, True), (0., False), (-.06, False)])
+def test_sin_voz_pendiente_no_hay_interrupcion_que_contar(bench, monkeypatch, left, cut):
+    """left es lo que quedaba por entregar. Se puede confirmar o descartar igual, con sus mismos permisos."""
+    engine, listen = bench.engine(FIRST, SECOND, FIRST), frase.listen
+
+    def ending(*args):
+        take, text = listen(*args)
+        return replace(take, last=take.stop.given + left), text
+    monkeypatch.setattr(lab.frase, "listen", ending)
+    sent = bench.run(yes)
+    asked = next(n for n in bench.notes if isinstance(n, Review))
+    note = bench.provider.requests[1].items[1].text
+    assert sent.end == lab.ANSWERED and sent.take.cut == asked.cut == lab.met(CONFIRM, sent) == lab.met(lab.REAL, sent) == cut
+    assert (lab.INTERRUPTED in note, lab.WHOLE in note) == (cut, not cut) and lab.settled(CONFIRM, sent)
+    assert roles(bench.provider.requests[1]) == ["user", "app", "assistant", "app", "user"] and engine.gate.sent == 2
+    dropped = bench.run(no, step=STEP[DISCARD])
+    assert dropped.end == lab.DISCARDED and lab.met(DISCARD, dropped) == cut and lab.settled(DISCARD, dropped)
+    assert engine.gate.sent == engine.gate.answered == 3 and not bench.allowed and engine.gate.approved is None
+    kind = lab.CUTS if cut else lab.UNCUT
+    assert engine.tally == {kind: 2, lab.HEARD: 2, lab.SENT: 1, lab.DROPPED: 1}
+    text = lab.summary([*READY, sent, dropped, trial(lab.SILENT)], engine, lab.STEPS)
+    assert f"cortaron la lectura {2 * cut}, el texto acabó como se pidió en 2. Falsos cortes 0" in text
+    assert f"{3 if cut else 1} de 3 ensayos salieron" in text and ("no consta que se acortara" in text) == (not cut)
+
+
+def test_hablar_en_el_ultimo_instante_se_revisa_sin_fingir_un_corte(bench):
+    engine = bench.engine()
+    trial = bench.run(yes, at=9. - eco.PRE - .04)
+    assert trial.take.stop.given >= trial.take.last and not trial.take.cut and trial.end == lab.ANSWERED
+    assert bench.provider.requests[1].items[-1].text == HEARD and engine.gate.sent == 2 and engine.tally[lab.UNCUT] == 1
+    assert lab.WHOLE in bench.provider.requests[1].items[1].text and not lab.met(CONFIRM, trial)
+
+
+# Un corte que la persona no provocó
+
+def test_un_falso_corte_rechazado_sigue_siendo_un_falso_corte(bench):
+    """Como en la serie física: a mitad de la lectura del control, Small duda y la persona dice que no habló."""
+    engine = bench.engine(FIRST, FIRST, SECOND, small=Small("Adiós, noria", sure=False))
+    result = bench.run(yes, step=STEP[CONTROL])
+    history, (first,) = engine.session.assistant.agent.turns, bench.provider.requests
+    assert result.end == lab.REFUSED and result.take.cut and [(t.message, t.answer) for t in history] == [(QUESTION, FIRST)]
+    for case in (result, engine.mark(STEP[CONTROL], result)):  # También antes de que lo diga.
+        assert lab.told(CONTROL, case).startswith("falso corte · sin texto que confirmar") and not lab.met(CONTROL, case)
+    text = lab.summary([*READY, trial(lab.ANSWERED), trial(lab.DISCARDED), case], engine, lab.STEPS)
+    assert "5 · Sin hablar · falso corte · " in text and "Falsos cortes 1" in text and "2 de 3 ensayos" in text
+    assert "(transcripción dudosa), y dijiste que no habías hablado" in text and "· En el 5, a " in text and "noria" not in text
+    # Ni otra consulta, ni permiso, ni rastro de lo rechazado, tampoco en el ensayo siguiente.
+    assert not any(isinstance(n, Review) for n in bench.notes) and len(bench.provider.requests) == engine.gate.sent == 1
+    assert engine.session.assistant.agent.turns == history and not history[0].record and not bench.allowed and not bench.played
+    bench.small.text, bench.small.sure = HEARD, True
+    assert bench.run(yes).end == lab.ANSWERED and engine.gate.sent == 3
+    assert roles(bench.provider.requests[1]) == roles(first) and "Adiós" not in repr(bench.provider.requests)
+
+
+@pytest.mark.parametrize("name", [CONFIRM, DISCARD])
+def test_un_corte_ajeno_nunca_es_un_acierto(name):
+    marked = trial(lab.WANTED[name], alone=True)
+    assert lab.told(name, marked).startswith("falso corte") and not (lab.met(name, marked) or lab.cut(name, marked))
+    assert not lab.settled(name, marked)
+
+
+def test_un_equipo_que_falla_no_se_cuenta_como_final():
+    take = replace(trial(lab.REFUSED).take, stop=None)
+    assert "detección al final, no consta" in lab.told(CONFIRM, lab.Trial(lab.REFUSED, take))
+    text = lab.told(CONTROL, lab.Trial(lab.REFUSED, replace(take, fault=obs.STUCK)))
+    assert text.startswith("falsa detección sin corte, no consta") and "al final" not in text
 
 
 def test_descartar_no_envia_ni_queda_en_el_contexto(bench):
@@ -253,14 +331,14 @@ def test_un_texto_dudoso_vacio_o_fallido_no_llega_a_revisarse(bench, small, refu
     trial = bench.run(yes)
     assert trial.end == lab.REFUSED and trial.take.phrase.refusal == refusal and trial.take.cut
     assert not any(isinstance(n, Review) for n in bench.notes) and engine.gate.sent == 1 and not bench.played
-    assert refusal in lab.told(trial) and HEARD not in repr(trial)
+    assert refusal in lab.told(CONFIRM, trial) and HEARD not in repr(trial)
 
 
 def test_una_frase_que_no_termina_no_se_envia(bench):
     engine = bench.engine()
     trial = bench.run(yes, seconds=9)
     assert trial.take.phrase.refusal == frase.LIMIT and trial.end == lab.REFUSED and not bench.small.heard
-    assert engine.gate.sent == 1 and frase.LIMIT in lab.told(trial)
+    assert engine.gate.sent == 1 and frase.LIMIT in lab.told(CONFIRM, trial)
 
 
 def test_un_cierre_sin_confirmar_no_transcribe_ni_envia(bench):
@@ -305,7 +383,7 @@ def test_una_respuesta_que_no_se_puede_leer_deja_el_micrófono_cerrado(bench, an
     trial = bench.run(yes)
     assert trial.end == lab.UNSPOKEN and trial.screen and (reason is None or trial.screen == reason)
     assert not bench.opened and "opening" not in bench.phases and engine.gate.sent == 1 and trial.take is None
-    assert ("Alfred", answer) in bench.said and trial.screen in lab.told(trial)
+    assert ("Alfred", answer) in bench.said and trial.screen in lab.told(CONFIRM, trial)
 
 
 def test_una_lectura_demasiado_larga_no_abre_el_microfono(bench, monkeypatch):
@@ -656,20 +734,24 @@ def trial(end, **more):
 
 
 def test_el_resumen_distingue_modo_cortes_decisiones_y_tiempos():
-    engine = SimpleNamespace(tally={lab.CUTS: 2, lab.HEARD: 2, lab.SENT: 1, lab.DROPPED: 1, lab.LATE: 0, lab.ALONE: 0}, odd=[],
+    engine = SimpleNamespace(tally=lab.Counter({lab.CUTS: 2, lab.HEARD: 2, lab.SENT: 1, lab.DROPPED: 1}), odd=[],
                              gate=SimpleNamespace(sent=4, answered=4))
     done = [trial(lab.ANSWERED, edited=True, decided=4.2, thought=1.1, voiced=2.3), trial(lab.DISCARDED, decided=3.), trial(lab.SILENT)]
     text = lab.summary([*READY, *done], engine, lab.STEPS)
-    for part in ("Modo: SIMULACIÓN", "3 · Interrumpir y confirmar · confirmada y respondida", "corregiste el texto", "tu decisión 4.2",
-                 "IA 1.1", "de confirmar a la voz de Serena 2.3", "Cortes con la captura terminada 2 · textos mostrados 2 · interrupciones confirmadas 1",
+    for part in ("Modo: SIMULACIÓN", "3 · Interrumpir y confirmar · corte · confirmada y respondida", "corregiste el texto", "tu decisión 4.2",
+                 "IA 1.1", "de confirmar a la voz de Serena 2.3", "cortes 2 · detecciones sin corte 0 · sin que hablaras 0",
+                 "Textos mostrados 2 · confirmados 1 · descartados 1 · caducados 0", "5 · Sin hablar · nadie interrumpió",
+                 "Interrupciones pedidas 2: cortaron la lectura 2, el texto acabó como se pidió en 2. Falsos cortes 0",
                  "Peticiones al proveedor simulado 4, respondidas 4. Herramientas disponibles 0", "3 de 3 ensayos salieron",
                  "no latencia"):
         assert part in text, part
-    assert "Cortes sin que hablaras" not in text and "OpenAI" not in text
-    engine.odd = [(4, replace(done[1].take, level=obs.Level(-6., .2, 3., -5.5, .3)))]
+    assert "Detecciones sin que hablaras" not in text and "OpenAI" not in text
+    late = replace(done[1].take, stop=replace(done[1].take.stop, given=11.))
+    engine.odd = [(4, replace(done[1].take, level=obs.Level(-6., .2, 3., -5.5, .3))), (4, late)]
     done[2] = trial(lab.DISCARDED, alone=True)
     text = lab.summary([*READY, *done], engine, lab.STEPS, None, [(3, "Sin saldo.")], [(2, "x")], unclosed=True, hung=True)
-    assert "2 de 3 ensayos" in text and "En el 5, a 4.00 s de la voz de Serena" in text and "no explican la causa" in text
+    assert "2 de 3 ensayos" in text and "En el 5, a 4.00 s de la voz de Serena. Nivel" in text and "no explican la causa" in text
+    assert "de Serena, sin corte" in text
     assert "dijiste que no habías hablado" in text and "Falló el 4: Sin saldo." in text and "no confirmó el cierre" in text
     real = lab.summary([*READY, trial(lab.ANSWERED)], engine, lab.REAL_STEPS)
     assert "Modo: REAL" in real and "Peticiones a OpenAI 4" in real and "1 de 1 ensayo salió" in real
@@ -678,5 +760,5 @@ def test_el_resumen_distingue_modo_cortes_decisiones_y_tiempos():
 
 def test_cada_consigna_se_cumple_solo_con_su_final():
     ends = {name: {e for e in (lab.ANSWERED, lab.DISCARDED, lab.EXPIRED, lab.REFUSED, lab.SILENT, lab.DEAF, lab.UNSPOKEN)
-                   if lab.met(name, lab.Trial(e))} for name in (CONFIRM, DISCARD, CONTROL, lab.REAL)}
+                   if lab.met(name, trial(e))} for name in (CONFIRM, DISCARD, CONTROL, lab.REAL)}
     assert ends == {CONFIRM: {lab.ANSWERED}, DISCARD: {lab.DISCARDED}, CONTROL: {lab.SILENT}, lab.REAL: {lab.ANSWERED}}

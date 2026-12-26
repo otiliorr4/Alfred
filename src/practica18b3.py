@@ -114,9 +114,10 @@ class Practica18B3(Practica18B2):
         self.drop["state"] = self.send["state"] = "normal" if review else "disabled"
         self.alone["state"] = "normal" if review and not review.question or self.excusable else "disabled"
         self.send.configure(bg=GREEN if review else "white", fg="white" if review else GREEN)
+        note = "que la cortaste" if review and review.cut else "que hablaste al final"
         what = ("Se envía tu pregunta, con la fecha y la hora." if review and review.question else
-                "Se envía este texto con tu pregunta inicial, la respuesta interrumpida, el aviso de que la cortaste y la fecha y "
-                "hora.") if self.real else "El texto pasa al proveedor de prueba, dentro de este equipo."
+                f"Se envía este texto con tu pregunta inicial, la respuesta anterior, el aviso de {note} y la fecha y hora."
+                ) if self.real else "El texto pasa al proveedor de prueba, dentro de este equipo."
         self.hint["text"] = error or (what + (" Puede generar costes. No se envía audio." if self.real else "") if review else
                                       self.sorry if self.excusable else "Aquí aparecerá el texto. Sin tu clic no se envía nada.")
         self.hint["fg"] = RED if error else NAVY
@@ -130,9 +131,9 @@ class Practica18B3(Practica18B2):
 
     @property
     def excusable(self):
-        """Un corte del que no salió texto también pudo ser espontáneo."""
+        """Una detección de la que no salió texto también pudo ser espontánea."""
         last = self.history[-1] if self.history and not self.job else None
-        return isinstance(last, Trial) and last.end == lab.REFUSED and last.take.cut and not last.alone
+        return isinstance(last, Trial) and last.end == lab.REFUSED and not last.alone
 
     def fill(self, text):
         self.edit.configure(state="normal")
@@ -145,8 +146,10 @@ class Practica18B3(Practica18B2):
         self.review = review
         self.fill(visible(review.text or ""))
         self.state["text"] = "¿Envío tu pregunta?" if review.question else "¿Esto querías decir?"
-        self.guide["text"] = ("El micrófono está cerrado. Decide abajo si la pregunta sale hacia OpenAI." if review.question else
-                              "El micrófono está cerrado. Corrige el texto si hace falta y elige: confirmar o descartar.")
+        self.guide["text"] = (
+            "El micrófono está cerrado. Decide abajo si la pregunta sale hacia OpenAI." if review.question else
+            "El micrófono está cerrado. Corrige el texto si hace falta y elige: confirmar o descartar." if review.cut else
+            "Te detecté al final: no consta que la lectura se acortara. Corrige si hace falta y elige.")
         self.show()
 
     def settled(self):
@@ -200,7 +203,7 @@ class Practica18B3(Practica18B2):
         """La conversación de este ensayo. El resumen, que es lo único que se copia, va detrás al terminar."""
         parts = [f"{who}: {visible(text)}" for who, text in self.talk]
         if self.history and isinstance(self.history[-1], Trial) and not self.job:
-            parts.append(f"Resultado: {lab.told(self.history[-1])}.")
+            parts.append(f"Resultado: {lab.told(self.STEPS[len(self.history) - 1], self.history[-1])}.")
         if self.reportable and (len(self.history) == len(self.STEPS) or self.unclosed or self.hung):
             parts.append(self.summary())
         if not parts and len(self.history) >= 2:
@@ -223,7 +226,7 @@ class Practica18B3(Practica18B2):
 
     def result(self, step):
         last = self.history[-1]
-        return lab.told(last) if isinstance(last, Trial) else "preparación"
+        return lab.told(self.STEPS[step], last) if isinstance(last, Trial) else "preparación"
 
     # Trabajo
 

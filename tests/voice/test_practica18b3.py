@@ -201,7 +201,7 @@ def test_la_serie_corta_completa(make):
     app.start(), bench.wait()
     text = copied(bench)
     assert app.state["text"] == "Resumen copiado" and "3 de 3 ensayos salieron como pedía la consigna" in text
-    assert "Cortes con la captura terminada 2 · textos mostrados 2 · interrupciones confirmadas 1 · descartadas 1" in text
+    assert "cortes 2 · detecciones sin corte 0" in text and "Textos mostrados 2 · confirmados 1 · descartados 1" in text
     assert "Peticiones al proveedor simulado 4, respondidas 4" in text and len(bench.provider.requests) == 4
     for secret in ("noria", "freno", USB.name, OUT.name):
         assert secret not in text
@@ -301,11 +301,12 @@ def test_sin_decidir_caduca_y_se_nota(make, monkeypatch):
 
 
 def test_yo_no_hable_durante_la_revision_o_sin_texto(make):
-    bench = make(FIRST, FIRST, FIRST)
+    bench = make(FIRST, FIRST, FIRST, FIRST)
     app = bench.app
     bench.ready()
     app.start(), bench.review(), app.alone.invoke(), bench.wait()
-    assert app.history[-1].alone and on(app) == [False] * 3 and "no habías hablado" in shown(app)
+    assert app.history[-1].alone and on(app) == [False] * 3 and "Resultado: falso corte · " in shown(app)
+    assert "no habías hablado" in shown(app)
     take, _ = result(lab.ANSWERED)
     bench.plan += [(frase.replace(take, phrase=frase.replace(take.phrase, refusal=r)), None) for r in (frase.LIMIT, frase.DOUBTFUL)]
     app.start(), bench.wait()
@@ -315,8 +316,40 @@ def test_yo_no_hable_durante_la_revision_o_sin_texto(make):
     assert on(app) == [False, True, False] and not app.history[-1].alone and "Si no habías hablado" in app.hint["text"]
     app.alone.invoke(), app.alone.invoke()
     assert app.history[-1].alone and bench.engine.tally[lab.ALONE] == 2 and on(app) == [False] * 3
+    late = frase.replace(take, stop=frase.replace(take.stop, given=11.), phrase=frase.replace(take.phrase, refusal=frase.DOUBTFUL))
+    bench.plan.append((late, None))
+    app.repeat.invoke(), app.start(), bench.wait()  # Tampoco una detección sin corte es siempre de la persona.
+    assert on(app) == [False, True, False] and "Resultado: detección al final" in shown(app)
+    app.alone.invoke()
+    assert app.history[-1].alone and "Resultado: falsa detección al final" in shown(app)
     text = copied(bench)
     assert "En el 3, a" in text and "En el 4, a" in text and "no explican la causa" in text and "noria" not in text
+
+
+@pytest.mark.parametrize("real", [False, True])
+@pytest.mark.parametrize("given, cut", [(10.98, True), (11., False), (11.06, False)])
+def test_la_pantalla_dice_si_se_detecto_al_final(make, real, given, cut):
+    """Lo que se confirma tiene que describir el aviso que se va a enviar."""
+    bench = make(real=real)
+    app = bench.app
+    bench.ready()
+    take, text = result(lab.ANSWERED)
+    bench.plan.append((frase.replace(take, stop=frase.replace(take.stop, given=given)), text))
+    app.start()
+    if real:
+        bench.review()
+        assert "al final" not in app.guide["text"] + app.hint["text"]
+        app.send.invoke()
+        bench.wait(lambda: app.review is not None and not app.review.question)
+    bench.review()
+    assert ("no consta que la lectura se acortara" in app.guide["text"]) == (not cut) and on(app) == [True] * 3
+    assert "CERRADO" in app.mic["text"]
+    if real:
+        assert ("que la cortaste" in app.hint["text"], "que hablaste al final" in app.hint["text"]) == (cut, not cut)
+    app.send.invoke(), bench.wait()
+    note = bench.provider.requests[1].items[1].text
+    assert (lab.INTERRUPTED in note) == cut and len(bench.provider.requests) == 2
+    assert ("no consta que se acortara la lectura · confirmada y respondida" in shown(app)) == (not cut)
 
 
 # Cancelar
@@ -436,7 +469,7 @@ def test_en_modo_real_nunca_hay_una_tercera_consulta(make):
     app = bench.app
     bench.ready()
     app.start(), bench.review(), app.send.invoke(), bench.wait(lambda: app.review is not None and not app.review.question)
-    assert app.send["text"] == "Enviar a OpenAI texto y contexto" and "la respuesta interrumpida" in app.hint["text"]
+    assert app.send["text"] == "Enviar a OpenAI texto y contexto" and "la respuesta anterior" in app.hint["text"]
     app.drop.invoke(), bench.wait()
     assert len(bench.provider.requests) == 1 and app.history[-1].end == lab.DISCARDED
     # Repetir con la misma pregunta no gasta nada. Con otra haría falta una consulta más de las que quedan.
