@@ -8,7 +8,9 @@
 - El contexto distingue lo que se entregó a las bocinas de lo que se oyó, que no consta. Un borrador descartado no entra en él.
 - El micrófono se abre solo durante la primera lectura. La captura es la de la 18B.2, que ahora admite cualquier audio de Serena y se comporta igual. La reproducción de Serena admite una salida elegida. Sin ella usa la predeterminada, como antes.
 - «Yo no hablé» anota un corte espontáneo sin guardar lo que se transcribió.
-- Probada con dobles y en simulación. Falta la prueba con micrófono y bocinas.
+- Si la voz se detecta cuando ya no quedaba lectura por entregar, el contexto y la pantalla ya no hablan de interrupción. El resumen separa el corte del envío, y una interrupción solo cumple con los dos.
+- Un falso corte figura como tal aunque el texto se rechace o se descarte.
+- En la serie física con el proveedor simulado cumplieron 2 de 3 ensayos. Hubo un falso corte sin hablar, sin envío y con la causa abierta. En simulación, un ruido breve corta si coincide con Silero activo por el eco residual. No se cambiaron umbrales.
 - La guía de la 18B.2 ya no saca conclusiones del margen de Silero: por sí solo no permite determinar si faltaron palabras ni por qué. La 18B.2 se integró en la PR 22.
 
 ## Práctica 18B.2 · Escuchar la interrupción completa

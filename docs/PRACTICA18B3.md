@@ -61,6 +61,8 @@ Con la redirección viajan tu pregunta inicial, la respuesta interrumpida, un av
 
 El aviso dice que la lectura se interrumpió y qué parte del audio se entregó a las bocinas, de diez en diez por ciento. Añade que **no consta hasta dónde se oyó** ni si se leyó en pantalla, y que no dé por sabido el resto. No se inventa una frontera exacta.
 
+Si te detecta cuando ya no quedaba lectura por entregar, puedes confirmar o descartar igual, pero **no fue una interrupción**. La ventana te lo dice antes de decidir y el aviso cambia: la lectura ya se había entregado entera y no consta que se acortara.
+
 ## Cómo se impide un envío de más
 
 `Gate` está entre el núcleo y el proveedor. Una aprobación vale para un texto exacto y para una petición, y se gasta al usarla, también si después falla. Sin ella no sale nada. Además:
@@ -80,10 +82,12 @@ La conversación solo está en memoria. Se borra de la ventana al empezar otro e
 
 ## Qué cuenta el resumen
 
-- El modo, y cómo acabó cada ensayo.
-- Los cortes, textos mostrados, confirmaciones, descartes y peticiones de **toda la ventana**, también de los ensayos repetidos, cancelados o fallidos.
+- El modo y, de cada ensayo, primero qué pasó con la lectura y después qué pasó con el texto. Son cosas distintas: un envío correcto no convierte en corte una detección al final.
+- Cuántas interrupciones cortaron la lectura y en cuántas el texto acabó como se pidió. Un ensayo de interrupción solo cumple con las dos.
+- Los falsos cortes. En el ensayo sin hablar lo es cualquiera. En los demás, el que marques con «Yo no hablé». Que el texto se rechace o se descarte no lo cambia.
+- Los cortes, detecciones sin corte, textos mostrados, confirmaciones, descartes y peticiones de **toda la ventana**, también de los ensayos repetidos, cancelados o fallidos.
 - Los tiempos de Small, de la IA y desde que confirmas hasta la voz de Serena. **Lo que tardas en decidir va aparte: no es latencia.**
-- De cada corte que marques con «Yo no hablé», cuándo ocurrió y cómo estaba el nivel del eco. Son datos para orientarse. No hace falta repetir una serie larga ni explican la causa.
+- De cada detección que marques con «Yo no hablé», cuándo ocurrió y cómo estaba el nivel del eco. Son datos para orientarse. No hace falta repetir una serie larga ni explican la causa.
 
 ## Resultados simulados
 
@@ -103,9 +107,36 @@ Series en tiempo real con la ventana, Serena, Silero y Small reales. El equipo, 
 - Se envió una petición por la pregunta y otra por cada confirmación. La segunda llevó la pregunta, el aviso, la respuesta interrumpida, la fecha y el texto aprobado, y ninguna herramienta.
 - Desde confirmar hasta la voz de Serena pasaron de 2.1 a 2.8 s, con 0.8 s de espera ficticia de la IA. En modo real dependerá del proveedor.
 
+## Serie física
+
+Con micrófono, bocinas y el proveedor simulado, **2 de 3 ensayos salieron como pedía la consigna**. La interrupción se notó natural, la frase llegó completa, confirmar resultó cómodo y la espera, moderada. El descarte no envió nada.
+
+**En el ensayo sin hablar hubo un falso corte** a mitad de la lectura. Small rechazó lo captado por dudoso y no hubo borrador ni otra consulta. La privacidad funcionó, pero el corte sigue contando como falso. El nivel del eco era normal. Quizá sonó un chasquido de dedos, sin constancia de que coincidiera. **La causa queda abierta.**
+
+## Impulsos breves, en simulación
+
+Se comparó la misma lectura con y sin un ruido de pocos milisegundos: un golpe seco, un chasquido o un golpe en la mesa. El detector y sus umbrales eran los de la práctica. Serena y Silero, los reales. La sala, el fondo y los ruidos eran simulados, con el eco y la resta ajustados a los niveles de la serie física. Lo que la resta no quita se imitó de dos maneras, porque no se sabe cómo es el de verdad.
+
+| | Sin eco residual | Residuo distorsionado | Residuo parecido a la voz |
+| --- | --- | --- | --- |
+| Silero activo sin ningún ruido | 0 % | del 2 al 5 % de la lectura | del 83 al 88 % |
+| Lecturas cortadas sin ningún ruido | 0/2 | 0/8 | 0/8 |
+| Cortes con un ruido, por toda la lectura | 2/792 | 40/1584 | 290/528 |
+
+**Lo que se reproduce.** Un ruido breve sube el nivel, y la resonancia de la sala lo mantiene los 160 ms que pide la regla. Silero casi nunca lo toma por voz. El corte llega cuando coincide con un momento en que Silero ya reaccionaba al resto de Serena: así fue en 30 de 40 cortes con un residuo y en 272 de 290 con el otro. También se reprodujo a ritmo real con la práctica completa, con un corte falso y el texto rechazado por dudoso.
+
+**Lo que no se sabe.** Con el residuo distorsionado hay pocos momentos sensibles, y uno cae junto al corte de la serie física en las ocho salas. Ahí un golpe seco o un chasquido fuertes cortaron en 157 de 480 intentos. Es compatible con lo ocurrido, no una prueba:
+
+- Con el otro residuo casi toda la lectura es sensible y coincidir no significa nada.
+- Al nivel le faltaban ahí de 4 a 9 dB. Podría ponerlos cualquier ruido, no solo un chasquido.
+- En la serie no se registró ningún sonido ni qué hizo Silero en ese momento.
+
+No se cambiaron umbrales ni se añadieron demoras. Un solo control no permite elegir un ajuste ni saber cuántas voces reales se perderían con él.
+
 ## Límites
 
-- **Puede haber cortes sin que nadie hable.** Ocurrió en la primera serie física de la 18B.2 y no se conoce la causa. Aquí la lectura dura más y hay más tiempo para que pase. Por eso el texto siempre espera tu decisión.
+- **Puede haber cortes sin que nadie hable.** Ocurrió en la primera serie física de la 18B.2 y en el control de esta. Un ruido breve que coincida con el eco residual es una explicación posible, sin confirmar. Por eso el texto siempre espera tu decisión.
+- La ventana no sabe si un corte lo provocaste tú. En los ensayos de interrupción cuenta como tuyo mientras no pulses «Yo no hablé».
 - Un cambio de ganancia del micrófono puede parecer una voz, y Small puede escribir palabras que nadie dijo.
 - Una frase de más de unos cinco segundos llega al límite y se pierde. Hay que repetir el ensayo.
 - Small escribe a veces sin signos o con otra palabra. Corregir a mano es parte de la prueba.
@@ -114,4 +145,4 @@ Series en tiempo real con la ventana, Serena, Silero y Small reales. El equipo, 
 
 ## Estado
 
-Probada con dobles y en simulación. Pendiente de auditoría y de la prueba con micrófono y bocinas. El modo real no se ha ejecutado.
+Probada con dobles, en simulación y con micrófono y bocinas, siempre con el proveedor simulado. Queda abierto el falso corte del control. El modo real no se ha ejecutado.
