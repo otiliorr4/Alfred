@@ -249,8 +249,8 @@ def test_un_falso_corte_rechazado_sigue_siendo_un_falso_corte(bench):
     assert result.end == lab.REFUSED and result.take.cut and [(t.message, t.answer) for t in history] == [(QUESTION, FIRST)]
     for case in (result, engine.mark(STEP[CONTROL], result)):  # También antes de que lo diga.
         assert lab.told(CONTROL, case).startswith("falso corte · sin texto que confirmar") and not lab.met(CONTROL, case)
-    text = lab.summary([*READY, trial(lab.ANSWERED), trial(lab.DISCARDED), case], engine, lab.STEPS)
-    assert "5 · Sin hablar · falso corte · " in text and "Falsos cortes 1" in text and "2 de 3 ensayos" in text
+        text = lab.summary([*READY, trial(lab.ANSWERED), trial(lab.DISCARDED), case], engine, lab.STEPS)
+        assert "5 · Sin hablar · falso corte · " in text and "Falsos cortes 1" in text and "2 de 3 ensayos" in text
     assert "(transcripción dudosa), y dijiste que no habías hablado" in text and "· En el 5, a " in text and "noria" not in text
     # Ni otra consulta, ni permiso, ni rastro de lo rechazado, tampoco en el ensayo siguiente.
     assert not any(isinstance(n, Review) for n in bench.notes) and len(bench.provider.requests) == engine.gate.sent == 1
