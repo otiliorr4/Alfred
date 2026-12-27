@@ -68,10 +68,13 @@ def local(text):
 
 
 class Review(lab.Review):
-    """La decisión de la 18B.3. Además sabe de dónde sale el texto y cuántos turnos viajarían con él."""
-    def __init__(self, text, origin, before=0, cut=False):
+    """La decisión de la 18B.3. Además sabe de dónde sale el texto y qué viajaría con él."""
+    def __init__(self, text, origin, turns=(), cut=False):
         super().__init__(text, question=origin != CUT_IN, cut=cut)
-        self.origin, self.before = origin, before
+        self.origin, self.before = origin, len(turns)
+        # Avisos que acompañan al contexto, contando el de esta interrupción.
+        self.cuts, self.lates = (sum(note in t.record for t in turns) + (origin == CUT_IN and cut == own)
+                                 for note, own in ((INTERRUPTED, True), (WHOLE, False)))
 
     def confirm(self, text):
         if local(text):
@@ -340,7 +343,7 @@ class Charla:
                 return self._note(end=KEPT)
         tally[HEARD] += 1
         cut = origin == CUT_IN and self.steps[-2].take.cut
-        review, shown = Review(text, origin, len(self.agent.turns), cut), perf_counter()
+        review, shown = Review(text, origin, self.agent.turns, cut), perf_counter()
         self.notify(review)
         approved = review.wait(self.cancel)
         self._note(decided=perf_counter() - shown, edited=approved not in (None, text))

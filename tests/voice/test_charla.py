@@ -14,7 +14,7 @@ np = pytest.importorskip("numpy")
 pytest.importorskip("av")
 from alfred.model import Call, Message, ModelError, Reply, TransientError
 from alfred.voice import charla as lab, frase, observacion as obs, redireccion as before
-from alfred.voice.capture import CaptureError
+from alfred.voice.capture import CaptureCancelled, CaptureError
 from alfred.voice.charla import BUTTON, CALLED, CHAT, CONTROL, CUT_IN, FOLLOWED, Cue, Review, Said
 from alfred.voice.conversacion import ON_SCREEN, UNCLEAR
 from alfred.voice.cortes import TrialError
@@ -52,7 +52,8 @@ class Scene:
     def __init__(self, monkeypatch, texts=("Alfred", ONE), readings=(), replies=(A1, A2, A3), *, simulated=True, budget=None,
                  records=None):
         self.cancel, self.ask_now, self.notes, self.scripts, self.played = Event(), Event(), [], [], []
-        self.readings, self.open = list(readings), None
+        self.readings, self.open, self.kinds, self.chosen = list(readings), None, [], CHOSEN
+        self.wait = lambda kind: None  # La ventana lo usa para detener el hilo de audio en un punto.
         self.records = iter([heard() for _ in texts] if records is None else records)
         self.small = Mock()
         self.small.transcribe.side_effect = [([segment(t)], None) for t in texts]
@@ -76,9 +77,12 @@ class Scene:
         self.kinds.append(kind)
 
     def record(self, cancel, emit, *, seconds, threshold=None, start=None, **options):
-        self._enter("seguimiento" if start else "pregunta" if threshold is not None else "nombre")
+        kind = "seguimiento" if start else "pregunta" if threshold is not None else "nombre"
+        self._enter(kind)
         assert seconds > 0 and (start is None or start == lab.FOLLOW)
         emit("opening", None)
+        emit("stage", kind)
+        self.wait(kind)
         item = next(self.records)
         if callable(item):
             item = item(self)
@@ -86,21 +90,24 @@ class Scene:
         if isinstance(item, CloseError):
             raise item
         emit("closed", None)
+        if cancel.is_set():
+            raise CaptureCancelled
         if isinstance(item, Exception):
             raise item
         return item
 
     def listen(self, voice, script, cues, chosen, prepared, marks, cancel, notify):
-        assert not cues and chosen == CHOSEN
+        assert not cues and chosen == self.chosen
         self._enter("lectura")
         self.scripts.append(len(script) / 1000)
-        for phase in ("background", "playing"):
+        for phase in ("background", "playing", ("route", frase.DETECTOR, obs.LISTENING)):
             notify(phase)
+        self.wait("lectura")
         item = self.readings.pop(0) if self.readings else None
         if callable(item):
             item = item(self)
         self.open = None
-        if isinstance(item, Exception):
+        if isinstance(item, Exception) and not cancel.is_set():
             raise item
         take, text = item if isinstance(item, tuple) else (cut_take(), item) if item else (trial(before.SILENT).take, None)
         notify("closing"), notify("unclosed" if take.fault == obs.UNCLOSED else "analysis")
@@ -112,7 +119,10 @@ class Scene:
         self._enter("salida")
         self.played.append(len(samples))
         ready()
+        self.wait("salida")
         self.open = None
+        if cancel.is_set():
+            raise CaptureCancelled
 
     def run(self, decide=None, *, follow=True, step=STEP):
         self.kinds = []
@@ -393,7 +403,7 @@ def test_una_deteccion_al_final_no_se_presenta_como_corte(scene):
     late = replace(take, stop=replace(take.stop, given=take.last))
     s = scene(("Alfred", ONE, THREE), [(late, TWO)])
     talk = s.run(yes)
-    assert not s.reviews[0].cut and s.engine.tally[lab.UNCUT] == 1 and not s.engine.tally[lab.CUTS] and not lab.met(CHAT, talk)
+    assert not s.reviews[0].cut and (s.reviews[0].cuts, s.reviews[0].lates) == (0, 1) and s.engine.tally[lab.UNCUT] == 1 and not s.engine.tally[lab.CUTS] and not lab.met(CHAT, talk)
     note = s.requests[1].items[1].text
     assert before.WHOLE in note and before.INTERRUPTED not in note and note in repr(s.requests[2])
     assert "detección al final" in lab.summary([*READY, talk], s.engine, lab.STEPS)
@@ -435,10 +445,10 @@ def test_en_modo_real_cada_envio_espera_su_confirmacion(scene):
     s, seen = scene(("Alfred", ONE, THREE), [TWO], simulated=False), []
 
     def decide(review):
-        seen.append((review.text, review.origin, review.before, review.cut, len(s.requests)))
+        seen.append((review.text, review.origin, review.before, review.cut, review.cuts, review.lates, len(s.requests)))
         yes(review)
     talk = s.run(decide)
-    assert seen == [(ONE, CALLED, 0, False, 0), (TWO, CUT_IN, 1, True, 1), (THREE, FOLLOWED, 2, False, 2)]
+    assert seen == [(ONE, CALLED, 0, False, 0, 0, 0), (TWO, CUT_IN, 1, True, 1, 0, 1), (THREE, FOLLOWED, 2, False, 1, 0, 2)]
     assert talk.end == lab.SPENT and s.engine.gate.left == 0 and lab.met(CHAT, talk) and s.engine.tally[lab.SENT] == 3
     assert not any("proveedor simulado" in who for who, _ in s.said)
     text = lab.summary([*READY, talk], s.engine, lab.REAL_STEPS)
