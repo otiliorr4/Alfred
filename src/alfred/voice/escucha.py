@@ -57,14 +57,18 @@ def input_name():
     return name[:60] if name.isprintable() else ""
 
 
-def listen(cancel, consume, *, single=False, seconds=None):
-    """En modo breve, consume puede señalar que ya terminó la primera frase. Nunca pasa de un minuto."""
+def listen(cancel, consume, *, single=False, seconds=None, device=None):
+    """En modo breve, consume puede señalar que ya terminó la primera frase. Nunca pasa de un minuto.
+
+    device es el número actual del micrófono elegido. Sin él, el predeterminado de Windows.
+    """
     check(cancel)
     import sounddevice as sd
 
     seconds = min(seconds or (SINGLE_SECONDS if single else DURATION), DURATION)
     limit = seconds * FPS
-    rate = round(sd.query_devices(kind="input")["default_samplerate"])
+    info = sd.query_devices(kind="input") if device is None else sd.query_devices(device)
+    rate = round(info["default_samplerate"])
     if not 8000 <= rate <= 192000 or rate % FPS:
         raise CaptureError("Prueba una frecuencia de entrada de 44.1 o 48 kHz.")
     size = rate // FPS
@@ -91,7 +95,8 @@ def listen(cancel, consume, *, single=False, seconds=None):
 
     check(cancel)
     stream = sd.InputStream(samplerate=rate, channels=1, dtype="float32",
-                            blocksize=size, callback=receive)
+                            blocksize=size, callback=receive,
+                            **({} if device is None else {"device": device}))
     try:
         check(cancel)
         started = monotonic()

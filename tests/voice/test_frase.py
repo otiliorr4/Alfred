@@ -27,6 +27,7 @@ from .test_practica18a4 import Vad
 STEP = {s: frase.STEPS.index(s) for s in frase.STEPS}
 RATES = 44100, 48000
 SECRET = "zanahoria violeta"
+RATE_VAD = 16000
 Cut, Listener = frase.Cut, frase.Listener
 
 
@@ -833,6 +834,15 @@ def test_el_margen_de_silero_no_se_presenta_como_voz_perdida(margins, wanted, ab
     if len(margins) == len(spoken):  # Solo cambia el texto: ni la puntuación ni el resto del resumen.
         assert frase.ready(takes, felt)
         assert [x for x in text.splitlines() if "Silero" not in x] == [x for x in whole.splitlines() if "Silero" not in x]
+
+
+def test_al_decidir_anota_nivel_y_actividad_sin_audio(voices, prepared, seen):
+    """Diagnóstico para un corte que nadie provocó. Son tres números y no cambian la decisión."""
+    take, _, _ = talk(voices, prepared, seen, VOICE)
+    d, near = seen.detectors[-1], take.near
+    assert near.db >= 0 and 2 <= near.voiced <= near.windows == len(d.recent) == RATE_VAD // 512 and all(type(x) is bool for x in d.recent)
+    assert take.heard.at == d.combined.at and near.voiced == sum(d.recent)
+    assert talk(voices, prepared, seen, ALONE)[0].near is None
 
 
 def test_no_usa_red_ni_el_nucleo_ni_escribe():

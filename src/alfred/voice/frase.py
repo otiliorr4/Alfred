@@ -60,8 +60,17 @@ class Phrase:
 
 
 @dataclass(frozen=True)
+class Near:
+    """Lo que midió el detector al decidir. Diagnóstico sin audio: no interviene en nada."""
+    db: float  # Cuánto superaba el residuo el umbral de nivel.
+    voiced: int  # Ventanas que Silero marcó en el último segundo, de windows ya evaluadas.
+    windows: int
+
+
+@dataclass(frozen=True)
 class Take(parada.Take):
     phrase: Phrase | None = None  # None si nadie interrumpió.
+    near: Near | None = None
 
 
 @dataclass(frozen=True)
@@ -95,7 +104,8 @@ class Listener(obs.Watched):
     def __init__(self, *args, **options):
         super().__init__(*args, **options)
         self.kept, self.count = np.zeros(round((HISTORY + AFTER) * RATE) + inc.FRAME, dtype=np.float32), 0
-        self.began = self.voiced = self.decided = self.ended = None
+        self.began = self.voiced = self.decided = self.ended = self.near = None
+        self.recent = []  # Si Silero marcó voz en cada ventana del último segundo.
 
     def _keep(self, x):
         """Antes de decidir solo queda lo último. Después, todo."""
@@ -121,6 +131,8 @@ class Listener(obs.Watched):
         super()._frame(x, block)
         if self.failed:
             return
+        if self.filled < before and self.decided is None:
+            self.recent = [*self.recent, self.speech[1]][-(RATE // PIECE):]
         if self.filled < before and self.speech[1]:  # Una ventana completa con voz.
             end = self.cursor - self.filled
             if self.voiced is None or end - PIECE - self.voiced > GAP * RATE:
@@ -130,6 +142,7 @@ class Listener(obs.Watched):
             return
         if self.decided is None:
             self.decided = self.cursor
+            self.near = Near(float(np.sort(self.levels)[2] - self.limit), sum(self.recent), len(self.recent))
             # El final de Serena ya no limita nada. Se pone más allá del máximo de la frase.
             self.stop = self.loss.stop = self.cursor + round((AFTER + 1) * RATE)
         if self.cursor - self.voiced >= PAUSE * RATE:
@@ -304,7 +317,7 @@ def _talk(voice, script, cues, chosen, prepared, marks, cancel, notify):
                 clip = detector.clip()
             said = Phrase(len(clip) / RATE, detector.before, detector.margin, LIMIT if expired else detector.ended, refusal,
                           open=None if done is None else cut.closing - cut.asked)
-        return Take(onset, last, seen, heard, done, level, fault, said), clip
+        return Take(onset, last, seen, heard, done, level, fault, said, detector.near), clip
     finally:
         route.leave()
 
