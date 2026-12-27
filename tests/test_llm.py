@@ -314,6 +314,7 @@ def test_request_matches_the_types_published_by_the_sdk(provider):
     reasoning = {"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "opaco"}
     responses.extend([
         response(reasoning, CALL), response(message("Listo", phase="final_answer")), response(message("Fin")),
+        response(message("Sin catálogo")),
     ])
     tools = catalog(*PC_TOOLS)
     specs = [*(tool.spec() for tool in tools.values()), plan_spec(tools)]
@@ -321,6 +322,7 @@ def test_request_matches_the_types_published_by_the_sdk(provider):
     step = model.complete("x", history, specs, 2)
     model.complete("x", [*history, step, ToolResult("call_1", "{}")], specs, 2)
     model.complete("x", history, specs, 2, allow_tools=False)
+    model.complete("x", history, [], 2)  # La 18B.3 no declara herramientas.
 
     known = TypeAdapter(ResponseCreateParamsNonStreaming)
     for payload in map(sent, requests):

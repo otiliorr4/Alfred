@@ -139,6 +139,26 @@ class Sintesis(unittest.TestCase):
         reproducir(y, 44100, Event(), Mock())
         np.testing.assert_allclose(bloques[:, 0], y)
 
+    def test_la_salida_se_puede_elegir(self):
+        """Sin elegir, la predeterminada de Windows y las mismas opciones de siempre."""
+        for chosen in (None, 3):
+            sd = self.dispositivo()
+
+            def produce():
+                kwargs = sd.OutputStream.call_args.kwargs
+                with self.assertRaises(sd.CallbackStop):
+                    kwargs["callback"](np.zeros((40, 2)), 40, None, None)
+                kwargs["finished_callback"]()
+            sd.OutputStream.return_value.start.side_effect = produce
+            reproducir(np.ones(20), 44100, Event(), Mock(), *([] if chosen is None else [chosen]))
+            options = sd.OutputStream.call_args.kwargs
+            if chosen is None:
+                sd.query_devices.assert_called_once_with(kind="output")
+                self.assertNotIn("device", options)
+            else:
+                sd.query_devices.assert_called_once_with(3)
+                self.assertEqual(options["device"], 3)
+
     def test_detener_descarta_cola_y_cierra(self):
         sd = self.dispositivo()
         stop = Event()
