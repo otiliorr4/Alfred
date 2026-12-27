@@ -105,13 +105,24 @@ Series en tiempo real con la ventana, Serena, Silero y Small reales. El equipo, 
 - **En dos de esos tres cortes falsos Small escribió algo que nadie dijo**, «Anancia.» y «¡Adiós!». En el otro lo rechazó por dudoso. No se envió nada. Es el motivo de que cada texto espere una decisión.
 - En esos cortes el nivel del eco no mostró el cambio, porque se mide hasta justo antes de decidir. Que el resumen dé un nivel normal no descarta un salto de ganancia.
 - Se envió una petición por la pregunta y otra por cada confirmación. La segunda llevó la pregunta, el aviso, la respuesta interrumpida, la fecha y el texto aprobado, y ninguna herramienta.
-- Desde confirmar hasta la voz de Serena pasaron de 2.1 a 2.8 s, con 0.8 s de espera ficticia de la IA. En modo real dependerá del proveedor.
+- Desde confirmar hasta la voz de Serena pasaron de 2.1 a 2.8 s, con 0.8 s de espera ficticia de la IA. En modo real depende del proveedor, como se ve en el [ensayo real](#ensayo-real).
 
-## Serie física
+## Serie física con el proveedor simulado
 
-Con micrófono, bocinas y el proveedor simulado, **2 de 3 ensayos salieron como pedía la consigna**. La interrupción se notó natural, la frase llegó completa, confirmar resultó cómodo y la espera, moderada. El descarte no envió nada.
+Con micrófono y bocinas, **2 de 3 ensayos salieron como pedía la consigna**. La interrupción se notó natural, la frase llegó completa, confirmar resultó cómodo y la espera, moderada. El descarte no envió nada.
 
 **En el ensayo sin hablar hubo un falso corte** a mitad de la lectura. Small rechazó lo captado por dudoso y no hubo borrador ni otra consulta. La privacidad funcionó, pero el corte sigue contando como falso. El nivel del eco era normal. Quizá sonó un chasquido de dedos, sin constancia de que coincidiera. **La causa queda abierta.**
+
+## Ensayo real
+
+Con micrófono, bocinas y OpenAI, **el ensayo salió como pedía la consigna, 1 de 1**. Se cuenta aparte de la serie anterior, que sigue en 2 de 3.
+
+- La interrupción se notó natural. Alfred mantuvo el contexto, respondió a la duda nueva y no volvió a la explicación anterior.
+- Salieron dos peticiones, la pregunta y la redirección, y las dos tuvieron respuesta. El servicio aceptó la lista de herramientas vacía en esta configuración. Hubo además una cancelación y ningún fallo.
+- Desde confirmar hasta que empezó la salida pasaron casi seis segundos, cuatro de ellos de la consulta. El resto junta preparar la voz y abrir las bocinas, sin separarlos, y no incluye el retardo acústico. La espera se percibió moderada y aceptable.
+- Gustó el tono sobrio, así que se conserva. Acortar la espera queda para después.
+
+**Qué no demuestra.** Es un solo caso. No se registraron falsos cortes, pero eso no resuelve el de la serie anterior ni dice qué pasaría con ruido. La resta quitó unos 7 dB de eco, frente a unos 15 en esa serie, y los impulsos simulados de abajo no cubren ese nivel. Cada interrupción sigue necesitando tu confirmación.
 
 ## Impulsos breves, en simulación
 
@@ -135,14 +146,14 @@ No se cambiaron umbrales ni se añadieron demoras. Un solo control no permite el
 
 ## Límites
 
-- **Puede haber cortes sin que nadie hable.** Ocurrió en la primera serie física de la 18B.2 y en el control de esta. Un ruido breve que coincida con el eco residual es una explicación posible, sin confirmar. Por eso el texto siempre espera tu decisión.
+- **Puede haber cortes sin que nadie hable.** Ocurrió en la primera serie física de la 18B.2 y en el control de la serie física de esta. Un ruido breve que coincida con el eco residual es una explicación posible, sin confirmar. Por eso el texto siempre espera tu decisión.
 - La ventana no sabe si un corte lo provocaste tú. En los ensayos de interrupción cuenta como tuyo mientras no pulses «Yo no hablé».
 - Un cambio de ganancia del micrófono puede parecer una voz, y Small puede escribir palabras que nadie dijo.
 - Una frase de más de unos cinco segundos llega al límite y se pierde. Hay que repetir el ensayo.
 - Small escribe a veces sin signos o con otra palabra. Corregir a mano es parte de la prueba.
 - Lo que se entregó a las bocinas no demuestra qué se oyó.
-- Que la petición lleve una lista de herramientas vacía está comprobado con los tipos de la biblioteca oficial, no contra el servicio real.
+- El modo real se probó en un ensayo y con una configuración. Con otro modelo habría que comprobar otra vez que acepta la petición sin herramientas.
 
 ## Estado
 
-Probada con dobles, en simulación y con micrófono y bocinas, siempre con el proveedor simulado. Queda abierto el falso corte del control. El modo real no se ha ejecutado.
+Probada con dobles, en simulación y con micrófono y bocinas: 2 de 3 ensayos con el proveedor simulado y, aparte, 1 de 1 con OpenAI. Queda abierto el falso corte del control. La confirmación en pantalla se mantiene.

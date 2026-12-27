@@ -11,6 +11,7 @@
 - Si la voz se detecta cuando ya no quedaba lectura por entregar, el contexto y la pantalla ya no hablan de interrupción. El resumen separa el corte del envío, y una interrupción solo cumple con los dos.
 - Un falso corte figura como tal aunque el texto se rechace o se descarte.
 - En la serie física con el proveedor simulado cumplieron 2 de 3 ensayos. Hubo un falso corte sin hablar, sin envío y con la causa abierta. En simulación, un ruido breve corta si coincide con Silero activo por el eco residual. No se cambiaron umbrales.
+- Aparte, un ensayo real con OpenAI cumplió: dos peticiones sin herramientas, las dos respondidas, y la respuesta nueva en contexto. Es un solo caso, no resuelve el falso corte y la confirmación se mantiene.
 - La guía de la 18B.2 ya no saca conclusiones del margen de Silero: por sí solo no permite determinar si faltaron palabras ni por qué. La 18B.2 se integró en la PR 22.
 
 ## Práctica 18B.2 · Escuchar la interrupción completa
