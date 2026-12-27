@@ -43,7 +43,7 @@ class World:
         self.seen, self.texts, self.mics, self.talks, self.seconds = seen, list(texts), list(mics), list(talks), seconds
         self.typed, self.prepared = typed, prepared
         self.open, self.log, self.notes, self.devices, self.queues, self.sounded = 0, [], [], [], [], []
-        self.refuses = None  # Qué apertura no confirma su cierre.
+        self.refuses, self.stubborn = None, "breve"  # Qué apertura de esa clase no confirma su cierre.
         self.sd, _ = fake([], RATE)
         self.plugged = self.sd.query_devices.return_value
         self.sd.query_devices.side_effect = lambda device=None: self.plugged if device is None else self.plugged[device]
@@ -88,8 +88,8 @@ class World:
 
     def leave(self, kind):
         self.open -= 1
-        if self.refuses == self.log.count(kind) and kind == "breve":
-            raise OSError("no cierra")
+        if self.refuses == self.log.count(kind) and kind == self.stubborn:
+            raise self.sd.PortAudioError("no cierra")
 
     def duplex(self, **options):
         assert options["device"] == (2, 1)
@@ -275,6 +275,16 @@ def test_un_cierre_que_falla_detiene_la_conversacion(world, which):
     result = w.run()
     assert "unclosed" in w.notes and w.log.count("breve") == which and w.log[-1] == "breve" and w.engine.tally[lab.UNCLOSED] == 1
     assert "confirmar el cierre" in (result.why if which == 3 else str(result)) and len(w.provider.requests) == (which == 3)
+
+
+@pytest.mark.parametrize("at", [None, 3.])
+def test_una_lectura_que_no_cierra_impide_seguir(world, at):
+    """Con o sin interrupción. La captura descarta la toma y aquí no se abre nada más."""
+    w = world(["Alfred", ONE, TWO], [NAME, ASKED, ASKED], [at])
+    w.refuses, w.stubborn = 1, "lectura"
+    talk = w.run(yes)
+    assert "unclosed" in w.notes and w.log[-1] == "lectura" and w.log.count("breve") == 2 and len(w.provider.requests) == 1
+    assert talk.end == (lab.FAILED if at is None else lab.REFUSED) and (w.engine.tally[lab.CLOSED], w.engine.tally[lab.UNCLOSED]) == (2, 1)
 
 
 @pytest.mark.parametrize("when", ["nombre", "pregunta", "playing", obs.DETECTED, "seguimiento"])

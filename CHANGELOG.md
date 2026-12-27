@@ -1,5 +1,18 @@
 # Historial de cambios
 
+## Práctica 18B.4 · Una conversación con interrupciones
+
+- Nueva ventana. Una llamada, una pregunta y hasta dos continuaciones, por interrupción o por seguimiento y en cualquier orden. El tercer mensaje conserva los turnos anteriores y el aviso del corte.
+- Une la llamada y el seguimiento de la 17, la escucha durante la lectura de la 18B.2 y la compuerta de la 18B.3. No hay captura, detector ni umbrales nuevos.
+- Arranca en simulación. Una interrupción espera siempre un clic. El modo real se elige con `--real`, confirma todos los textos y admite tres consultas por ventana, contando las fallidas.
+- Un único hilo abre cada flujo después de confirmar el cierre del anterior. La última respuesta se lee con el micrófono cerrado.
+- Un descarte, una duda, una decisión caducada o un fallo terminan la conversación. Nada de lo dicho se reutiliza.
+- Una frase empezada antes de «Puedes seguir» no se envía, porque pudo perder el principio.
+- La ventana dice qué contexto viaja con cada texto antes de confirmarlo.
+- «Yo no hablé» añade al resumen el nivel y la actividad de Silero al decidir. Es diagnóstico y no cambia la detección.
+- La escucha breve admite un micrófono elegido. Sin él usa el predeterminado, como antes. La ventana y el resumen de la 18B.3 separan en métodos lo que la nueva cambia y se comportan igual.
+- Probada con dobles y en simulación a ritmo real, a 44.1 y 48 kHz. Pendiente de la prueba física. La 18B.3 se integró en la PR 23.
+
 ## Práctica 18B.3 · Cambiar de rumbo mientras Serena habla
 
 - Nueva ventana. Se interrumpe a Serena con otra pregunta, se revisa el texto y, solo al confirmarlo, Alfred responde a lo nuevo con el contexto del ensayo. Una pregunta y una redirección por ensayo. La explicación anterior no vuelve a sonar.

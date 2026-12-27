@@ -35,21 +35,20 @@ FEW = {1: "una consulta", 2: "dos consultas", 3: "tres consultas"}
 class Practica18B4(Practica18B3):
     NAME = "18B.4"
     HEADING = "Una conversación con interrupciones"
-    LINES = 9
+    LINES = 7
     KIND, LONGEST = Talk, lab.LIMIT
     BEGIN = "Se abre el micrófono para oír «Alfred». Esc termina en cualquier momento."
     PREPARED = (
-        "Preparación lista. Al pulsar F8, el micrófono se abrirá en estos momentos. El panel siempre dice si está abierto.\n\n"
-        "· Para oír «Alfred», un minuto como máximo.\n"
-        "· Tras el saludo, para tu pregunta.\n"
+        "Al pulsar F8, el micrófono se abrirá solo en estos momentos. El panel siempre dice si está abierto.\n"
+        "· Para oír «Alfred», un minuto como máximo, y tras el saludo para tu pregunta.\n"
         "· Mientras Serena lee, para que puedas interrumpirla.\n"
-        f"· Cuando termina de leer, {FOLLOW} segundos para que sigas sin llamarla, si el seguimiento está activado.\n\n"
-        "Después de la pregunta puedes continuar dos veces, interrumpiendo o siguiendo. La última respuesta se lee con el micrófono "
-        "cerrado. También está cerrado durante el saludo, la transcripción, tu decisión y la consulta.")
+        f"· Cuando termina, {FOLLOW} segundos para que sigas sin llamarla, si el seguimiento está activado.\n"
+        "Tras la pregunta puedes continuar dos veces. El saludo, la transcripción, tu decisión, la consulta y la última respuesta van "
+        "con el micrófono cerrado.")
     GUIDES = {
         CALIBRATION: QUIET, REFERENCE: QUIET,
-        CHAT: f"Di «Alfred», espera el saludo y pregunta «{ONE}». Cuando lea la respuesta, di «{TWO}» y confirma el texto. Al ver "
-              f"«Puedes seguir», pregunta «{THREE}»",
+        CHAT: f"Di «Alfred», espera el saludo y pregunta «{ONE}» Interrumpe la lectura con «{TWO}» y confirma. Con «Puedes seguir», "
+              f"pregunta «{THREE}»",
         CONTROL: "Llama y haz una pregunta. Después no hables ni teclees: Serena termina y la escucha se cierra sola. Si se calla sin "
                  "que hables, pulsa «Yo no hablé»."}
 
@@ -66,12 +65,11 @@ class Practica18B4(Practica18B3):
         self.PRIVACY = ("El audio no se guarda ni sale de este equipo. " + ("A OpenAI solo va el texto que confirmes, con esta "
                         "conversación. " if real else "") + "La conversación se borra al empezar otra o al cerrar.")
         self.INTRO = (
-            "Llamas a Alfred una vez y conversas en tres turnos: una pregunta y dos continuaciones. Puedes interrumpir a Serena "
-            "mientras lee o seguir hablando cuando termina, y Alfred recuerda lo anterior.\n\n"
+            "Llamas a Alfred una vez y conversas en tres turnos. Puedes interrumpir a Serena mientras lee o seguir cuando termina.\n"
             + ("Verás cada texto antes de enviarlo a OpenAI y decides con el botón, también la primera pregunta. Son tres consultas "
-               "como máximo en esta ventana, aunque fallen o empieces otra conversación. Cada una puede generar costes.\n\n" if real else
+               "como máximo en esta ventana, aunque fallen o empieces otra conversación. Cada una puede generar costes.\n" if real else
                "Es una simulación: las respuestas son de prueba, no entienden lo que dices y cuentan qué mensajes llegaron. Lo que digas "
-               "al interrumpir espera siempre tu confirmación.\n\n")
+               "al interrumpir espera siempre tu confirmación.\n")
             + "Elige el micrófono USB y las bocinas, con un volumen algo mayor de lo habitual, y no los cambies después. Las dos primeras "
               "tomas son en silencio.")
 
@@ -114,7 +112,7 @@ class Practica18B4(Practica18B3):
         self.alone["state"] = "normal" if mine or self.excusable else "disabled"
         self.send.configure(bg=GREEN if review else "white", fg="white" if review else GREEN)
         self.hint["text"] = error or (self.carried(review) if review else self.sorry if self.excusable else
-                                      "Aquí aparecerá lo que haya que confirmar. Sin tu clic no se envía.")
+                                      "Aquí aparecerá lo que haya que confirmar. Eso no se envía sin tu clic.")
         self.hint["fg"] = RED if error else NAVY
 
     def carried(self, review):
@@ -123,7 +121,7 @@ class Practica18B4(Practica18B3):
             return "El texto pasa al proveedor de prueba, dentro de este equipo."
         with_it = [] if not review.before else [
             "tu mensaje anterior y su respuesta" if review.before == 1 else f"tus {review.before} mensajes anteriores y sus respuestas"]
-        with_it += ["un aviso de que la cortaste" if review.cuts == 1 else f"{review.cuts} avisos de que la cortaste"] if review.cuts else []
+        with_it += ["un aviso de que cortaste la lectura" if review.cuts == 1 else f"{review.cuts} avisos de que cortaste la lectura"] if review.cuts else []
         with_it += ["un aviso de que hablaste al final" if review.lates == 1 else f"{review.lates} avisos de que hablaste al final"
                     ] if review.lates else []
         return f"Se envía este texto con {', '.join([*with_it, 'la fecha y la hora'])}. Puede generar costes. No se envía audio."
@@ -166,6 +164,10 @@ class Practica18B4(Practica18B3):
         left = self.clip.gate.left if self.real and self.clip is not None else lab.SENDS
         return text if step < 2 or left in (0, lab.SENDS) else f"{text} En esta ventana queda{'' if left == 1 else 'n'} {FEW[left]}."
 
+    @property
+    def place(self):
+        return f"Toma {len(self.history) + 1} de {len(self.STEPS)}"
+
     def refresh(self, message=""):
         super().refresh(message)
         last = self.history[-1] if self.history else None
@@ -174,9 +176,10 @@ class Practica18B4(Practica18B3):
         done = len(self.history) == len(self.STEPS)
         if isinstance(last, Talk):
             self.state["text"] = "La conversación falló" if last.end == lab.FAILED else f"Terminó por {last.end}"
-            self.count["text"] = self.DONE if done else f"Paso {len(self.history) + 1} de {len(self.STEPS)}    ·    Pulsa F8 para el control"
+            self.count["text"] = self.DONE if done else f"{self.place}    ·    Pulsa F8 para el control"
         else:
             self.state["text"] = "Pulsa F8 para conversar"
+            self.count["text"] = f"{self.place}    ·    {self.STEPS[len(self.history)]}"
 
     def summary(self):
         return lab.summary(self.history, self.clip, self.STEPS, self.discarded, self.failures, self.redone, self.unclosed, self.hung)
@@ -234,7 +237,7 @@ class Practica18B4(Practica18B3):
             if not live or not self.essay:
                 return
             if value == "opening":
-                self.count["text"] = f"Paso {len(self.history) + 1} de {len(self.STEPS)}    ·    {self.STEPS[len(self.history)]}"
+                self.count["text"] = f"{self.place}    ·    {self.STEPS[len(self.history)]}"
                 self.guide["text"] = "Espera la señal para hablar."
             elif isinstance(value, tuple) and value[2] == LISTENING:
                 if self.still:

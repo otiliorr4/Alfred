@@ -118,7 +118,7 @@ def test_explica_cuando_escucha_antes_de_abrir_el_microfono(make):
     bench = make()
     bench.ready()
     text = shown(bench.app)
-    for moment in ("Para oír «Alfred»", "Tras el saludo", "Mientras Serena lee", "6 segundos para que sigas", "micrófono cerrado"):
+    for moment in ("Para oír «Alfred»", "tras el saludo", "Mientras Serena lee", "6 segundos para que sigas", "micrófono cerrado"):
         assert moment in text
     assert not bench.scene.kinds and "Pulsa F8" in bench.app.state["text"] and "CERRADO" in bench.app.mic["text"]
 
@@ -146,7 +146,7 @@ def test_la_guia_completa_en_simulacion(make):
     assert "3 turnos" in everywhere(bench.root) or lab.SPENT in app.state["text"]
     for text in (ONE, A1, TWO, A2, THREE, A3):
         assert text in shown(app)
-    assert "Paso 4 de 4" in app.count["text"] and on(app) == [False] * 3
+    assert "Toma 4 de 4" in app.count["text"] and on(app) == [False] * 3
     app.start(), bench.wait()
     assert TWO not in shown(app) and app.history[3].end == lab.SILENCE and lab.met(lab.CONTROL, app.history[3])
     text = copied(bench)
@@ -457,10 +457,10 @@ def test_en_modo_real_se_confirma_cada_envio_y_nunca_hay_un_cuarto(make):
     assert not bench.requests and "CERRADO" in app.mic["text"] and app.edit.get("1.0", "end-1c") == ONE
     write(app.edit, ONE + " ¿Y la verde?"), app.send.invoke()  # También se corrige la primera.
     bench.wait(lambda: app.review is not None and app.review.origin == CUT_IN)
-    assert "tu mensaje anterior y su respuesta, un aviso de que la cortaste, la fecha y la hora" in app.hint["text"]
+    assert "tu mensaje anterior y su respuesta, un aviso de que cortaste la lectura, la fecha y la hora" in app.hint["text"]
     assert app.send["text"] == "Enviar a OpenAI texto y contexto" and on(app) == [True] * 3 and len(bench.requests) == 1
     app.send.invoke(), bench.wait(lambda: app.review is not None and app.review.origin == FOLLOWED)
-    assert "tus 2 mensajes anteriores y sus respuestas, un aviso de que la cortaste" in app.hint["text"] and len(bench.requests) == 2
+    assert "tus 2 mensajes anteriores y sus respuestas, un aviso de que cortaste la lectura" in app.hint["text"] and len(bench.requests) == 2
     assert on(app) == [True, False, True] and app.state["text"] == "¿Envío esto a OpenAI?"
     app.send.invoke(), bench.wait()
     assert len(bench.requests) == 3 and "REAL" in copied(bench) and bench.requests[0].items[-1].text == ONE + " ¿Y la verde?"

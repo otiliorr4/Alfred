@@ -1,0 +1,104 @@
+# Práctica 18B.4 · Una conversación con interrupciones
+
+Dices «Alfred» una vez y conversas en tres turnos. Preguntas cómo mide la posición un encoder incremental. A mitad de la respuesta dices «Espera, ¿y si fuera magnético?»: Serena se calla, revisas el texto y lo confirmas. Cuando termina de responder, preguntas «¿Cómo conectaría ese último al ESP32?» sin volver a llamarla, y Alfred sabe que «ese último» es el magnético.
+
+Une lo que ya estaba probado por separado: la llamada y el seguimiento de la [práctica 17](PRACTICA17.md), la escucha durante la lectura de la [18B.2](PRACTICA18B2.md) y la confirmación de la [18B.3](PRACTICA18B3.md). Las tres siguen igual y se pueden ejecutar. No cambian el detector, sus umbrales, Serena ni Small. No hay herramientas, recuerdos ni escucha permanente.
+
+## Hacer la prueba
+
+Con el [entorno de voz](VOZ.md), Serena, Silero y Small instalados:
+
+```powershell
+.\.venv\Scripts\python.exe src\practica18b4.py
+```
+
+Arranca en **SIMULACIÓN**, sin red, claves ni costes. La primera respuesta es siempre la misma y las demás cuentan qué mensajes llegaron. Al terminar, la ventana muestra lo que recibió el proveedor, en orden. Sirve para comprobar los turnos y el contexto. **No demuestra que Alfred entienda «ese último».**
+
+1. Elige el micrófono USB y las bocinas, con un volumen algo mayor de lo habitual. No los cambies después.
+2. Haz con F8 las dos tomas de preparación, en silencio.
+3. Lee en qué momentos se abrirá el micrófono y pulsa F8.
+4. Di «Alfred», espera el saludo y haz la primera pregunta. F9 pregunta sin llamar.
+5. Con «Ya puedes interrumpir», haz la segunda. Revisa el texto y pulsa «Confirmar».
+6. Deja que Serena termine. Con «Puedes seguir», haz la tercera.
+7. Pulsa F8 para el control: pregunta algo y después quédate en silencio.
+8. Pulsa «Copiar resumen».
+
+El orden no importa. También puedes seguir primero e interrumpir después, o interrumpir dos veces.
+
+### Modo real, opcional
+
+```powershell
+.\.venv\Scripts\python.exe src\practica18b4.py --real
+```
+
+Usa el proveedor ya configurado y **puede generar costes**. Son las dos preparaciones y una conversación, con **tres consultas como máximo en toda la ventana**, contando las que fallen. Repetir, reiniciar o cancelar no las renueva. **Cada texto se confirma con el botón**, también la primera pregunta y el seguimiento. La clave se lee al confirmar la primera.
+
+La configuración es la de siempre: `.env` en la raíz del repositorio, creado a partir de `.env.example`. La práctica no pide otra clave ni otro ajuste.
+
+## Cuándo escucha
+
+F8 autoriza una conversación, y el panel dice siempre si el micrófono está abierto.
+
+| Momento | Micrófono | Límite |
+| --- | --- | --- |
+| Esperar «Alfred» | Abierto | Un minuto. F9 lo salta |
+| El saludo | Cerrado | |
+| Tu pregunta | Abierto | Hasta una pausa, quince segundos como máximo |
+| Transcribir, decidir y consultar | Cerrado | Dos minutos para decidir y uno para la IA |
+| Serena lee y aún puedes continuar | Abierto | Lo que dure. Si la interrumpes, seis segundos desde el corte |
+| «Puedes seguir» | Abierto | Seis segundos para empezar a hablar y, si hablas, hasta una pausa |
+| La última respuesta, los avisos y lo que queda en pantalla | Cerrado | |
+
+- Cada escucha abre su propio flujo y el siguiente espera a que el sistema confirme el cierre. Nunca hay dos abiertos.
+- Una conversación admite la pregunta y **dos continuaciones**, sean interrupciones o seguimientos. Al gastarlas, la última respuesta se lee con el micrófono cerrado y ahí termina.
+- «Alfredo» no la inicia.
+- El seguimiento se puede desactivar antes de empezar. Sin él aún puedes interrumpir.
+- El límite es de cinco minutos para empezar a escuchar. Pasado ese tiempo no se abre otra vez.
+- Una respuesta que no se puede leer completa queda en pantalla y no abre el micrófono. Una lectura de menos de 5 s o más de 30 no se puede interrumpir, pero sí seguir.
+
+**Entre el final de una lectura y «Puedes seguir» hay cerca de un segundo sin oírte.** Es la cola de la voz de Serena, el cierre y la nueva apertura. Si hablas antes de la señal, falta el principio y no se envía nada.
+
+## Qué se envía
+
+En simulación, la primera pregunta y el seguimiento pasan solos al proveedor de prueba, dentro del equipo. **Una interrupción siempre espera tu clic, en los dos modos**: puedes corregirla, descartarla o decir «Yo no hablé». En modo real esperan todos los textos. No sirven la voz, Enter, un doble clic, dejar pasar el tiempo ni un permiso anterior.
+
+Antes de confirmar, la ventana dice qué viaja con el texto: tus mensajes anteriores de esta conversación, sus respuestas, los avisos de lecturas interrumpidas, la fecha y la hora. **Nunca viaja audio.**
+
+- El hilo solo contiene lo que se envió y se respondió, en orden y una vez. Un texto descartado, dudoso o caducado no entra.
+- Si cortaste una respuesta, el hilo lleva el aviso de la 18B.3: qué parte se entregó a las bocinas y que no consta hasta dónde se oyó. Si te detectó cuando ya se había entregado entera, el aviso es otro y no habla de corte.
+- Cada conversación empieza vacía. El hilo se borra al terminar.
+
+## Cómo termina
+
+- **«Eso es todo»**, «Termina la conversación», «Cancela» o «Para» terminan sin consultar nada, dichas como frase completa. «No termines la conversación» no es una despedida y se trata como cualquier otra frase. «No» a solas también es texto: no autoriza ni cancela nada.
+- Si nadie sigue en seis segundos, termina.
+- Si descartas, caduca la decisión, no se entiende lo que dijiste o falla algo, **también termina**. No repite la lectura, no vuelve a escuchar y no reutiliza el texto.
+- Mientras no haya una primera pregunta, un intento fallido vuelve a esperar «Alfred».
+- Esc, minimizar o cerrar detienen la voz y la escucha y anulan la confirmación. Lo que llegue tarde se descarta. Si un texto ya había salido, la ventana lo dice y no afirma que se deshaga.
+- Si el sistema no confirma que el micrófono se cerró, o el detector se atasca, no se abre otra vez.
+
+## Qué cuenta el resumen
+
+- El modo, por qué terminó y, de cada turno, su origen, qué pasó con el texto y cómo se leyó la respuesta.
+- Los segundos de Small, de la IA y hasta la voz de Serena. **Tu decisión y lo que tardas en empezar a hablar van aparte: son tu tiempo, no latencia.**
+- Cortes, textos mostrados, confirmados, descartados, peticiones y cierres de toda la ventana.
+- Si marcas «Yo no hablé», también cuánto superaba el sonido el umbral y en cuántas ventanas del último segundo marcó voz Silero. Son números que el detector ya calculaba. No llevan audio, no explican la causa y no cambian ninguna decisión.
+
+No contiene frases, nombres de equipos ni rutas. Un error aislado no obliga a repetir la serie: repite solo ese paso.
+
+## Resultados simulados
+
+RESULTADOS
+
+## Límites
+
+- **Puede haber cortes sin que nadie hable**, como en la 18B.2 y la 18B.3. La causa sigue abierta. Por eso la interrupción espera siempre tu decisión.
+- El segundo sin escucha antes de «Puedes seguir». Si dices una frase con una pausa y su primera parte cae ahí, la segunda puede llegar sola. En modo real la ves antes de enviarla. En simulación no sale del equipo.
+- Small se equivoca con siglas y nombres técnicos. En la simulación escribió «SP32» por «ESP32». En el seguimiento simulado no se puede corregir. En modo real, sí.
+- Cualquier voz cercana puede contar como tuya durante una escucha. No se identifica a quien habla.
+- La respuesta se prepara entera antes de sonar, para saber qué eco hay que restar. Con una respuesta larga son varios segundos de espera.
+- Las respuestas de prueba no dicen nada sobre la comprensión ni la calidad en modo real.
+
+## Estado
+
+Probada con dobles y en simulación. Pendiente de revisión independiente y de la prueba con micrófono y bocinas. El modo real no se ha ejecutado.

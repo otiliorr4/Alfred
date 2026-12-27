@@ -63,6 +63,8 @@ En la [práctica 18B.2](docs/PRACTICA18B2.md) el micrófono sigue abierto tras e
 
 En la [práctica 18B.3](docs/PRACTICA18B3.md) interrumpes a Serena con otra pregunta, revisas lo que se entendió y, solo si lo confirmas, Alfred responde a lo nuevo con el contexto de lo anterior. Ejecuta `python src/practica18b3.py`. Empieza en simulación, sin red ni costes. El modo real se elige aparte con `--real` y confirma cada consulta. Con micrófono, bocinas y el proveedor simulado cumplieron 2 de 3 ensayos, con un falso corte sin hablar. Aparte, el único ensayo real completado con OpenAI cumplió.
 
+En la [práctica 18B.4](docs/PRACTICA18B4.md) llamas a Alfred una vez y conversas en tres turnos: preguntas, lo interrumpes y sigues sin repetir su nombre, y él recuerda lo anterior. Ejecuta `python src/practica18b4.py`. Empieza en simulación, sin red ni costes. Cada interrupción espera tu confirmación. El modo real se elige aparte con `--real`, confirma cada consulta y admite tres por ventana. Está pendiente de la prueba con micrófono y bocinas.
+
 En la 16A, F8 repite el paso que falló. Si quieres investigar «otro texto», marca **Mostrar lo que oyó Small si falla** antes de iniciar. El fragmento se muestra solo en la ventana durante 15 segundos y no se copia al resumen. El resumen mide cuándo empezó y cuánto duró la actividad rechazada. Para pedir la fecha se admiten «La fecha» y «¿Qué día era hoy?». Si aparece «sin actividad», prueba **Voz suave** antes de F8. El resumen indica qué criterio detectó sonido en cada toma.
 
 ## Inicio de la consola en Windows
