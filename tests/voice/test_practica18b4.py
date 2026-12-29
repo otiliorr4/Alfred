@@ -189,7 +189,9 @@ def test_dos_interrupciones_seguidas(make):
     bench = make(("Alfred", ONE), (TWO, THREE))
     app = bench.app
     bench.ready()
-    app.start(), bench.review(), app.send.invoke()
+    app.start(), bench.review(), bench.hold("lectura"), app.send.invoke(), bench.reach("lectura")
+    assert app.state["text"] == "Ya puedes interrumpir" and "Quedan" in app.count["text"] and not app.talking  # Como la primera vez.
+    bench.release("lectura")
     bench.wait(lambda: app.review is not None and app.edit.get("1.0", "end-1c") == THREE)
     assert app.review.before == 2 and len(bench.requests) == 2
     app.send.invoke(), bench.wait()
@@ -231,8 +233,10 @@ def test_sin_seguimiento_termina_tras_la_respuesta(make):
     assert "Activado" in app.entry["text"]
     app.entry.invoke()
     assert "Desactivado" in app.entry["text"] and not app.follow
-    app.start(), bench.wait()
-    assert app.history[-1].end == lab.UNFOLLOWED and bench.scene.mics == ["nombre", "pregunta", "lectura"]
+    app.start()
+    assert str(app.entry["state"]) == "disabled"
+    app.entry.invoke(), bench.wait()
+    assert not app.follow and app.history[-1].end == lab.UNFOLLOWED and bench.scene.mics == ["nombre", "pregunta", "lectura"]
 
 
 def test_en_el_control_no_invita_a_hablar(make):
@@ -366,6 +370,18 @@ def test_cancelar_detiene_todo_y_descarta_lo_tardio(make, phase, sent, how):
     assert "Cancelado" in app.state["text"] and "CERRADO" in app.mic["text"] and not bench.engine.session.assistant.privacy().consent
     assert ("ya había recibido" in app.guide["text"]) == bool(sent) and not (late and late.confirm(TWO))
     assert app.edit.get("1.0", "end-1c") == "" and not bench.engine.session.assistant.agent.turns
+
+
+def test_un_cierre_confirmado_tras_cancelar_retira_la_alarma(make):
+    """Aunque Small o la IA tarden en soltar el hilo, ya no hay ningún cierre que esperar."""
+    bench = make()
+    app = bench.app
+    bench.ready(), bench.hold("nombre")
+    app.start(), bench.reach("nombre"), app.cancel()
+    assert app.close_by is not None
+    app.phase("closed", monotonic())
+    assert app.close_by is None and "CERRADO" in app.mic["text"]
+    bench.wait()
 
 
 def test_otra_conversacion_no_hereda_nada(make):

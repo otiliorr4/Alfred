@@ -90,10 +90,9 @@ class Practica18B4(Practica18B3):
         self.by_hand.configure(text="Preguntar sin llamar   ·   F9", state="disabled")
 
     def flip(self):
-        """Se elige antes de cada conversación. Sin él aún se puede interrumpir."""
-        if self.job is None:
-            self.follow = not self.follow
-            self.show()
+        """Se elige antes de cada conversación. Durante una, el botón está apagado."""
+        self.follow = not self.follow
+        self.show()
 
     def ask(self):
         if self.stage == "nombre" and self.job and not self.job.is_set():

@@ -12,6 +12,7 @@ import pytest
 
 np = pytest.importorskip("numpy")
 pytest.importorskip("av")
+from alfred.agent import Turn
 from alfred.model import Call, Message, ModelError, Reply, TransientError
 from alfred.voice import charla as lab, frase, observacion as obs, redireccion as before
 from alfred.voice.capture import CaptureCancelled, CaptureError
@@ -110,6 +111,8 @@ class Scene:
         if isinstance(item, Exception) and not cancel.is_set():
             raise item
         take, text = item if isinstance(item, tuple) else (cut_take(), item) if item else (trial(before.SILENT).take, None)
+        if take.phrase:
+            notify(("route", frase.DETECTOR, obs.DETECTED))
         notify("closing"), notify("unclosed" if take.fault == obs.UNCLOSED else "analysis")
         if cancel.is_set():
             raise InterruptedError
@@ -178,6 +181,7 @@ def test_llamada_interrupcion_y_seguimiento_conservan_el_hilo(scene):
         (CALLED, lab.ANSWERED), (CUT_IN, lab.ANSWERED), (FOLLOWED, lab.ANSWERED)]
     # Un solo saludo, y la última respuesta se lee con el micrófono cerrado.
     assert s.kinds == ["nombre", "salida", "pregunta", "lectura", "lectura", "seguimiento", "salida"]
+    assert s.notes.count("opening") == len(s.mics)  # Cada apertura se avisa.
     assert min(s.scripts) > 5 and len(s.scripts) == 2 and lab.met(CHAT, talk) and talk.steps[2].take is None
     # El tercer mensaje lleva los dos turnos anteriores, en orden y una vez, con el aviso del corte en su sitio.
     first, second, third = s.requests
@@ -238,6 +242,17 @@ def test_f9_pregunta_sin_llamar(scene):
     talk = s.run()
     assert talk.steps[0].origin == BUTTON and s.mics == ["nombre", "pregunta", "lectura", "seguimiento"]
     assert talk.end == lab.SILENCE and "botón F9 · respondida" in lab.summary([*READY, talk], s.engine, lab.STEPS)
+    # Una pulsación sirve para una pregunta. Si no se entiende, hay que volver a llamar o a pulsar.
+    s = scene(("", "Alfred", ONE), records=[pressed, heard(), QUIET, heard(), heard(), QUIET])
+    assert s.run().steps[0].origin == CALLED and s.mics[:5] == ["nombre", "pregunta", "nombre", "nombre", "pregunta"]
+
+
+def test_lo_que_hubiera_quedado_en_el_hilo_no_viaja(scene):
+    """Se vacía al acabar y también al empezar."""
+    s = scene(records=[heard(), heard(), QUIET])
+    agent = s.session.assistant.agent
+    agent.reset([Turn(TWO, A2)])
+    assert s.run().end == lab.SILENCE and talked(s.requests[0]) == [("user", ONE)] and not agent.turns
 
 
 def test_cada_conversacion_empieza_sin_la_anterior(scene):
@@ -367,9 +382,10 @@ def test_una_voz_que_venia_de_antes_no_se_envia_a_medias(scene, start, live, end
 
 
 def test_un_seguimiento_dudoso_termina_sin_enviar(scene):
-    s = scene(("Alfred", ONE, ""))
-    talk = s.run()
-    assert talk.end == lab.UNSURE and len(s.requests) == 1 and ("Aviso", lab.NOT_CLEAR) in s.said and len(talk.steps) == 1
+    for text in ("", "/nuevo"):  # Vacío o no válido.
+        s = scene(("Alfred", ONE, text))
+        talk = s.run()
+        assert talk.end == lab.UNSURE and len(s.requests) == 1 and ("Aviso", lab.NOT_CLEAR) in s.said and len(talk.steps) == 1
     s = scene(("Alfred", ONE), records=[heard(), heard(), replace(QUIET, reason="frase incompleta")])
     assert s.run().end == lab.SILENCE and s.said[-2] == ("Aviso", QUIET.advice)
 
@@ -711,6 +727,14 @@ def test_las_cifras_cercanas_a_la_decision_solo_salen_con_yo_no_hable(scene):
 def test_cada_consigna_se_cumple_solo_con_lo_suyo(scene):
     drop = scene(("Alfred", ONE), [TWO]).run(no)
     assert lab.met(CONTROL, drop) and not lab.met(CHAT, drop)
+    twice = scene(("Alfred", ONE), [TWO, THREE]).run(yes)
+    assert len(twice.steps) == 3 and not lab.met(CHAT, twice)  # Faltó seguir sin llamar.
+    # En el control, solo descartarla dice que la interrupción fue de la persona.
+    s = scene(("Alfred", ONE), [TWO], records=[heard(), heard(), QUIET])
+    sure = s.run(yes)
+    assert not lab.met(CONTROL, sure)
+    for name, talk, wrong in ((CONTROL, sure, True), (CONTROL, drop, False), (CHAT, sure, False)):
+        assert ("falso corte" in " ".join(lab._lines(name, talk, 0))) == wrong
     assert not lab.met(CONTROL, scene(("Alfred", ONE), [TWO]).run(lambda r: r.discard(alone=True)))
     assert not lab.met(CONTROL, scene(readings=[refused(frase.DOUBTFUL)]).run())
     three = scene(("Alfred", ONE, TWO, THREE)).run()

@@ -23,7 +23,7 @@ Arranca en **SIMULACIÓN**, sin red, claves ni costes. La primera respuesta es s
 7. Pulsa F8 para el control: pregunta algo y después quédate en silencio.
 8. Pulsa «Copiar resumen».
 
-El orden no importa. También puedes seguir primero e interrumpir después, o interrumpir dos veces.
+El orden no importa. También puedes seguir primero e interrumpir después. Interrumpir dos veces funciona, pero la prueba pide además un seguimiento y el resumen no la dará por cumplida.
 
 ### Modo real, opcional
 
