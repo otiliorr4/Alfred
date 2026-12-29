@@ -552,6 +552,14 @@ def test_un_cierre_sin_confirmar_se_nota_aunque_se_cancele(scene):
     assert isinstance(s.run(), InterruptedError) and "unclosed" in s.notes
 
 
+def test_un_texto_de_una_toma_con_problemas_no_se_ofrece(scene):
+    """La captura ya no lo entrega. Si algún día lo hiciera, tampoco se podría confirmar."""
+    take = cut_take()
+    for bad in (replace(take, fault=obs.UNCLOSED), replace(take, heard=replace(take.heard, problem=obs.STOPPED))):
+        s = scene(readings=[(bad, TWO)])
+        assert s.run(yes).end == lab.REFUSED and not s.reviews and len(s.requests) == 1 and s.mics[-1] == "lectura"
+
+
 def test_un_cierre_sin_confirmar_en_la_lectura_no_sigue(scene):
     take, _ = refused(obs.UNCLOSED)
     s = scene(("Alfred", ONE, THREE), [(replace(take, fault=obs.UNCLOSED), None)])

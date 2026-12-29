@@ -51,7 +51,7 @@ F8 autoriza una conversación, y el panel dice siempre si el micrófono está ab
 
 - Cada escucha abre su propio flujo y el siguiente espera a que el sistema confirme el cierre. Nunca hay dos abiertos.
 - Una conversación admite la pregunta y **dos continuaciones**, sean interrupciones o seguimientos. Al gastarlas, la última respuesta se lee con el micrófono cerrado y ahí termina.
-- «Alfredo» no la inicia.
+- «Alfredo» no la inicia, salvo que Small lo escriba como «Alfred».
 - El seguimiento se puede desactivar antes de empezar. Sin él aún puedes interrumpir.
 - El límite es de cinco minutos para empezar a escuchar. Pasado ese tiempo no se abre otra vez.
 - Una respuesta que no se puede leer completa queda en pantalla y no abre el micrófono. Una lectura de menos de 5 s o más de 30 no se puede interrumpir, pero sí seguir.
@@ -88,13 +88,30 @@ No contiene frases, nombres de equipos ni rutas. Un error aislado no obliga a re
 
 ## Resultados simulados
 
-RESULTADOS
+A ritmo real, con la ventana, Serena, Silero y Small reales. El equipo, la sala, la persona y el proveedor eran simulados. Lo que suena en una lectura sigue sonando, con su cola, en la escucha siguiente.
+
+| Escenario | Resultado |
+| --- | --- |
+| La guía de arriba: interrumpir y seguir, 48 kHz | Tres turnos, un corte. La tercera petición llevó los dos turnos anteriores y el aviso |
+| Seguir y luego interrumpir, 44.1 kHz | Tres turnos, un corte |
+| Dos interrupciones | Tres turnos, dos cortes. La última respuesta, con el micrófono cerrado |
+| Descartar la interrupción | Termina. Una sola petición |
+| F9 y después silencio | Termina sola |
+| Teclear al aparecer «Puedes seguir» | Termina sin enviar nada |
+| Hablar justo antes del final de la lectura | Se oye entera como detección al final y espera el clic. No se presenta como corte |
+| Hablar cuando la lectura ya acabó y aún no ha salido la señal | Dos casos. Se descarta con un aviso, sin enviar nada |
+| Hablar 0.5 y 1 s después de la señal | Cuatro seguimientos completos |
+| «Alfredo» en lugar de «Alfred» | **La conversación empezó**, porque Small escribió «Alfred» |
+
+- En ningún escenario hubo dos flujos abiertos ni un corte sin voz.
+- Desde que el texto se pudo enviar hasta la voz de Serena pasaron de 7 a 10 s en la primera respuesta, cuya lectura dura 17 s, y unos 5 s en la segunda. Incluyen 0.8 s de espera ficticia de la IA. Casi todo es preparar la lectura entera. El equipo tenía poca memoria libre.
 
 ## Límites
 
 - **Puede haber cortes sin que nadie hable**, como en la 18B.2 y la 18B.3. La causa sigue abierta. Por eso la interrupción espera siempre tu decisión.
 - El segundo sin escucha antes de «Puedes seguir». Si dices una frase con una pausa y su primera parte cae ahí, la segunda puede llegar sola. En modo real la ves antes de enviarla. En simulación no sale del equipo.
 - Small se equivoca con siglas y nombres técnicos. En la simulación escribió «SP32» por «ESP32». En el seguimiento simulado no se puede corregir. En modo real, sí.
+- **Small confunde a veces «Alfredo» con «Alfred»**, y entonces la conversación empieza. Con voz sintética ocurrió en 4 de 24 audios. La regla y el reconocedor son los de las prácticas 16B y 17.
 - Cualquier voz cercana puede contar como tuya durante una escucha. No se identifica a quien habla.
 - La respuesta se prepara entera antes de sonar, para saber qué eco hay que restar. Con una respuesta larga son varios segundos de espera.
 - Las respuestas de prueba no dicen nada sobre la comprensión ni la calidad en modo real.
