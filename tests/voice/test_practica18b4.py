@@ -190,12 +190,36 @@ def test_dos_interrupciones_seguidas(make):
     app = bench.app
     bench.ready()
     app.start(), bench.review(), bench.hold("lectura"), app.send.invoke(), bench.reach("lectura")
-    assert app.state["text"] == "Ya puedes interrumpir" and "Quedan" in app.count["text"] and not app.talking  # Como la primera vez.
+    assert "Quedan" in app.count["text"] and not app.talking  # Como la primera vez.
+    # Aconseja esperar, sin impedir otra interrupción ni ocultar que escucha.
+    assert app.state["text"] == "Deja que Serena termine" and "espera a «Puedes seguir»" in app.guide["text"]
+    assert "Si le hablas, también se calla y te escucha" in app.guide["text"] and "EN USO" in app.mic["text"]
     bench.release("lectura")
     bench.wait(lambda: app.review is not None and app.edit.get("1.0", "end-1c") == THREE)
     assert app.review.before == 2 and len(bench.requests) == 2
     app.send.invoke(), bench.wait()
     assert [t for r, t in talked(bench.requests[2]) if r != "app"] == [ONE, A1, TWO, A2, THREE] and app.history[-1].end == lab.SPENT
+    assert "Se completaron los tres turnos. Quedó sin probar el seguimiento" in shown(app) and "Toma 4 de 4" in app.count["text"]
+
+
+def test_el_consejo_de_esperar_solo_sale_tras_interrumpir(make):
+    bench = make(("Alfred", ONE, TWO) + ("Alfred", ONE) * 2, (None, None, TWO, None, None), (A1, A2, A1, A2, A1),
+                 records=[heard(), heard(), heard(), QUIET, *[heard() for _ in range(4)], QUIET])
+    app, found = bench.app, []
+    bench.ready()
+    inner = app.phase
+
+    def phase(value, now):
+        inner(value, now)
+        if isinstance(value, tuple) and value[2] == obs.LISTENING:
+            found.append(app.state["text"])
+    app.phase = phase
+    app.start(), bench.wait()
+    assert found == ["Ya puedes interrumpir"] * 2  # Siguió primero. En la segunda lectura aún toca interrumpir.
+    app.repeat.invoke(), app.entry.invoke(), app.start(), bench.review(), app.send.invoke(), bench.wait()
+    assert found[2:] == ["Ya puedes interrumpir"] * 2  # Sin seguimiento no hay ningún «Puedes seguir» que esperar.
+    app.start(), bench.wait()
+    assert found[4:] == ["Escucha a Serena en silencio…"]
 
 
 def test_f9_pregunta_sin_llamar_y_solo_mientras_espera_el_nombre(make):
@@ -384,6 +408,19 @@ def test_un_cierre_confirmado_tras_cancelar_retira_la_alarma(make):
     bench.wait()
 
 
+def test_la_comprobacion_se_ve_hasta_la_conversacion_siguiente(make):
+    bench = make(("Alfred", ONE, THREE, "Alfred", "Eso es todo"), (TWO,), records=[heard() for _ in range(5)])
+    app, session = bench.app, bench.scene.session
+    double = session.source = session.gate.inner = lab.Double(0)
+    bench.ready()
+    app.start(), bench.review(), app.send.invoke(), bench.wait()
+    assert lab.RECEIVED in shown(app) and shown(app).count(THREE) == 2 and not double.received
+    app.start()
+    assert lab.RECEIVED not in shown(app)
+    bench.wait()
+    assert app.history[-1].end == lab.FAREWELL and lab.RECEIVED not in shown(app) and ONE not in everywhere(bench.root)
+
+
 def test_otra_conversacion_no_hereda_nada(make):
     bench = make(("Alfred", ONE, "Alfred", THREE), (TWO, None), (A1, A3), records=[*[heard()] * 4, QUIET])
     app = bench.app
@@ -471,7 +508,10 @@ def test_en_modo_real_se_confirma_cada_envio_y_nunca_hay_un_cuarto(make):
     assert app.send["text"] == "Enviar esta pregunta a OpenAI" and app.drop["text"] == "No enviar" and on(app) == [True, False, True]
     assert app.hint["text"].startswith("Se envía este texto con la fecha y la hora.") and "Puede generar costes" in app.hint["text"]
     assert not bench.requests and "CERRADO" in app.mic["text"] and app.edit.get("1.0", "end-1c") == ONE
-    write(app.edit, ONE + " ¿Y la verde?"), app.send.invoke()  # También se corrige la primera.
+    bench.hold("lectura")
+    write(app.edit, ONE + " ¿Y la verde?"), app.send.invoke(), bench.reach("lectura")  # También se corrige la primera.
+    assert app.state["text"] == "Ya puedes interrumpir"  # Confirmar la pregunta no es haber interrumpido.
+    bench.release("lectura")
     bench.wait(lambda: app.review is not None and app.review.origin == CUT_IN)
     assert "tu mensaje anterior y su respuesta, un aviso de que cortaste la lectura, la fecha y la hora" in app.hint["text"]
     assert app.send["text"] == "Enviar a OpenAI texto y contexto" and on(app) == [True] * 3 and len(bench.requests) == 1

@@ -43,7 +43,9 @@ NAMED, KEPT, FAILED = "solo el nombre", "recuerdo no guardado", "falló"
 SPENT, DRY = "límite de continuaciones", "límite de consultas"
 SILENCE, UNFOLLOWED = "nadie siguió", "seguimiento desactivado"
 SCREEN, TIME, UNSURE, EARLY = "respuesta solo en pantalla", "límite de la sesión", "continuación dudosa", "voz antes de la señal"
+UNFINISHED = "continuación incompleta"  # Sonó algo que no acabó a tiempo. No es silencio ni una frase.
 CLOSED, UNCLOSED = "cierres", "cierres sin confirmar"
+DENIED = "textos rechazados con «Yo no hablé»"
 
 LOCAL = "Esa frase no se envía: termina la conversación o es solo el nombre. Corrígela o descártala."
 NO_MEMORY = "En esta práctica no guardo recuerdos. No envié nada."
@@ -51,6 +53,7 @@ NOT_CLEAR = "No entendí bien lo que dijiste. No envié nada."
 TOO_SOON = "Empezaste a hablar antes de la señal y pudo faltar el principio. No envié nada."
 JUST_NAME = "Solo oí el nombre. La pregunta va después del saludo."
 NOBODY = "Pasó un minuto sin que me llamaras. Pulsa F8 para volver a empezar."
+TIME_UP = "Se acabó el tiempo de esta conversación. Pulsa F8 para volver a empezar."
 BROKEN = "El audio falló. Revisa el micrófono y las bocinas."
 RECEIVED = "Esto recibió el proveedor simulado en la última petición"
 NO_MORE = "No quedan consultas en esta ventana. Copia el resumen y, para otra prueba, vuelve a abrir la práctica."
@@ -97,14 +100,24 @@ class Double(lab.Double):
              "cuenta para saber cuánto avanzó el motor. Dos señales desfasadas indican el sentido. Al encender no conoce la "
              "posición, así que primero busca una marca de referencia.")
 
+    def __init__(self, delay=.8):
+        super().__init__(delay)
+        self.received = []
+
+    def forget(self):
+        """Entrega lo recibido y lo suelta. Una consulta abandonada que siga en marcha anota en la lista anterior."""
+        seen, self.received = self.received, []
+        return seen
+
     def complete(self, instructions, items, tools, timeout, allow_tools=True):
+        received = self.received  # La de esta conversación, aunque acabe durante la espera.
         self.closed.wait(self.delay)
-        self.received = tuple((item.role, item.text) for item in items)
-        mine = [text for role, text in self.received if role == "user"]
+        received[:] = [(item.role, item.text) for item in items]
+        mine = [text for role, text in received if role == "user"]
         if len(mine) < 2:
             return Reply(self.FIXED)
-        told = [sum(role == "app" and note in text for role, text in self.received) for note in (INTERRUPTED, WHOLE)]
-        n, answers = numero(len(mine)), sum(role == "assistant" for role, _ in self.received)
+        told = [sum(role == "app" and note in text for role, text in received) for note in (INTERRUPTED, WHOLE)]
+        n, answers = numero(len(mine)), sum(role == "assistant" for role, _ in received)
         notes = (f"{'un aviso' if told[0] == 1 else numero(told[0]) + ' avisos'} de que me cortaste" if told[0] else
                  "ningún aviso de que me cortaste") + (" y otro de que hablaste al final" if told[1] else "")
         return Reply(f"Respuesta de prueba {n}. No sé qué me dijiste, solo cuento lo que recibí. Llegaron {n} mensajes tuyos, "
@@ -187,7 +200,7 @@ class Charla:
 
     def run(self):
         """Devuelve la conversación terminada. El hilo empieza y acaba vacío."""
-        sent = self.gate.sent
+        sent, source = self.gate.sent, self.engine.session.source
         self.reader.chosen, self.reader.closing = self.chosen, lambda: self.notify("closing")
         self.agent.reset()
         try:
@@ -203,6 +216,7 @@ class Charla:
             end, why = FAILED, BROKEN  # Sin detalles, que podrían llevar texto.
         finally:
             self.agent.reset()
+            seen = source.forget() if isinstance(source, Double) else ()
         if self.cancel.is_set():
             raise InterruptedError
         if why:
@@ -212,8 +226,7 @@ class Charla:
                 self._note(end=FAILED)
             self.say("Aviso", why)
         if self.engine.simulated and self.gate.sent > sent:
-            self.say(RECEIVED, "\n".join(f"{i} · {WHO[role]}: {line}" for i, (role, line) in
-                                         enumerate(self.engine.session.source.received, 1)))
+            self.say(RECEIVED, "\n".join(f"{i} · {WHO[role]}: {line}" for i, (role, line) in enumerate(seen, 1)))
         return Talk(end, tuple(self.steps), self.follow, why)
 
     def _run(self):
@@ -262,7 +275,7 @@ class Charla:
         while True:
             left = int(min(self.limit, idle) - monotonic())
             if left < 3:
-                raise TrialError(NOBODY)
+                raise TrialError(NOBODY if idle < self.limit else TIME_UP)
             self.ask_now.clear()
             first = reader._listen("nombre", cancel, self.emit, seconds=left, source=reader._until(self.ask_now))
             manual = self.ask_now.is_set()
@@ -271,6 +284,8 @@ class Charla:
             self.threshold = first.threshold
             self._speak([reader.greeting], "greeting")
             cancel.wait(TAIL)
+            if monotonic() >= self.limit:  # Reconocer el nombre y saludar también gastan. Una pregunta empezada no se acorta.
+                raise TrialError(TIME_UP)
             heard = reader._listen("pregunta", cancel, self.emit, threshold=self.threshold, seconds=QUESTION, phrase=PHRASE,
                                    source=reader.source)
             idle = monotonic() + IDLE
@@ -296,9 +311,10 @@ class Charla:
         heard = reader._listen("seguimiento", cancel, self.emit, threshold=self.threshold, seconds=FOLLOW_LISTEN, phrase=PHRASE,
                                start=FOLLOW, source=reader.source)
         if heard.audio is None:
-            if heard.reason == "frase incompleta":
-                self.say("Aviso", heard.advice)
-            return None, SILENCE
+            if heard.reason != "frase incompleta":
+                return None, SILENCE
+            self.say("Aviso", heard.advice)
+            return None, UNFINISHED
         begin = heard.activity.start - (reader.live or 0.)
         if begin < EDGE:
             self.say("Aviso", TOO_SOON)
@@ -351,6 +367,7 @@ class Charla:
             self._note(end=EXPIRED if review.why == EXPIRED else DISCARDED)
             if review.why == ALONE and origin == CUT_IN:
                 self.steps = list(self.engine.excuse(self.step, self.steps))
+                tally[DENIED] += 1
             else:
                 tally[LATE if review.why == EXPIRED else DROPPED] += 1
             return None
@@ -491,6 +508,15 @@ def met(name, talk):
     return talk.end == DISCARDED and len(steps) == 2 and cuts == [True]
 
 
+def gap(name, talk):
+    """Qué quedó sin probar si se completaron los tres turnos por un solo camino, o «». No cambia el veredicto."""
+    origins = {s.origin for s in talk.steps}
+    if name != CHAT or len(talk.steps) < SENDS or any(s.end != ANSWERED for s in talk.steps) or {CUT_IN, FOLLOWED} <= origins:
+        return ""
+    missing, when = ("el seguimiento", "durante la lectura") if CUT_IN in origins else ("la interrupción", "al terminar la lectura")
+    return f"Se completaron los tres turnos. Quedó sin probar {missing}, porque las dos continuaciones llegaron {when}"
+
+
 def _lines(name, talk, i):
     """Una intervención: qué pasó con el texto, cómo se leyó la respuesta y sus tiempos."""
     step, take = talk.steps[i], talk.steps[i].take
@@ -544,8 +570,8 @@ def summary(history, engine, steps, discarded=None, failures=(), redone=(), uncl
             lines += _lines(steps[i], talk, j)
     lines += ["En toda la ventana, también en conversaciones repetidas, canceladas o fallidas:",
               f"· Interrupciones: cortes {count[CUTS]} · detecciones sin corte {count[UNCUT]} · sin que hablaras {count[ALONE]}",
-              f"· Textos por confirmar {count[HEARD]} · confirmados {count[SENT]} · descartados {count[DROPPED]} · caducados "
-              f"{count[LATE]}",
+              f"· Textos por confirmar {count[HEARD]} · confirmados {count[SENT]} · descartados {count[DROPPED]} · rechazados con «Yo no "
+              f"hablé» {count[DENIED]} · caducados {count[LATE]}",
               lab._asked(engine.gate, simulated),
               f"· Escuchas terminadas con el micrófono cerrado {count[CLOSED]} · sin confirmar {count[UNCLOSED]}"]
     if rejected:
@@ -554,9 +580,9 @@ def summary(history, engine, steps, discarded=None, failures=(), redone=(), uncl
     lines += parada._pace([s.take for _, t in talks for s in t.steps if s.take is not None])
     lines += lab._lost(discarded, failures, redone, unclosed, hung)
     if len(history) == len(steps):
-        good = [met(steps[i], talk) for i, talk in talks]
-        lines += [f"{steps[i]}: {'salió como pedía la consigna' if ok else 'no salió como pedía la consigna'}." for (i, _), ok in
-                  zip(talks, good)]
+        for i, talk in talks:
+            verdict = f"{steps[i]}: {'salió' if met(steps[i], talk) else 'no salió'} como pedía la consigna"
+            lines.append(". ".join(filter(None, (verdict, gap(steps[i], talk)))) + ".")
     else:
         lines.append(f"Prueba incompleta, {len(history)} de {len(steps)} pasos.")
     lines.append("«Tu decisión» y «hasta que hablaste» son tu tiempo, no latencia. «IA» y «hasta la voz» cuentan desde que el texto "

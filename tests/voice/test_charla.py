@@ -55,6 +55,7 @@ class Scene:
         self.cancel, self.ask_now, self.notes, self.scripts, self.played = Event(), Event(), [], [], []
         self.readings, self.open, self.kinds, self.chosen = list(readings), None, [], CHOSEN
         self.wait = lambda kind: None  # La ventana lo usa para detener el hilo de audio en un punto.
+        self.limits = []  # Segundos que se pidieron en cada escucha breve.
         self.records = iter([heard() for _ in texts] if records is None else records)
         self.small = Mock()
         self.small.transcribe.side_effect = [([segment(t)], None) for t in texts]
@@ -81,6 +82,7 @@ class Scene:
         kind = "seguimiento" if start else "pregunta" if threshold is not None else "nombre"
         self._enter(kind)
         assert seconds > 0 and (start is None or start == lab.FOLLOW)
+        self.limits.append(seconds)
         emit("opening", None)
         emit("stage", kind)
         self.wait(kind)
@@ -386,8 +388,18 @@ def test_un_seguimiento_dudoso_termina_sin_enviar(scene):
         s = scene(("Alfred", ONE, text))
         talk = s.run()
         assert talk.end == lab.UNSURE and len(s.requests) == 1 and ("Aviso", lab.NOT_CLEAR) in s.said and len(talk.steps) == 1
-    s = scene(("Alfred", ONE), records=[heard(), heard(), replace(QUIET, reason="frase incompleta")])
-    assert s.run().end == lab.SILENCE and s.said[-2] == ("Aviso", QUIET.advice)
+
+
+@pytest.mark.parametrize("reason, end", [("sin actividad", lab.SILENCE), ("solo sonidos breves", lab.SILENCE),
+                                         ("frase incompleta", lab.UNFINISHED)])
+def test_el_control_solo_aprueba_si_nadie_siguio(scene, reason, end):
+    """Un sonido que no terminó no se puede evaluar: no es silencio, no se envía y no abre otra escucha."""
+    s = scene(records=[heard(), heard(), replace(QUIET, reason=reason)])
+    talk = s.run(step=3)
+    assert talk.end == end and lab.met(CONTROL, talk) == (end == lab.SILENCE) and not lab.met(CHAT, talk)
+    assert (("Aviso", QUIET.advice) in s.said) == (end == lab.UNFINISHED)
+    assert s.mics == ["nombre", "pregunta", "lectura", "seguimiento"] and len(s.requests) == len(talk.steps) == 1
+    assert f"Control: {'salió' if end == lab.SILENCE else 'no salió'} como" in lab.summary([*READY, talk, talk], s.engine, lab.STEPS)
 
 
 def test_sin_seguimiento_aun_se_puede_interrumpir(scene):
@@ -432,6 +444,57 @@ def test_el_tiempo_de_la_sesion_deja_de_abrir_el_microfono(scene, monkeypatch):
         monkeypatch.setattr(lab, "SESSION", limit)  # No alcanza para leer la respuesta con el micrófono abierto.
         s = scene(("Alfred", ONE, TWO), records=[heard(), heard(), heard(), QUIET])
         assert s.run().end == end and s.mics == mics
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Solo avanza cuando la prueba lo dice."""
+    now = SimpleNamespace(value=0.)
+    monkeypatch.setattr(lab, "monotonic", lambda: now.value)
+    return now
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+@pytest.mark.parametrize("now, opens", [(299.9, True), (300., False), (305., False)])
+def test_el_plazo_se_mira_otra_vez_antes_de_abrir_la_pregunta(scene, clock, now, opens, by_hand):
+    """Reconocer el nombre y saludar también gastan tiempo. Una pregunta empezada a tiempo no se acorta."""
+    def pressed(s):
+        s.ask_now.set()
+        return replace(QUIET, threshold=-48.)
+    s = scene((ONE,) if by_hand else ("Alfred", ONE), records=[pressed if by_hand else heard(), heard()])
+    s.wait = lambda kind: setattr(clock, "value", now) if kind == "salida" else None
+    result = s.run()
+    if opens:
+        assert result.end == lab.TIME and s.mics == ["nombre", "pregunta"] and s.limits[1] == lab.QUESTION and len(s.requests) == 1
+    else:
+        assert isinstance(result, TrialError) and str(result) == lab.TIME_UP and s.mics == ["nombre"] and not s.requests
+        assert not s.engine.gate.sent and s.open is None
+
+
+def test_el_aviso_dice_que_plazo_se_agoto(scene, clock):
+    def asleep(s):
+        clock.value += 59
+        return QUIET
+    s = scene(records=[asleep])
+    assert str(s.run()) == lab.NOBODY
+    clock.value = 0
+    s = scene([""] * 5, records=[heard() for _ in range(10)])  # Con cada pregunta fallida empieza otro minuto, pero no otra sesión.
+    s.small.transcribe.side_effect = [([segment(t)], None) for t in ("Alfred", "") * 5]
+    s.wait = lambda kind: setattr(clock, "value", clock.value + 59.5) if kind == "nombre" else None
+    assert str(s.run()) == lab.TIME_UP and s.mics == ["nombre", "pregunta"] * 5 and not s.requests
+
+
+@pytest.mark.parametrize("where", ["decisión", "pensando", "lectura", "salida"])
+def test_ninguna_espera_abre_el_seguimiento_fuera_de_plazo(scene, clock, where):
+    def late():
+        clock.value = lab.SESSION - lab.FOLLOW + .1
+
+    s = scene(("Alfred", ONE, THREE), [TWO] if where == "decisión" else [],
+              [lambda: (late() if where == "pensando" else None, "Es corta." if where == "salida" else A1)[1], A2])
+    s.wait = lambda kind: late() if kind == where and s.requests else None
+    talk = s.run(lambda review: (late(), yes(review)))
+    assert talk.end == lab.TIME and "seguimiento" not in s.mics and talk.steps[-1].end == lab.ANSWERED
+    assert s.mics[2:] == ["lectura"] * (where in ("decisión", "lectura")) and len(s.requests) == 1 + (where == "decisión")
 
 
 def test_tres_consultas_en_toda_la_ventana(scene):
@@ -645,6 +708,40 @@ def test_el_proveedor_simulado_identifica_cada_turno(scene):
     assert "ningún aviso de que me cortaste y otro de que hablaste al final" in double.complete("", late, [], 9).text
 
 
+def doubled(s, kind=lab.Double, delay=0):
+    s.session.source = s.session.gate.inner = kind(delay)
+    return s.session.source
+
+
+def test_el_proveedor_de_prueba_suelta_lo_recibido_al_acabar(scene):
+    """La ventana ya lo muestra. En el proveedor no debe quedar nada para la conversación siguiente."""
+    s = scene(("Alfred", ONE, THREE, "Alfred", "Eso es todo"), [TWO], records=[heard() for _ in range(5)])
+    double = doubled(s)
+    s.run(yes)
+    assert s.said[-1][0] == lab.RECEIVED and THREE in s.said[-1][1] and not double.received
+    assert s.run().end == lab.FAREWELL and not double.received and [who for who, _ in s.said].count(lab.RECEIVED) == 1
+    s = scene(readings=[TrialError("Falta el micrófono.")])  # Un fallo después de una respuesta.
+    double = doubled(s)
+    assert s.run().end == lab.FAILED and s.said[-1][0] == lab.RECEIVED and ONE in s.said[-1][1]
+    assert not double.received
+
+
+def test_una_consulta_abandonada_tampoco_deja_el_texto(scene):
+    """Al cancelar, el hilo de la consulta sigue esperando. Lo que anote después no puede quedar a mano."""
+    s = scene()
+
+    class Slow(lab.Double):
+        def complete(self, *args):
+            s.cancel.set()
+            return super().complete(*args)
+    double = doubled(s, Slow, .4)
+    assert isinstance(s.run(), InterruptedError) and s.engine.gate.answered == 0 and not double.received
+    limit = monotonic() + 5
+    while not s.engine.gate.answered and monotonic() < limit:
+        sleep(.01)
+    assert s.engine.gate.answered == 1 and not double.received and not any(who == lab.RECEIVED for who, _ in s.said)
+
+
 def test_las_instrucciones_piden_los_datos_que_faltan(scene):
     s = scene(records=[heard(), heard(), QUIET])
     s.run()
@@ -712,6 +809,46 @@ def test_el_resumen_separa_origen_cortes_decisiones_y_tiempos(scene):
         assert part in text, part
     assert "Sin saludo" not in text and "sin que hablaras. Los datos" not in text and "Prueba incompleta, 3 de 4" in lab.summary(
         [*READY, chat], s.engine, lab.STEPS)
+
+
+TEXTS = "Textos por confirmar {} · confirmados {} · descartados {} · rechazados con «Yo no hablé» {} · caducados {}"
+
+
+def test_dos_interrupciones_completan_los_turnos_sin_probar_el_seguimiento(scene):
+    """La primera serie con micrófono: dos cortes confirmados y, en el control, un corte que la persona no provocó."""
+    s = scene(("Alfred", ONE) * 2, [TWO, THREE, TWO], [A1, A2, A3, A1])
+    chat, quiet = s.run(yes), s.run(lambda r: r.discard(alone=True), step=3)
+    text = lab.summary([*READY, chat, quiet], s.engine, lab.STEPS)
+    assert "Conversación de tres turnos: no salió como pedía la consigna. Se completaron los tres turnos" in text
+    assert "Quedó sin probar el seguimiento" in text and "Control: no salió como pedía la consigna." in text and "falso corte" in text
+    assert TEXTS.format(3, 2, 0, 1, 0) in text and "cortes 3 · detecciones sin corte 0 · sin que hablaras 1" in text
+    assert "Peticiones al proveedor simulado 4, respondidas 4" in text and "cerrado 7 · sin confirmar 0" in text
+    assert not lab.met(CHAT, chat) and not lab.met(CONTROL, quiet) and not lab.gap(CONTROL, quiet)
+
+
+def test_que_quedo_sin_probar(scene):
+    follows = scene(("Alfred", ONE, TWO, THREE)).run()
+    assert "Quedó sin probar la interrupción" in lab.gap(CHAT, follows) and not lab.gap(CONTROL, follows)
+    both = scene(("Alfred", ONE, THREE), [TWO]).run(yes)
+    dropped = scene(readings=[TWO, THREE]).run(lambda r: yes(r) if r.text == TWO else no(r))
+    broken = scene(readings=[TWO, THREE], replies=[A1, A2, ModelError("Sin saldo.")]).run(yes)
+    assert len(dropped.steps) == len(broken.steps) == 3 and not any(lab.gap(CHAT, t) for t in (both, dropped, broken))
+
+
+@pytest.mark.parametrize("decide, counts", [(yes, (1, 1, 0, 0, 0)), (no, (1, 0, 1, 0, 0)), (lambda r: r.discard(alone=True), (1, 0, 0, 1, 0)),
+                                            (None, (1, 0, 0, 0, 1))])
+def test_cada_texto_se_cuenta_una_vez_y_en_su_sitio(scene, monkeypatch, decide, counts):
+    monkeypatch.setattr(before, "DECIDE", .15)
+    s = scene(readings=[TWO], records=[heard(), heard(), QUIET])
+    assert TEXTS.format(*counts) in lab.summary([*READY, s.run(decide)], s.engine, lab.STEPS)
+
+
+def test_yo_no_hable_sin_transcripcion_no_cuenta_ningun_texto(scene):
+    s = scene(readings=[refused(frase.DOUBTFUL)])
+    talk = s.engine.mark(3, s.run(step=3))
+    text = lab.summary([*READY, talk, talk], s.engine, lab.STEPS)
+    assert TEXTS.format(0, 0, 0, 0, 0) in text and "sin que hablaras 1" in text
+    assert not lab.met(CONTROL, talk) and "Control: no salió" in text and "falso corte" in text
 
 
 def test_las_cifras_cercanas_a_la_decision_solo_salen_con_yo_no_hable(scene):

@@ -47,13 +47,13 @@ class Practica18B4(Practica18B3):
         "con el micrófono cerrado.")
     GUIDES = {
         CALIBRATION: QUIET, REFERENCE: QUIET,
-        CHAT: f"Di «Alfred», espera el saludo y pregunta «{ONE}» Interrumpe la lectura con «{TWO}» y confirma. Con «Puedes seguir», "
-              f"pregunta «{THREE}»",
+        CHAT: f"Di «Alfred», espera el saludo y pregunta «{ONE}» Interrumpe la lectura con «{TWO}» y confirma. Deja terminar la "
+              f"segunda respuesta y, con «Puedes seguir», pregunta «{THREE}»",
         CONTROL: "Llama y haz una pregunta. Después no hables ni teclees: Serena termina y la escucha se cierra sola. Si se calla sin "
                  "que hables, pulsa «Yo no hablé»."}
 
     def __init__(self, root, loader=None, scanner=cortes.scan, run=lab.measure, real=False):
-        self.follow, self.ask_now, self.stage = True, None, None
+        self.follow, self.ask_now, self.stage, self.cut_in = True, None, None, False
         super().__init__(root, loader or partial(lab.load, simulated=not real), scanner, run, real)
         root.bind("<KeyRelease-F9>", lambda _: self.ask())
 
@@ -131,7 +131,7 @@ class Practica18B4(Practica18B3):
             self.edit.configure(state="normal")  # Aquí todos los textos salen de un dictado y se pueden corregir.
 
     def decide(self, review):
-        self.review = review
+        self.review, self.cut_in = review, review.origin == CUT_IN
         self.fill(visible(review.text or ""))
         self.state["text"] = "¿Esto querías decir?" if review.origin == CUT_IN or not self.real else "¿Envío esto a OpenAI?"
         self.guide["text"] = ("El micrófono está cerrado. Corrige el texto si hace falta y elige con un botón." if review.cut or
@@ -185,7 +185,9 @@ class Practica18B4(Practica18B3):
 
     def result(self, step):
         last = self.history[-1]
-        return lab.told(self.STEPS[step], last) if isinstance(last, Talk) else "preparación"
+        if not isinstance(last, Talk):
+            return "preparación"
+        return ". ".join(filter(None, (lab.told(self.STEPS[step], last), lab.gap(self.STEPS[step], last))))
 
     # Trabajo
 
@@ -201,7 +203,7 @@ class Practica18B4(Practica18B3):
     def action(self, notify):
         engine, chosen, run, step, follow = self.clip, self.chosen, self.run, len(self.history), self.follow
         prepared, marks, ask_now = tuple(self.history[:2]), self.MARKS(), Event()
-        self.marks, self.ask_now = marks, ask_now
+        self.marks, self.ask_now, self.cut_in = marks, ask_now, False
         return lambda token: run(engine, step, follow, ask_now, chosen, prepared, marks, token, lambda phase: notify(token, phase))
 
     def quiet(self):
@@ -239,12 +241,14 @@ class Practica18B4(Practica18B3):
                 self.count["text"] = f"{self.place}    ·    {self.STEPS[len(self.history)]}"
                 self.guide["text"] = "Espera la señal para hablar."
             elif isinstance(value, tuple) and value[2] == LISTENING:
+                opened = "El micrófono está abierto mientras Serena lee. "
                 if self.still:
-                    self.state["text"] = "Escucha a Serena en silencio…"
+                    self.state["text"], self.guide["text"] = "Escucha a Serena en silencio…", opened + "No hables ni teclees."
+                elif self.cut_in and self.follow:  # Falta probar el seguimiento. Es un consejo: otra interrupción también vale.
+                    self.state["text"] = "Deja que Serena termine"
+                    self.guide["text"] = f"Para esta prueba, espera a «Puedes seguir». {opened}Si le hablas, también se calla y te escucha."
                 else:
-                    self.state["text"] = "Ya puedes interrumpir"
-                self.guide["text"] = ("El micrófono está abierto mientras Serena lee. "
-                                      + ("No hables ni teclees." if self.still else "Si le hablas, se calla y te escucha."))
+                    self.state["text"], self.guide["text"] = "Ya puedes interrumpir", opened + "Si le hablas, se calla y te escucha."
             elif value == "analysis":
                 self.guide["text"] = "El micrófono está cerrado. Esc cancela."
 

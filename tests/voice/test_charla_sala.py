@@ -247,7 +247,8 @@ def test_teclear_no_interrumpe_ni_sigue(world):
     keys = np.concatenate([typing(SIZE, seed=i) for i in range(800)])
     w = world(["Alfred", ONE], [NAME, ASKED, keys * .3], typed=(3.,))
     talk = w.run()
-    assert talk.end in (lab.SILENCE, lab.UNSURE, lab.EARLY) and talk.steps[0].take.phrase is None and len(w.provider.requests) == 1
+    assert talk.end == lab.UNFINISHED and talk.steps[0].take.phrase is None and len(w.provider.requests) == 1
+    assert w.log[-1] == "breve" and not lab.met(lab.CONTROL, talk)  # Un ruido sin final no es silencio, y no se escucha otra vez.
 
 
 def test_descartar_no_vuelve_a_escuchar(world):
