@@ -116,7 +116,7 @@ Lo que consta:
 
 - Una llamada y dos interrupciones confirmadas. Las dos cortaron la lectura. Respondió a los tres turnos y leyó la última respuesta con el micrófono cerrado.
 - No hubo ningún seguimiento tras una respuesta. **Falta probarlo.**
-- En el control hubo un corte que la persona no provocó. Lo rechazó con «Yo no hablé» y no salió otra consulta. La causa no se conoce.
+- En el control hubo un corte y la persona marcó «Yo no hablé». No salió otra consulta. La causa no se conoce.
 - Cuatro peticiones al proveedor simulado, sin herramientas, y todos los cierres confirmados.
 
 Lo que contó la persona: le resultó natural interrumpir y conversar, supo cuándo se le escuchaba y la espera le pareció cómoda.
