@@ -11,7 +11,12 @@
 - La ventana dice qué contexto viaja con cada texto antes de confirmarlo.
 - «Yo no hablé» añade al resumen el nivel y la actividad de Silero al decidir. Es diagnóstico y no cambia la detección.
 - La escucha breve admite un micrófono elegido. Sin él usa el predeterminado, como antes. La ventana y el resumen de la 18B.3 separan en métodos lo que la nueva cambia y se comportan igual.
-- Probada con dobles y en simulación a ritmo real, a 44.1 y 48 kHz. Pendiente de la prueba física. La 18B.3 se integró en la PR 23.
+- El límite de cinco minutos se mira también justo antes de abrir la pregunta. Un nombre reconocido al final podía abrirla fuera de plazo.
+- Un sonido que no acaba a tiempo en el seguimiento termina por «continuación incompleta». Ya no pasa por silencio ni aprueba el control.
+- El proveedor de prueba suelta lo que recibió al acabar cada conversación, también si se cancela durante la consulta.
+- Tras una interrupción, la ventana aconseja dejar terminar la segunda lectura. Otra interrupción sigue valiendo, y el resumen dice qué quedó sin probar.
+- Los textos rechazados con «Yo no hablé» se cuentan aparte de los descartados.
+- Probada con dobles, en simulación a ritmo real y en una primera serie con micrófono y bocinas: tres turnos con dos interrupciones y un corte sin hablar en el control. Falta el seguimiento con audio real. La 18B.3 se integró en la PR 23.
 
 ## Práctica 18B.3 · Cambiar de rumbo mientras Serena habla
 
