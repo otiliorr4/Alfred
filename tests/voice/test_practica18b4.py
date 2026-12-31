@@ -203,8 +203,8 @@ def test_dos_interrupciones_seguidas(make):
 
 
 def test_el_consejo_de_esperar_solo_sale_tras_interrumpir(make):
-    bench = make(("Alfred", ONE, TWO) + ("Alfred", ONE) * 2, (None, None, TWO, None, None), (A1, A2, A1, A2, A1),
-                 records=[heard(), heard(), heard(), QUIET, *[heard() for _ in range(4)], QUIET])
+    bench = make(("Alfred", ONE, TWO) + ("Alfred", ONE) * 3, (None, None, TWO, None, None, None), (A1, A2, A1, A2, A1, A1),
+                 records=[heard(), heard(), heard(), QUIET, *[heard() for _ in range(4)], QUIET, heard(), heard(), QUIET])
     app, found = bench.app, []
     bench.ready()
     inner = app.phase
@@ -218,8 +218,10 @@ def test_el_consejo_de_esperar_solo_sale_tras_interrumpir(make):
     assert found == ["Ya puedes interrumpir"] * 2  # Siguió primero. En la segunda lectura aún toca interrumpir.
     app.repeat.invoke(), app.entry.invoke(), app.start(), bench.review(), app.send.invoke(), bench.wait()
     assert found[2:] == ["Ya puedes interrumpir"] * 2  # Sin seguimiento no hay ningún «Puedes seguir» que esperar.
+    app.repeat.invoke(), app.entry.invoke(), app.start(), bench.wait()
+    assert app.follow and found[4:] == ["Ya puedes interrumpir"]  # No se arrastra de la conversación anterior.
     app.start(), bench.wait()
-    assert found[4:] == ["Escucha a Serena en silencio…"]
+    assert found[5:] == ["Escucha a Serena en silencio…"]
 
 
 def test_f9_pregunta_sin_llamar_y_solo_mientras_espera_el_nombre(make):
