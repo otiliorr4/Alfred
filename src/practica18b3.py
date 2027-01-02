@@ -33,8 +33,25 @@ class Practica18B3(Practica18B2):
         CONTROL: "No hables ni teclees. Serena debería terminar sola. Si se calla, pulsa «Yo no hablé».",
         REAL: TALK + "revisa el texto y decide si lo envías."}
 
+    LONGEST = lab.LIMIT  # Segundos de un ensayo entero.
+    KIND = Trial  # Lo que devuelve un ensayo terminado.
+    BEGIN = "El micrófono sigue cerrado. Se abrirá cuando Serena vaya a leer la respuesta."
+    PREPARED = "Preparación lista. Puedes cambiar la pregunta de arriba antes de empezar."
+
     def __init__(self, root, loader=None, scanner=cortes.scan, run=lab.measure, real=False):
         self.real = real
+        self.write(real)
+        self.review = self.entry = None
+        self.asked, self.talk, self.before = lab.QUESTION, [], 0
+        super().__init__(root, loader or partial(lab.load, simulated=not real), scanner, run)
+        root.title(root.title() + ("   ·   MODO REAL" if real else "   ·   SIMULACIÓN"))
+        banner = tk.Label(root, text="MODO REAL   ·   Cada envío a OpenAI se confirma aparte y puede generar costes" if real else
+                          "SIMULACIÓN   ·   Respuestas de prueba, sin red ni costes", bg=RED if real else GOLD,
+                          fg="white" if real else NAVY, font=("Segoe UI", 10, "bold"), pady=3)
+        banner.pack(fill="x", before=root.winfo_children()[0])
+
+    def write(self, real):
+        """Los textos de cada modo."""
         self.STEPS = lab.REAL_STEPS if real else lab.STEPS
         self.DONE = f"{len(self.STEPS)} de {len(self.STEPS)}"
         self.NOTE = ("Un ensayo real con OpenAI, después de dos tomas de preparación." if real else
@@ -51,14 +68,6 @@ class Practica18B3(Practica18B2):
                "la confirmación y qué contexto recibiría la IA.\n\n")
             + "Elige el micrófono USB y las bocinas, con un volumen algo mayor de lo habitual, y no los cambies después. Las dos "
               "primeras tomas son en silencio.")
-        self.review = self.entry = None
-        self.asked, self.talk, self.before = lab.QUESTION, [], 0
-        super().__init__(root, loader or partial(lab.load, simulated=not real), scanner, run)
-        root.title(root.title() + ("   ·   MODO REAL" if real else "   ·   SIMULACIÓN"))
-        banner = tk.Label(root, text="MODO REAL   ·   Cada envío a OpenAI se confirma aparte y puede generar costes" if real else
-                          "SIMULACIÓN   ·   Respuestas de prueba, sin red ni costes", bg=RED if real else GOLD,
-                          fg="white" if real else NAVY, font=("Segoe UI", 10, "bold"), pady=3)
-        banner.pack(fill="x", before=root.winfo_children()[0])
 
     # La pregunta y la decisión, siempre en el mismo sitio
 
@@ -77,9 +86,7 @@ class Practica18B3(Practica18B2):
             widget.bind("<Tab>", lambda _: "break")
             return widget
 
-        name(0, "Tu pregunta")
-        self.entry = field(0, 1)
-        self.entry.insert("1.0", lab.QUESTION)
+        self.first_row(box, name, field)
         name(1, "Por confirmar")
         self.edit = field(1, 2)
         row = tk.Frame(box, bg=BG)
@@ -98,6 +105,11 @@ class Practica18B3(Practica18B2):
         self.hint = tk.Label(box, text="", bg=BG, fg=NAVY, anchor="w", justify="left", wraplength=690, font=("Segoe UI", 10))
         self.hint.grid(row=3, column=0, columnspan=2, sticky="ew")
         self.show()
+
+    def first_row(self, box, name, field):
+        name(0, "Tu pregunta")
+        self.entry = field(0, 1)
+        self.entry.insert("1.0", lab.QUESTION)
 
     pending = False  # Aquí no se valora: se decide dentro del ensayo.
 
@@ -202,12 +214,12 @@ class Practica18B3(Practica18B2):
     def report(self):
         """La conversación de este ensayo. El resumen, que es lo único que se copia, va detrás al terminar."""
         parts = [f"{who}: {visible(text)}" for who, text in self.talk]
-        if self.history and isinstance(self.history[-1], Trial) and not self.job:
-            parts.append(f"Resultado: {lab.told(self.STEPS[len(self.history) - 1], self.history[-1])}.")
+        if self.history and isinstance(self.history[-1], self.KIND) and not self.job:
+            parts.append(f"Resultado: {self.result(len(self.history) - 1)}.")
         if self.reportable and (len(self.history) == len(self.STEPS) or self.unclosed or self.hung):
             parts.append(self.summary())
         if not parts and len(self.history) >= 2:
-            parts.append("Preparación lista. Puedes cambiar la pregunta de arriba antes de empezar.")
+            parts.append(self.PREPARED)
         return "\n\n".join(parts) or self.INTRO
 
     def say(self, who, text):
@@ -231,16 +243,21 @@ class Practica18B3(Practica18B2):
     # Trabajo
 
     def start(self):
-        if self.job is None and self.clip is not None and 2 <= len(self.history) < len(self.STEPS):
-            try:
-                self.asked = lab.checked(self.entry.get("1.0", "end-1c"))
-            except TextoInvalido as exc:
-                self.state["text"], self.guide["text"] = "Revisa tu pregunta", str(exc)
-                return
-            if why := self.clip.short(self.asked):
-                self.state["text"], self.guide["text"] = "Faltan consultas", why
-                return
+        if self.job is None and self.clip is not None and 2 <= len(self.history) < len(self.STEPS) and not self.allowed():
+            return
         super().start()
+
+    def allowed(self):
+        """Si el ensayo puede empezar. Si no, dice por qué."""
+        try:
+            self.asked = lab.checked(self.entry.get("1.0", "end-1c"))
+        except TextoInvalido as exc:
+            self.state["text"], self.guide["text"] = "Revisa tu pregunta", str(exc)
+            return False
+        if why := self.clip.short(self.asked):
+            self.state["text"], self.guide["text"] = "Faltan consultas", why
+            return False
+        return True
 
     def action(self, notify):
         engine, chosen, run, step, question = self.clip, self.chosen, self.run, len(self.history), self.asked
@@ -254,10 +271,10 @@ class Practica18B3(Practica18B2):
             self.before = self.clip.gate.sent
         super().submit(kind, *args)
         if self.essay:
-            self.deadline = monotonic() + lab.LIMIT
+            self.deadline = monotonic() + self.LONGEST
             self.shut = True  # Un ensayo empieza con el micrófono cerrado.
             self.refresh("Un momento…")
-            self.guide["text"] = "El micrófono sigue cerrado. Se abrirá cuando Serena vaya a leer la respuesta."
+            self.guide["text"] = self.BEGIN
 
     def tick(self, now):
         super().tick(now)
@@ -297,13 +314,16 @@ class Practica18B3(Practica18B2):
                 self.state["text"] = "Ya puedes interrumpir"
 
     def finish(self, value):
-        engine, lost = self.clip, self.essay and (self.job.is_set() or not isinstance(value, Trial))
+        lost = self.essay and (self.job.is_set() or not isinstance(value, self.KIND))
         self.review = None
         self.fill("")
         super().finish(value)
-        if lost and not (self.closed or self.unclosed or self.hung) and engine.gate.sent > self.before:
-            self.guide["text"] = lab.gone(not self.real) + (
-                " Repetir el ensayo con la misma pregunta no la envía otra vez." if engine.kept(self.asked) and not engine.short(self.asked)
+        if lost and not (self.closed or self.unclosed or self.hung) and self.clip.gate.sent > self.before:
+            self.guide["text"] = lab.gone(not self.real) + self.again_note()
+
+    def again_note(self):
+        engine = self.clip
+        return (" Repetir el ensayo con la misma pregunta no la envía otra vez." if engine.kept(self.asked) and not engine.short(self.asked)
                 else "")
 
     def cancel(self):

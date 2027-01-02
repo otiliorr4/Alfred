@@ -156,4 +156,4 @@ No se cambiaron umbrales ni se añadieron demoras. Un solo control no permite el
 
 ## Estado
 
-Probada con dobles, en simulación y con micrófono y bocinas: 2 de 3 ensayos con el proveedor simulado y, aparte, 1 de 1 con OpenAI. Queda abierto el falso corte del control. La confirmación en pantalla se mantiene.
+Probada con dobles, en simulación y con micrófono y bocinas: 2 de 3 ensayos con el proveedor simulado y, aparte, 1 de 1 con OpenAI. Queda abierto el falso corte del control. La confirmación en pantalla se mantiene. La [práctica 18B.4](PRACTICA18B4.md) la une a la llamada y al seguimiento de la 17.

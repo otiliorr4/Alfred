@@ -2,7 +2,7 @@
 import sys
 from threading import Event
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import pytest
 
@@ -94,6 +94,17 @@ def test_no_abre_si_se_cancela_antes():
     with patch.dict(sys.modules, {"sounddevice": sd}), pytest.raises(CaptureCancelled):
         lab.listen(cancel, Mock())
     sd.InputStream.assert_not_called()
+
+
+@pytest.mark.parametrize("device", [None, 7])
+def test_abre_el_microfono_elegido_o_el_predeterminado(device):
+    """Sin elegir, la llamada es la de siempre."""
+    sd, cancel = fake_device(), Event()
+    sd.InputStream.side_effect = lambda **options: cancel.set() or Mock()
+    with patch.dict(sys.modules, {"sounddevice": sd}), pytest.raises(CaptureCancelled):
+        lab.listen(cancel, Mock(), device=device)
+    assert sd.InputStream.call_args.kwargs.get("device", "ninguno") == ("ninguno" if device is None else 7)
+    assert sd.query_devices.call_args == (call(kind="input") if device is None else call(7))
 
 
 @pytest.mark.parametrize("delay", [1.2, 2.2])

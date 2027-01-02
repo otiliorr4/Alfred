@@ -508,15 +508,39 @@ def _odd(found):
     return ["Detecciones sin que hablaras. Los datos orientan, no explican la causa:", *lines] if lines else []
 
 
-def summary(history, engine, steps, discarded=None, failures=(), redone=(), unclosed=False, hung=False):
-    """Sin audio, frases, nombres de equipos ni rutas."""
-    simulated, count, gate = REAL not in steps, engine.tally, engine.gate
-    lines = ["Alfred · Práctica 18B.3 · Cambiar de rumbo mientras Serena habla",
+def _opening(title, simulated, history):
+    lines = [f"Alfred · Práctica {title}",
              "Modo: SIMULACIÓN, respuestas de prueba sin red" if simulated else "Modo: REAL, con OpenAI"]
     if history:
         c = history[0].calibration
         text = f"Preparación: Serena {c.original - c.background:.1f} dB sobre el fondo"
         lines.append(text + (f", la resta quita {history[1].drop:.1f} dB" if len(history) > 1 else ""))
+    return lines
+
+
+def _asked(gate, simulated):
+    return (f"· Peticiones {'al proveedor simulado' if simulated else 'a OpenAI'} {gate.sent}, respondidas {gate.answered}. "
+            "Herramientas disponibles 0")
+
+
+def _lost(discarded, failures, redone, unclosed, hung):
+    """Lo que se repitió, se canceló o falló."""
+    counts = discarded or {}
+    lines = [f"Descartados: {counts.get('repetidas', 0)} repetidos, {counts.get('canceladas', 0)} cancelados, "
+             f"{counts.get('fallidas', 0)} fallidos"]
+    lines += [f"· Repetido el {i + 1}: había acabado en «{text}»" for i, text in redone]
+    lines += [f"· Falló el {i + 1}: {text}" for i, text in failures]
+    if unclosed:
+        lines.append("El sistema no confirmó el cierre del micrófono en el último ensayo. No se abrió otra vez.")
+    if hung:
+        lines.append("El detector no terminó en el último ensayo. No se abrió otra vez el micrófono.")
+    return lines
+
+
+def summary(history, engine, steps, discarded=None, failures=(), redone=(), unclosed=False, hung=False):
+    """Sin audio, frases, nombres de equipos ni rutas."""
+    simulated, count = REAL not in steps, engine.tally
+    lines = _opening("18B.3 · Cambiar de rumbo mientras Serena habla", simulated, history)
     trials = list(enumerate(history[2:], 2))
     for i, trial in trials:
         lines += [f"{i + 1} · {steps[i]} · {told(steps[i], trial)}", *_detail(trial)]
@@ -524,18 +548,9 @@ def summary(history, engine, steps, discarded=None, failures=(), redone=(), uncl
               f"· Con la captura terminada: cortes {count[CUTS]} · detecciones sin corte {count[UNCUT]} · sin que hablaras "
               f"{count[ALONE]}",
               f"· Textos mostrados {count[HEARD]} · confirmados {count[SENT]} · descartados {count[DROPPED]} · caducados {count[LATE]}",
-              f"· Peticiones {'al proveedor simulado' if simulated else 'a OpenAI'} {gate.sent}, respondidas {gate.answered}. "
-              "Herramientas disponibles 0", *_odd(engine.odd)]
+              _asked(engine.gate, simulated), *_odd(engine.odd)]
     lines += parada._pace([t.take for _, t in trials if t.take is not None])
-    counts = discarded or {}
-    lines.append(f"Descartados: {counts.get('repetidas', 0)} repetidos, {counts.get('canceladas', 0)} cancelados, "
-                 f"{counts.get('fallidas', 0)} fallidos")
-    lines += [f"· Repetido el {i + 1}: había acabado en «{text}»" for i, text in redone]
-    lines += [f"· Falló el {i + 1}: {text}" for i, text in failures]
-    if unclosed:
-        lines.append("El sistema no confirmó el cierre del micrófono en el último ensayo. No se abrió otra vez.")
-    if hung:
-        lines.append("El detector no terminó en el último ensayo. No se abrió otra vez el micrófono.")
+    lines += _lost(discarded, failures, redone, unclosed, hung)
     if len(history) == len(steps):
         good = sum(met(steps[i], trial) for i, trial in trials)
         asks = [(steps[i], trial) for i, trial in trials if steps[i] != CONTROL]

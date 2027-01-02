@@ -1,5 +1,26 @@
 # Historial de cambios
 
+## Práctica 18B.4 · Una conversación con interrupciones
+
+- Nueva ventana. Una llamada, una pregunta y hasta dos continuaciones, por interrupción o por seguimiento y en cualquier orden. El tercer mensaje conserva los turnos anteriores y el aviso del corte.
+- Une la llamada y el seguimiento de la 17, la escucha durante la lectura de la 18B.2 y la compuerta de la 18B.3. No hay captura, detector ni umbrales nuevos.
+- Arranca en simulación. Una interrupción espera siempre un clic. El modo real se elige con `--real`, confirma todos los textos y admite tres consultas por ventana, contando las fallidas.
+- Un único hilo abre cada flujo después de confirmar el cierre del anterior. La última respuesta se lee con el micrófono cerrado.
+- Un descarte, una duda, una decisión caducada o un fallo terminan la conversación. Nada de lo dicho se reutiliza.
+- Una frase empezada antes de «Puedes seguir» no se envía, porque pudo perder el principio.
+- La ventana dice qué contexto viaja con cada texto antes de confirmarlo.
+- «Yo no hablé» añade al resumen el nivel y la actividad de Silero al decidir. Es diagnóstico y no cambia la detección.
+- La escucha breve admite un micrófono elegido. Sin él usa el predeterminado, como antes. La ventana y el resumen de la 18B.3 separan en métodos lo que la nueva cambia y se comportan igual.
+- El límite de cinco minutos se mira también justo antes de abrir la pregunta. Un nombre reconocido al final podía abrirla fuera de plazo.
+- Un sonido que no acaba a tiempo en el seguimiento termina por «continuación incompleta». Ya no pasa por silencio ni aprueba el control.
+- El proveedor de prueba suelta lo que recibió al acabar cada conversación, también si se cancela durante la consulta.
+- Tras una interrupción, la ventana aconseja dejar terminar la segunda lectura. Otra interrupción sigue valiendo, y el resumen dice qué quedó sin probar.
+- Los textos rechazados con «Yo no hablé» se cuentan aparte de los descartados.
+- Probada con dobles y en simulación a ritmo real. La primera serie con micrófono, bocinas y el proveedor simulado completó tres turnos con dos interrupciones y tuvo un corte sin hablar en el control. La segunda cumplió la conversación, con interrupción y seguimiento, y el control.
+- Aparte, una conversación real con OpenAI cumplió la consigna: tres textos confirmados y tres consultas respondidas. La persona confirmó que se mantuvo el contexto y notó que una palabra mal transcrita perjudicó dos respuestas. Es un solo caso.
+- Quedan para después la transcripción de términos técnicos, el tiempo hasta que empieza la voz y el diagnóstico de las respuestas que quedan solo en pantalla.
+- La 18B.3 se integró en la PR 23.
+
 ## Práctica 18B.3 · Cambiar de rumbo mientras Serena habla
 
 - Nueva ventana. Se interrumpe a Serena con otra pregunta, se revisa el texto y, solo al confirmarlo, Alfred responde a lo nuevo con el contexto del ensayo. Una pregunta y una redirección por ensayo. La explicación anterior no vuelve a sonar.
