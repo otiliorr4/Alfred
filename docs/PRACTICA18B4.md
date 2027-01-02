@@ -1,6 +1,6 @@
 # Práctica 18B.4 · Una conversación con interrupciones
 
-Dices «Alfred» una vez y conversas en tres turnos. Preguntas cómo mide la posición un encoder incremental. A mitad de la respuesta dices «Espera, ¿y si fuera magnético?»: Serena se calla, revisas el texto y lo confirmas. Cuando termina de responder, preguntas «¿Cómo conectaría ese último al ESP32?» sin volver a llamarla. La consulta lleva los dos turnos anteriores. **El objetivo es que Alfred entienda que «ese último» es el magnético, y eso aún está por comprobar.**
+Dices «Alfred» una vez y conversas en tres turnos. Preguntas cómo mide la posición un encoder incremental. A mitad de la respuesta dices «Espera, ¿y si fuera magnético?»: Serena se calla, revisas el texto y lo confirmas. Cuando termina de responder, preguntas «¿Cómo conectaría ese último al ESP32?» sin volver a llamarla. La consulta lleva los dos turnos anteriores. **El objetivo es que Alfred entienda que «ese último» es el magnético.** En un [ensayo real](#ensayo-real), la persona confirmó que la tercera respuesta mantuvo el contexto.
 
 Une lo que ya estaba probado por separado: la llamada y el seguimiento de la [práctica 17](PRACTICA17.md), la escucha durante la lectura de la [18B.2](PRACTICA18B2.md) y la confirmación de la [18B.3](PRACTICA18B3.md). Las tres siguen igual y se pueden ejecutar. No cambian el detector, sus umbrales, Serena ni Small. No hay herramientas, recuerdos ni escucha permanente.
 
@@ -115,7 +115,7 @@ Con el proveedor simulado. **La conversación funcionó por un camino distinto d
 Lo que consta:
 
 - Una llamada y dos interrupciones confirmadas. Las dos cortaron la lectura. Respondió a los tres turnos y leyó la última respuesta con el micrófono cerrado.
-- No hubo ningún seguimiento tras una respuesta. **Falta probarlo.**
+- No hubo ningún seguimiento tras una respuesta. Se probó en la [segunda serie](#segunda-serie-con-micrófono-y-bocinas).
 - En el control hubo un corte y la persona marcó «Yo no hablé». No salió otra consulta. La causa no se conoce.
 - Cuatro peticiones al proveedor simulado, sin herramientas, y todos los cierres confirmados.
 
@@ -123,16 +123,62 @@ Lo que contó la persona: le resultó natural interrumpir y conversar, supo cuá
 
 No demuestra que Alfred entienda «ese último»: las respuestas eran de prueba. De ella salieron el consejo de esperar en la segunda lectura, la explicación de lo que queda sin probar y el recuento aparte de «Yo no hablé».
 
+## Segunda serie con micrófono y bocinas
+
+También con el proveedor simulado, después de esas correcciones. **La conversación y el control cumplieron.**
+
+- Una interrupción confirmada, que cortó la lectura. La segunda respuesta sonó entera y el seguimiento llegó tras «Puedes seguir». La tercera se leyó con el micrófono cerrado.
+- En el control, Serena terminó y nadie siguió.
+- Cuatro consultas respondidas y todos los cierres confirmados. Ningún corte sin hablar y ninguna toma repetida, cancelada o fallida.
+
+En el control hubo que repetir el nombre varias veces. La ventana contó rechazos, pero no dice de quién era la voz ni en qué toma ocurrieron. La causa no se determinó y no se aceptan más nombres por ello.
+
+Un control sin cortes no explica el de la primera serie ni descarta otros.
+
+## Ensayo real
+
+Con micrófono, bocinas y OpenAI, **una conversación salió como pedía la consigna**. Se cuenta aparte de las dos series: los tres resultados no forman una tasa de éxito. En este modo no hubo control en silencio.
+
+Lo que consta:
+
+- Una llamada, una interrupción que cortó la primera respuesta y un seguimiento tras la segunda, que sonó entera. La tercera se leyó con el micrófono cerrado.
+- Tres textos confirmados y tres consultas respondidas, sin herramientas. Ninguna detección marcada como ajena, ningún descarte, cancelación o fallo, y todos los cierres confirmados.
+- Small tardó menos de 2 s con cada frase. Los demás tiempos, redondeados:
+
+| | Primera respuesta | Las otras dos |
+| --- | --- | --- |
+| Consulta a la IA | 8 s | 3 s |
+| Desde que el texto se pudo enviar hasta la voz, con la consulta incluida | 15 s | de 6 a 7 s |
+
+En la primera quedan unos 7 s fuera de la consulta. No se midieron por partes, así que no se sabe a qué se deben.
+
+Lo que contó la persona:
+
+- Valoró bien la interacción y confirmó que la tercera respuesta mantuvo el contexto.
+- Una palabra confundida con otra al transcribir perjudicó las dos primeras respuestas. No consta si fue un error o dos, ni su causa.
+
+**Qué no demuestra.** Es un solo caso, con una configuración. El resumen no guarda lo que se envió y nadie ha verificado la exactitud técnica de las respuestas. Tampoco dice nada nuevo sobre los cortes sin hablar.
+
+En un intento previo, una respuesta quedó solo en pantalla. No se repitió y, sin su resumen, no se conoce el motivo.
+
+## Mejoras posteriores
+
+Quedan anotadas, sin empezar:
+
+- **La transcripción de términos técnicos.** Hoy se corrige a mano antes de confirmar. No hay sustituciones automáticas de palabras.
+- **El tiempo hasta que empieza la voz**, sobre todo en la primera respuesta. Antes de cambiar nada hay que medir sus partes por separado.
+- **El diagnóstico de una respuesta que queda solo en pantalla.** El resumen ya indica el motivo. Si ocurre, cópialo antes de repetir el paso o cerrar la ventana.
+
 ## Límites
 
-- **Puede haber cortes sin que nadie hable**. Ocurrió en la 18B.2, la 18B.3 y el control de esta. La causa sigue abierta. Por eso la interrupción espera siempre tu decisión.
+- **Puede haber cortes sin que nadie hable**. Ocurrió en la 18B.2, la 18B.3 y el control de la primera serie de esta. La causa sigue abierta. Por eso la interrupción espera siempre tu decisión.
 - El segundo sin escucha antes de «Puedes seguir». Si dices una frase con una pausa y su primera parte cae ahí, la segunda puede llegar sola. En modo real la ves antes de enviarla. En simulación no sale del equipo.
-- Small se equivoca con siglas y nombres técnicos. En la simulación escribió «SP32» por «ESP32». En el seguimiento simulado no se puede corregir. En modo real, sí.
+- Small se equivoca con siglas y nombres técnicos. En la simulación escribió «SP32» por «ESP32». En el ensayo real, la persona notó que una palabra confundida perjudicó dos respuestas. En modo real puedes corregir cada texto antes de confirmarlo. En simulación, el seguimiento no se puede corregir.
 - **Small confunde a veces «Alfredo» con «Alfred»**, y entonces la conversación empieza. Con voz sintética ocurrió en 4 de 24 audios. La regla y el reconocedor son los de las prácticas 16B y 17.
 - Cualquier voz cercana puede contar como tuya durante una escucha. No se identifica a quien habla.
 - La respuesta se prepara entera antes de sonar, para saber qué eco hay que restar. Con una respuesta larga son varios segundos de espera.
-- Las respuestas de prueba no dicen nada sobre la comprensión ni la calidad en modo real.
+- Las respuestas de prueba no dicen nada sobre la comprensión ni la calidad en modo real. Ese modo solo se ha probado en una conversación completa.
 
 ## Estado
 
-Probada con dobles, en simulación y en una primera serie con micrófono y bocinas. Falta probar el seguimiento tras una respuesta con audio real y repetir el control. El modo real no se ha ejecutado.
+Probada con dobles, en simulación y con micrófono y bocinas: dos series con el proveedor simulado y, aparte, una conversación con OpenAI. La primera serie tuvo dos interrupciones y un corte sin hablar en el control. La segunda y el ensayo real cumplieron la consigna. La causa de los cortes sin hablar sigue abierta. Cada interrupción espera una confirmación y, en modo real, también cada texto.

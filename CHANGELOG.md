@@ -16,7 +16,10 @@
 - El proveedor de prueba suelta lo que recibió al acabar cada conversación, también si se cancela durante la consulta.
 - Tras una interrupción, la ventana aconseja dejar terminar la segunda lectura. Otra interrupción sigue valiendo, y el resumen dice qué quedó sin probar.
 - Los textos rechazados con «Yo no hablé» se cuentan aparte de los descartados.
-- Probada con dobles, en simulación a ritmo real y en una primera serie con micrófono y bocinas: tres turnos con dos interrupciones y un corte sin hablar en el control. Falta el seguimiento con audio real. La 18B.3 se integró en la PR 23.
+- Probada con dobles y en simulación a ritmo real. La primera serie con micrófono, bocinas y el proveedor simulado completó tres turnos con dos interrupciones y tuvo un corte sin hablar en el control. La segunda cumplió la conversación, con interrupción y seguimiento, y el control.
+- Aparte, una conversación real con OpenAI cumplió la consigna: tres textos confirmados y tres consultas respondidas. La persona confirmó que se mantuvo el contexto y notó que una palabra mal transcrita perjudicó dos respuestas. Es un solo caso.
+- Quedan para después la transcripción de términos técnicos, el tiempo hasta que empieza la voz y el diagnóstico de las respuestas que quedan solo en pantalla.
+- La 18B.3 se integró en la PR 23.
 
 ## Práctica 18B.3 · Cambiar de rumbo mientras Serena habla
 
